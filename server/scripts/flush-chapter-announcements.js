@@ -15,19 +15,15 @@ const now = process.argv.includes("--now");
 const db = await pool.connect();
 let code = 0;
 try {
-  // Egyszerre csak egy példány (advisory lock), a sort a küldés végéig zároljuk
+  // Egyszerre csak egy példány (advisory lock), a lock a kapcsolat végéig él
   const { rows: [{ ok }] } = await db.query("SELECT pg_try_advisory_lock(842117) AS ok");
   if (!ok) { console.log("másik példány fut"); process.exit(0); }
-  await db.query("BEGIN");
-  const { rows } = await db.query("SELECT * FROM discord_chapter_queue ORDER BY id FOR UPDATE");
-  if (!rows.length) { await db.query("ROLLBACK"); process.exit(0); }
+  const { rows } = await db.query("SELECT * FROM discord_chapter_queue ORDER BY id");
+  if (!rows.length) process.exit(0);
   const oldest = Date.now() - new Date(rows[0].queued_at).getTime();
   const newest = Date.now() - Math.max(...rows.map(r => new Date(r.queued_at).getTime()));
   const due = now || (oldest >= 30 * 60e3 && (newest >= 5 * 60e3 || oldest >= 60 * 60e3));
-  if (!due) {
-    await db.query("ROLLBACK");
-    process.exit(0);
-  }
+  if (!due) process.exit(0);
   // Összevonás műveként (első megjelenés sorrendjében), a legfrissebb borító/feltöltők
   const bySlug = new Map();
   for (const r of rows) {
@@ -40,13 +36,14 @@ try {
   }
   const list = [...bySlug.values()];
   console.log(`[${new Date().toISOString()}] 📢 ${rows.length} sorbanálló tétel → ${list.length} mű: ${list.map(m => `${m.title} +${m.count}`).join(", ")}`);
-  await sendChapterAnnouncement(list);
-  await db.query("DELETE FROM discord_chapter_queue WHERE id = ANY($1)", [rows.map(r => r.id)]);
-  await db.query("COMMIT");
+  // Posztonként törlünk a sorból (csak a most beolvasott id-ket), amint az adott poszt kiment
+  await sendChapterAnnouncement(list, async chunk => {
+    const slugs = new Set(chunk.map(m => m.slug));
+    await db.query("DELETE FROM discord_chapter_queue WHERE id = ANY($1)", [rows.filter(r => slugs.has(r.slug)).map(r => r.id)]);
+  });
 } catch (e) {
   code = 1;
   console.error(`[${new Date().toISOString()}] ❌ Discord-értesítés hiba (a sor megmarad, 5 perc múlva újra):`, e.message);
-  try { await db.query("ROLLBACK"); } catch {}
   // ntfy legfeljebb óránként egyszer, hogy 5 perces újrapróbálás ne árassza el
   const stamp = "/tmp/padli-chapter-announce-alert";
   if (!fs.existsSync(stamp) || Date.now() - fs.statSync(stamp).mtimeMs > 3600e3) {

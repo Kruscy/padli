@@ -415,15 +415,22 @@ router.post("/download", appAuth, express.json(), async (req, res) => {
     `SELECT 1 FROM app_downloads WHERE user_id = $1 AND manga_slug = $2 AND chapter = $3
         AND (created_at > now() - interval '24 hours' OR (status = 'done' AND created_at > now() - interval '30 days')) LIMIT 1`, [req.appUser.id, slug, chapter]);
   if (!already.rows.length && q.left <= 0) {
-    // mikor szabadul fel hely: amikor a legrégebbi beszámított letöltés 24 órásnál régebbi lesz
-    const o = await pool.query(`SELECT EXTRACT(EPOCH FROM (min(created_at) + interval '24 hours' - now()))::int AS s FROM app_downloads
-                                 WHERE user_id = $1 AND created_at > now() - interval '24 hours'
-                                   AND NOT ($2::timestamptz IS NOT NULL AND created_at >= $2 AND created_at < $3)`,
-                                 [req.appUser.id, unlimitedWindow()?.from || null, unlimitedWindow()?.until || null]);
-    const retry = Math.max(300, (o.rows[0]?.s || 3600) + 60);
+    // Mikor szabadul fel hely: ugyanazok a fejezetek, amiket a quota() számol; egy fejezet akkor esik ki, amikor az
+    // UTOLSÓ próbálkozása is 24 órásnál régebbi. retry_after: az első szabad hely; full_after: a teljes keret újra szabad.
+    const w = unlimitedWindow();
+    const { rows: fr } = await pool.query(
+      `SELECT CEIL(EXTRACT(EPOCH FROM (max(created_at) + interval '24 hours' - now())))::int AS s FROM app_downloads d
+        WHERE d.user_id = $1 AND d.created_at > now() - interval '24 hours'
+          AND NOT ($2::timestamptz IS NOT NULL AND d.created_at >= $2 AND d.created_at < $3)
+          AND NOT EXISTS (SELECT 1 FROM app_downloads p WHERE p.user_id = d.user_id AND p.manga_slug = d.manga_slug
+                            AND p.chapter = d.chapter AND p.status = 'done' AND p.created_at < now() - interval '24 hours'
+                            AND p.created_at > now() - interval '30 days')
+        GROUP BY d.manga_slug, d.chapter ORDER BY s`, [req.appUser.id, w?.from || null, w?.until || null]);
+    const retry = Math.max(300, (fr[Math.max(0, q.used - q.limit)]?.s ?? 3600) + 60);
+    const full = Math.max(retry, (fr[fr.length - 1]?.s ?? 3600) + 60);
     res.locals.quotaLimit = true;
     return res.status(429).json({ error: `Elérted a napi letöltési keretet (${q.limit} fejezet).${q.patron ? "" : " Támogatóként többet tölthetsz le."}`,
-      reason: "quota", retry_after: retry, quota: q });
+      reason: "quota", retry_after: retry, full_after: full, quota: q });
   }
   // Oldalszintű terheléskorlát: ha sok letöltés fut épp, az app később próbálja újra (szórással)
   const act = await pool.query(`SELECT count(*)::int AS n FROM app_downloads WHERE status = 'issued' AND created_at > now() - interval '${ACTIVE_WINDOW}'`);

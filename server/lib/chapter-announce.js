@@ -9,11 +9,15 @@ import https from "https";
 import http from "http";
 
 export async function enqueueChapterAnnouncements(list) {
+  let err = null;
   for (const m of list) {
-    await pool.query(
-      `INSERT INTO discord_chapter_queue (slug, title, cover_url, uploaders, count) VALUES ($1,$2,$3,$4,$5)`,
-      [m.slug, m.title, m.cover_url || null, Array.isArray(m.uploaders) ? m.uploaders : [], m.count]);
+    try {
+      await pool.query(
+        `INSERT INTO discord_chapter_queue (slug, title, cover_url, uploaders, count) VALUES ($1,$2,$3,$4,$5)`,
+        [m.slug, m.title, m.cover_url || null, Array.isArray(m.uploaders) ? m.uploaders : [], m.count]);
+    } catch (e) { err = e; }   // egy hibás mű miatt a többi ne maradjon ki
   }
+  if (err) throw err;
   console.log(`📥 ${list.length} mű új részei sorba téve a Discord-értesítéshez (fél óránként megy ki)`);
 }
 
@@ -38,7 +42,9 @@ function splitLinks(links, firstLimit, limit = 1900) {
   return parts;
 }
 
-export async function sendChapterAnnouncement(list) {
+/* onSent(chunk): minden kiment poszt után azonnal lefut — ezzel törli a hívó a sorból,
+   így ha a 2. poszt elhasal, az újrapróbálás az elsőt nem küldi ki még egyszer. */
+export async function sendChapterAnnouncement(list, onSent = async () => {}) {
   if (!list.length) return;
   {
     console.log(`📢 Sending ${list.length} new manga to Discord...`);
@@ -178,8 +184,10 @@ export async function sendChapterAnnouncement(list) {
         const parts = splitLinks(links, 1900 - header.length);
 
         await channel.send({ content: header + (parts[0] || ""), files: [attachment] });
+        await onSent(chunk);
         for (const extra of parts.slice(1)) {
-          await channel.send({ content: extra });
+          // a poszt már kint van: a maradék linkek hibája miatt nem küldjük újra az egészet
+          await channel.send({ content: extra }).catch(e => console.error("❌ További linkek nem mentek ki:", e.message));
         }
       }
 

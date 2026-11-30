@@ -5,6 +5,7 @@ import { pool } from "./db.js";
 import { buildUploaderRoots, matchUploaderRoot, assignUploaderIfEmpty } from "./lib/uploader-roots.js";
 import { scanMetadata } from "./metadata-scan.js";
 import { setNewMangaCache } from "./cache/new-manga.js";
+import { notifyNtfy } from "./lib/ntfy.js";
 import { enqueueChapterAnnouncements } from "./lib/chapter-announce.js";
 import dotenv from "dotenv";
 dotenv.config();
@@ -390,17 +391,24 @@ scan()
   .then(async () => {
     writeProgress({ phase: "discord" }, true);
     if (newChaptersResult.length === 0) return;
-    // scanMetadata() után frissítjük a cover URL-eket DB-ből (új mangánál ilyenkor már van)
-    for (const ch of newChaptersResult) {
-      if (!ch.cover_url) {
-        const { rows } = await pool.query(`SELECT cover_url FROM manga WHERE slug = $1`, [ch.slug]);
-        if (rows[0]?.cover_url) ch.cover_url = rows[0].cover_url;
+    // Az értesítés hibája nem akaszthatja meg a scan végét (utána indul az R2-feltöltés)
+    try {
+      // scanMetadata() után frissítjük a cover URL-eket DB-ből (új mangánál ilyenkor már van)
+      for (const ch of newChaptersResult) {
+        if (!ch.cover_url) {
+          const { rows } = await pool.query(`SELECT cover_url FROM manga WHERE slug = $1`, [ch.slug]);
+          if (rows[0]?.cover_url) ch.cover_url = rows[0].cover_url;
+        }
       }
+      // Nem küldjük ki azonnal: sorba tesszük, és a flush-chapter-announcements.js
+      // (cron, 5 percenként) fél óránként összegyűjtve posztolja ki — különben
+      // részenkénti feltöltésnél percenként jött egy-egy külön üzenet (2026-11-29).
+      await enqueueChapterAnnouncements(newChaptersResult);
+    } catch (e) {
+      console.error("❌ Discord-értesítés sorba tétele nem sikerült:", e.message);
+      const names = newChaptersResult.map(m => `${m.title} +${m.count}`).join(", ").slice(0, 800);
+      await notifyNtfy(`Az új részek nem kerültek be a Discord-sorba: ${e.message}\n${names}`, { title: "Discord #új-fejezetek hiba", priority: 3 });
     }
-    // Nem küldjük ki azonnal: sorba tesszük, és a flush-chapter-announcements.js
-    // (cron, 5 percenként) fél óránként összegyűjtve posztolja ki — különben
-    // részenkénti feltöltésnél percenként jött egy-egy külön üzenet (2026-11-29).
-    await enqueueChapterAnnouncements(newChaptersResult);
   })
   .then(() => {
     // Scan után auto-upload: Kavitában lévő új fájlok feltöltése R2-be
