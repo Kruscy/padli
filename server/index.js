@@ -1,3 +1,4 @@
+import "./lib/ws-error-guard.js";
 import express from "express";
 import { errorHandler } from "./lib/async-errors.js";
 import path from "path";
