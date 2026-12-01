@@ -92,6 +92,9 @@ async function initAdminControls() {
   if (uploaderBtn && (user.tier === "Admin" || user.tier === "Uploader" || user.can_upload)) {
     uploaderBtn.classList.remove("hidden");
     uploaderBtn.addEventListener("click", () => { window.location.href = "/uploader.html"; });
+    const myUploadsBtn = document.getElementById("myUploadsBtn");
+    myUploadsBtn?.classList.remove("hidden");
+    myUploadsBtn?.addEventListener("click", () => { window.location.href = "/my-uploads.html"; });
   }
 
   if (user.role !== "admin") return;

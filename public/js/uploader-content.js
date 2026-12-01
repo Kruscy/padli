@@ -3,7 +3,6 @@
 (() => {
   const $ = id => document.getElementById(id);
   const section = $("contentSection"), list = $("contentList"), status = $("contentStatus"), search = $("contentSearch");
-  if (!section) return;
   let mangas = [], openId = null, busy = false;
 
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -104,16 +103,22 @@
       btn("♻️ Visszaállítás", () => run("/content/restore", { id: t.id })))) : ["A kuka üres."]));
   }
   async function load() {
+    if (!section) return;                 // a Feltöltő oldalon csak a follow() kell (mappa-kuka)
     try {
       const own = await api("/content");
-      if (!Array.isArray(own)) return;   // a szerver még nem ismeri a végpontot
+      if (!Array.isArray(own)) throw new Error("A lista most nem elérhető, próbáld újra később.");
       mangas = own;
       await loadTrash();
-    } catch { return; }
+    } catch (e) {
+      $("contentEmpty").textContent = "❌ " + e.message;
+      $("contentEmpty").style.display = "";
+      return;
+    }
+    $("contentEmpty").style.display = "none";
     section.style.display = "";
     render();
   }
-  search.addEventListener("input", render);
+  search?.addEventListener("input", render);
   window.PadliContent = { follow };
   load();
 })();

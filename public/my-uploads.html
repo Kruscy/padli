@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feltöltött műveim – PadlizsanFanSub</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favico.png">
+<link rel="stylesheet" href="/css/sidebar.css?v=20260119">
+<link rel="stylesheet" href="/css/header.css?v=20260928">
+<link rel="stylesheet" href="/css/notification-badge.css?v=20260619">
+<link rel="stylesheet" href="/css/uploader.css?v=20261107">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div id="header-root"></div>
+<div id="sidebar-root"></div>
+
+<main class="uploader-main">
+  <h1>🗂️ Feltöltött műveim</h1>
+  <p class="subtitle">Rossz helyre került egy rész? Itt törölheted vagy áthelyezheted. Amit törölsz, 14 napig visszaállítható. &nbsp;<a href="/uploader.html" style="color:#a78bfa">📤 Feltöltő</a></p>
+  <p id="contentEmpty" class="subtitle">Betöltés…</p>
+
+  <div class="browser-section" id="contentSection" style="display:none">
+    <div id="contentStatus" class="scan-status-msg hidden" role="status" aria-live="polite"></div>
+    <input type="text" id="contentSearch" class="browser-search" placeholder="🔍 Mű keresése..." autocomplete="off" style="margin-bottom:10px">
+    <div id="contentList" class="file-list" style="max-height:520px;overflow:auto"></div>
+    <details id="contentTrash" style="margin-top:14px"><summary style="cursor:pointer">♻️ Kuka (visszaállítás)</summary><div id="contentTrashList" class="file-list" style="margin-top:8px"></div></details>
+  </div>
+</main>
+
+<script type="module" src="/js/layout-loader.js?v=20261201"></script>
+<script src="/js/uploader-content.js?v=20261201c"></script>
+</body>
+</html>
