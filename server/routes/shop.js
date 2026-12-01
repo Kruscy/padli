@@ -7,7 +7,7 @@ import Stripe  from "stripe";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
 import { createInvoice } from "../billingo.js";
-import { cardInfo, createCardSession, handleCardUpdate } from "../lib/card-update.js";
+import { cardInfo, createCardSession, handleCardUpdate, restartMonthAfterGap } from "../lib/card-update.js";
 
 const router = express.Router();
 
@@ -347,6 +347,7 @@ router.post("/webhook", async (req, res) => {
       /* ── Ismétlődő fizetés sikeres (megújulás) ─── */
       case "invoice.payment_succeeded": {
         const inv = event.data.object;
+        if (!(inv.amount_paid > 0)) break; // 0 Ft-os technikai számla (pl. a következő terhelés eltolása): nincs Billingo-számla
         if (inv.billing_reason === "subscription_create") break; // első aktiváláskor már kezeltük
 
         // A Stripe API egy újabb verziójában (2026-04-22.dahlia) az invoice
@@ -359,7 +360,7 @@ router.post("/webhook", async (req, res) => {
           break;
         }
 
-        const sub = await stripe.subscriptions.retrieve(subscriptionId, {
+        let sub = await stripe.subscriptions.retrieve(subscriptionId, {
           expand: ["default_payment_method"],
         });
         const customerId = sub.customer;
@@ -369,6 +370,10 @@ router.post("/webhook", async (req, res) => {
         );
         if (!rows.length) break;
         const user = rows[0];
+
+        // Kimaradás után fizetett → a hónap a fizetéstől számít (a hozzáférés visszaadása ELŐTT, hogy újraküldhető legyen)
+        try { sub = await restartMonthAfterGap({ stripe, pool }, inv, sub, user.id); }
+        catch (err) { console.error("[kártya] időszak-eltolás hiba, a Stripe újraküldi:", err.message); return res.status(500).json({ error: "retry" }); }
 
         // Periódus frissítés — sikeres fizetés visszaadja a hozzáférést és
         // törli a past_due-követést is (lásd check-past-due-subscriptions.js)

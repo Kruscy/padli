@@ -12,7 +12,7 @@ const idOf = x => (typeof x === "string" ? x : x?.id ?? null);
 
 async function loadUser(pool, userId) {
   const { rows: [u] } = await pool.query(
-    `SELECT u.id, u.username, u.email, u.stripe_customer_id, ps.payment_source, ps.stripe_subscription_id, ps.patreon_raw_active
+    `SELECT u.id, u.username, u.email, u.stripe_customer_id, ps.payment_source, ps.stripe_subscription_id, ps.patreon_raw_active, ps.active
        FROM users u LEFT JOIN patreon_status ps ON ps.user_id = u.id WHERE u.id = $1`, [userId]);
   return u;
 }
@@ -24,8 +24,9 @@ async function liveSub(stripe, u, expand = []) {
 }
 async function overdueInvoice(stripe, u, sub) {
   if (!["past_due", "unpaid"].includes(sub.status) || u.payment_source !== "stripe" || u.patreon_raw_active) return null;
-  const { data } = await stripe.invoices.list({ subscription: sub.id, status: "open", limit: 1 });
-  return data[0]?.amount_due > 0 ? data[0] : null;
+  const { data } = await stripe.invoices.list({ subscription: sub.id, status: "open", limit: 2 });
+  // Egynél több elmaradt hónapot soha nem vonunk le visszamenőleg
+  return data.length === 1 && data[0].amount_due > 0 ? data[0] : null;
 }
 
 export async function cardInfo({ stripe, pool }, userId) {
@@ -37,6 +38,7 @@ export async function cardInfo({ stripe, pool }, userId) {
   const inv = await overdueInvoice(stripe, u, sub);
   return {
     card: c ? { brand: c.brand, last4: c.last4, month: c.exp_month, year: c.exp_year, expired: new Date(c.exp_year, c.exp_month, 1) <= new Date() } : null,
+    suspended: !u.active,
     overdueHuf: inv ? inv.amount_due / 100 : 0,
     payUrl: /^https:\/\/invoice\.stripe\.com\//.test(inv?.hosted_invoice_url || "") ? inv.hosted_invoice_url : null,
   };
@@ -50,7 +52,7 @@ export async function createCardSession({ stripe, pool, siteUrl }, userId) {
   const inv = await overdueInvoice(stripe, u, sub);
   const metadata = { type: "card_update", userId: String(u.id), subId: sub.id, invoiceId: inv?.id || "", amount: inv ? String(inv.amount_due) : "" };
   const message = inv
-    ? `Az új kártyát az előfizetésedhez mentjük, és ezzel rendezzük az elmaradt ${(inv.amount_due / 100).toLocaleString("hu-HU")} Ft-ot.`
+    ? `Az új kártyát elmentjük, és most egyszer levonjuk a havi ${(inv.amount_due / 100).toLocaleString("hu-HU")} Ft-ot. ${u.active ? "A hozzáférésed megszakítás nélkül folytatódik." : "A hozzáférésed a fizetéstől számítva egy hónapig él, a kimaradt napokért nem fizetsz."}`
     : "Az új kártyát az előfizetésedhez mentjük, most nem terheljük meg.";
   const session = await stripe.checkout.sessions.create({
     mode: "setup", customer: u.stripe_customer_id, payment_method_types: ["card"], locale: "hu",
@@ -100,4 +102,30 @@ export async function handleCardUpdate({ stripe, pool }, session) {
       [u.id, "Az új kártyádat elmentettük, de az elmaradt összeget nem sikerült levonni. A beállításoknál tudod befizetni (a bankod jóváhagyást kérhet).", "/settings.html"]);
   }
   return true;
+}
+
+/* ── Befizetés kimaradás után (Ascyra, 2026-12-01): „mostantól egy hónap” ──
+   Ha a hozzáférés a hátralék miatt már szünetelt, a most kifizetett egy havi díj a FIZETÉSTŐL számított egy hónapra szól:
+   a következő terhelést odébb toljuk (trial_end, arányosítás és új terhelés nélkül). Így a kimaradt napokért senki nem fizet,
+   bárhogy fizetett (új kártya, befizetőlink vagy a Stripe saját újrapróbálása). Megismételhető: a vége a fizetés idejéből jön. */
+const DAY = 86400;
+export function addMonth(ts) {
+  const d = new Date(ts * 1000), day = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1);
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return Math.floor(d.getTime() / 1000);
+}
+export async function restartMonthAfterGap({ stripe, pool }, inv, sub, userId) {
+  if (!(inv.amount_paid > 0) || inv.billing_reason !== "subscription_cycle") return sub;
+  if (!["active", "past_due", "trialing"].includes(sub.status)) return sub;
+  const { rows: [p] } = await pool.query(
+    `SELECT active, past_due_since FROM patreon_status WHERE user_id = $1 AND payment_source = 'stripe' AND stripe_subscription_id = $2`, [userId, sub.id]);
+  const t = inv.status_transitions || {};
+  if (!p || p.active || !t.paid_at) return sub;                     // nem volt kimaradás
+  if (!p.past_due_since && t.paid_at - (t.finalized_at || t.paid_at) < 3 * DAY) return sub;
+  const until = addMonth(t.paid_at), end = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end;
+  if (!end || until <= end) return sub;                             // csak hosszabbíthat
+  const updated = await stripe.subscriptions.update(sub.id, { trial_end: until, proration_behavior: "none" });
+  console.log(`[kártya] kimaradás utáni fizetés, mostantól egy hónap: user_id=${userId}, ${new Date(until * 1000).toISOString()}`);
+  return updated;
 }

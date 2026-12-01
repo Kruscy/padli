@@ -187,7 +187,7 @@ async function loadStripeCard() {
     : "Nincs mentett kártyád.";
   const due = document.getElementById("stripeCardOverdue");
   if (info.overdueHuf > 0) {
-    due.textContent = `⚠️ Elmaradt fizetés: ${info.overdueHuf.toLocaleString("hu-HU")} Ft. Az új kártya mentésekor ezt az összeget levonjuk.`;
+    due.textContent = `⚠️ Elmaradt fizetés: ${info.overdueHuf.toLocaleString("hu-HU")} Ft. Az új kártya mentésekor ezt egyszer levonjuk${info.suspended ? ", és a hozzáférésed a fizetéstől számítva egy hónapig él" : ""}.`;
     due.classList.remove("hidden");
     if (info.payUrl) {
       const a = document.createElement("a");

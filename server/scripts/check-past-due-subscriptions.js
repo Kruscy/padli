@@ -128,7 +128,10 @@ async function run() {
       console.log(`user_id=${row.user_id} (${row.username}) — ${daysSince} napja past_due, ELŐFIZETÉS LEMONDÁSA`);
       canceled++;
       if (!DRY_RUN) {
+        const openInv = await stripe.invoices.list({ subscription: row.stripe_subscription_id, status: "open", limit: 10 });
         await stripe.subscriptions.cancel(row.stripe_subscription_id);
+        // Visszamenőleg ne lehessen kifizetni a megszűnt előfizetést (hozzáférést már nem adna)
+        for (const i of openInv.data) await stripe.invoices.voidInvoice(i.id).catch(e => console.error(`  számla érvénytelenítése: ${e.message}`));
         // a tényleges tier/sub_id nullázást a customer.subscription.deleted webhook végzi el
       }
       continue;
