@@ -26,13 +26,23 @@ const NOTIFY_AFTER_DAYS = 2;
 const DEACTIVATE_AFTER_DAYS = 3;
 const CANCEL_AFTER_DAYS = 7;
 
-function paymentFailedHtml(username) {
+function paymentFailedHtml(username, since) {
+  const day = n => new Date(since.getTime() + n * DAY_MS).toLocaleDateString("hu-HU", { month: "long", day: "numeric" });
+  // A link csak akkor kerül a levélbe, ha a kártyafrissítés be van kapcsolva (lib/card-update.js)
+  const help = process.env.CARD_UPDATE_ENABLED === "1" ? `
+    <p style="color:#bbb;line-height:1.7">Ha lejárt vagy lecserélték a kártyádat, a beállításoknál megadhatod az újat, és azzal az elmaradt összeget is rendezheted:</p>
+    <p><a href="${process.env.SITE_URL || "https://padlizsanfansub.hu"}/settings.html" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none">💳 Bankkártya frissítése</a></p>
+    <p style="color:#bbb;line-height:1.7">Ha addig nem rendeződik, a támogatói hozzáférésed ${day(DEACTIVATE_AFTER_DAYS)} körül szünetel, az előfizetésed pedig ${day(CANCEL_AFTER_DAYS)} körül megszűnik. Ha közben sikerült a fizetés, nincs teendőd.</p>` : "";
+  return htmlOf(username, help);
+}
+
+function htmlOf(username, help) {
   return `
   <div style="font-family:sans-serif;max-width:520px;margin:0 auto;background:#1a1a2e;color:#e0e0e0;border-radius:12px;padding:32px 28px">
     <img src="${process.env.SITE_URL || ""}/assets/logo.png" style="height:48px;margin-bottom:20px" alt="${process.env.SITE_NAME || "PadlizsanFanSub"}">
     <h2 style="color:#f87171;margin:0 0 12px">⚠️ Sikertelen fizetés</h2>
     <p style="color:#bbb;line-height:1.7">Szia <strong style="color:#fff">${username}</strong>!</p>
-    <p style="color:#bbb;line-height:1.7">A legutóbbi előfizetés-terhelésed sikertelen volt.</p>
+    <p style="color:#bbb;line-height:1.7">A legutóbbi előfizetés-terhelésed sikertelen volt.</p>${help}
     <hr style="border-color:#2a2a3a;margin:20px 0">
     <p style="color:#555;font-size:0.78rem">${process.env.SITE_NAME || "PadlizsanFanSub"} · ${(process.env.SITE_URL || "").replace(/^https?:\/\//, "")}</p>
   </div>`;
@@ -143,7 +153,7 @@ async function run() {
             await sendMail({
               to: row.email,
               subject: "⚠️ Sikertelen fizetés – PadlizsanFanSub",
-              html: paymentFailedHtml(row.username),
+              html: paymentFailedHtml(row.username, pastDueSince),
             });
           } catch (e) {
             console.error(`  email küldési hiba: ${e.message}`);

@@ -159,5 +159,59 @@ if (urlParams.get("sub") === "success") {
   history.replaceState({}, "", "/settings.html");
 }
 
+/* ── Bankkártya frissítése (a Stripe oldalán; kártyaadat hozzánk nem kerül) ── */
+const cardResult = urlParams.get("card");
+if (cardResult) history.replaceState({}, "", "/settings.html");
+
+async function loadStripeCard() {
+  const box = document.getElementById("stripe-card-box");
+  const btn = document.getElementById("stripeCardBtn");
+  const status = document.getElementById("stripeCardStatus");
+  if (!box || !btn) return;
+  let info = null;
+  try {
+    const r = await fetch("/api/shop/card", { credentials: "include" });
+    info = r.ok ? await r.json() : null;
+  } catch {}
+  if (cardResult) {
+    const el = info ? status : document.getElementById("stripe-sub-status");
+    if (el) el.textContent = cardResult === "success"
+      ? "✅ A kártyádat megkaptuk. A csere és az esetleges elmaradt összeg rendezése pár percen belül megtörténik."
+      : "A kártyacsere megszakadt, nem változott semmi.";
+  }
+  if (!info) return;
+  box.classList.remove("hidden");
+  const c = info.card;
+  document.getElementById("stripeCardInfo").textContent = c
+    ? `Kártyád: ${c.brand.toUpperCase()} •••• ${c.last4}, lejárat: ${c.year}/${String(c.month).padStart(2, "0")}${c.expired ? " ⚠️ lejárt" : ""}`
+    : "Nincs mentett kártyád.";
+  const due = document.getElementById("stripeCardOverdue");
+  if (info.overdueHuf > 0) {
+    due.textContent = `⚠️ Elmaradt fizetés: ${info.overdueHuf.toLocaleString("hu-HU")} Ft. Az új kártya mentésekor ezt az összeget levonjuk.`;
+    due.classList.remove("hidden");
+    if (info.payUrl) {
+      const a = document.createElement("a");
+      a.href = info.payUrl; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = " Elmaradt összeg befizetése kártyacsere nélkül";
+      a.style.color = "#a78bfa";
+      due.append(a);
+    }
+  }
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    status.textContent = "Átirányítás a Stripe oldalára…";
+    try {
+      const r = await fetch("/api/shop/card", { method: "POST", credentials: "include" });
+      const d = await r.json();
+      if (!r.ok || !d.url) throw new Error(d.error || "Hiba");
+      window.location.href = d.url;
+    } catch (e) {
+      status.textContent = "❌ " + e.message;
+      btn.disabled = false;
+    }
+  });
+}
+
 // Betöltés
 loadStripeStatus();
+loadStripeCard();

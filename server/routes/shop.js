@@ -7,6 +7,7 @@ import Stripe  from "stripe";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
 import { createInvoice } from "../billingo.js";
+import { cardInfo, createCardSession, handleCardUpdate } from "../lib/card-update.js";
 
 const router = express.Router();
 
@@ -305,6 +306,12 @@ router.post("/webhook", async (req, res) => {
       /* ── Egyszeri vásárlás befejezve ─── */
       case "checkout.session.completed": {
         const session = event.data.object;
+        if (session.mode === "setup") {
+          // Kártyacsere: átmeneti hibánál 500, hogy a Stripe újraküldje
+          try { await handleCardUpdate({ stripe, pool }, session); }
+          catch (err) { console.error("[kártya] webhook hiba:", err.message); return res.status(500).json({ error: "retry" }); }
+          break;
+        }
         if (session.payment_status !== "paid" && session.mode !== "subscription") break;
 
         const meta = session.metadata || {};
@@ -556,6 +563,20 @@ router.get("/subscription-detail", requireLogin, async (req, res) => {
     res.json({ cancel_at_period_end: sub.cancel_at_period_end });
   } catch (err) {
     res.json(null);
+  }
+});
+
+/* ── Bankkártya frissítése (lib/card-update.js) ───────────── */
+router.get("/card", requireLogin, async (req, res) => {
+  try { res.json(await cardInfo({ stripe, pool }, req.session.user.id)); }
+  catch (err) { console.error("[kártya] lekérdezés:", err.message); res.json(null); }
+});
+router.post("/card", requireLogin, async (req, res) => {
+  try { res.json({ url: await createCardSession({ stripe, pool, siteUrl: SITE_URL }, req.session.user.id) }); }
+  catch (err) {
+    if (!err.status) console.error("[kártya] indítás:", err.message);
+    const own = err.status && !err.type;
+    res.status(own ? err.status : 500).json({ error: own ? err.message : "A Stripe most nem elérhető, próbáld újra később." });
   }
 });
 
