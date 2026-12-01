@@ -46,13 +46,13 @@ export function mailLayout({ title, body, preheader = "" }) {
 <div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0b0816" style="background-color:#0b0816"><tr><td style="padding:24px 12px">
  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto"><tr><td bgcolor="#171028" style="background-color:#171028;border:1px solid #2e2150;border-radius:20px;padding:28px 24px;${FONT}color:#cfc8e6;font-size:15px;line-height:25px">
-  <div style="color:#ffffff;font-size:21px;font-weight:800;line-height:28px;padding-bottom:12px">${title}</div>${body}
+  ${title ? `<div style="color:#ffffff;font-size:21px;font-weight:800;line-height:28px;padding-bottom:12px">${title}</div>` : ""}${body}
  </td></tr></table>${footerCard()}
 </td></tr></table></body></html>`;
 }
 const button = (href, label) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0"><tr><td bgcolor="#7c3aed" style="background-color:#7c3aed;border-radius:12px"><a href="${href}" style="${FONT}display:inline-block;color:#ffffff;font-size:16px;font-weight:700;padding:13px 24px;text-decoration:none">${label}</a></td></tr></table>`;
 
-export function paymentFailedMail({ username, suspendAt, cancelAt, cardUpdate = true }) {
+export function paymentFailedMail({ username, suspendAt, cancelAt, suspended = false, cardUpdate = true }) {
   const day = d => d.toLocaleDateString("hu-HU", { month: "long", day: "numeric", timeZone: "Europe/Budapest" });
   const link = cardUpdate ? `<p style="margin:0 0 4px">A beállításoknál befizetheted az elmaradt összeget, vagy megadhatsz új kártyát:</p>${button(`${SITE}/settings.html`, "💳 Rendezem a fizetést")}` : "";
   return {
@@ -60,8 +60,23 @@ export function paymentFailedMail({ username, suspendAt, cancelAt, cardUpdate = 
     html: mailLayout({ title: "⚠️ Sikertelen fizetés", preheader: "A legutóbbi előfizetés-terhelésed nem sikerült.",
       body: `<p style="margin:0 0 12px">Szia <strong style="color:#ffffff">${esc(username)}</strong>!</p>
 <p style="margin:0 0 12px">A legutóbbi támogatói díj levonása nem sikerült. Ennek oka lehet lejárt kártya, fedezethiány vagy a bankod elutasítása.</p>${link}
-<p style="margin:0 0 12px">Ha nem rendeződik, a hozzáférésed <strong style="color:#ffffff">${day(suspendAt)}</strong> körül szünetel, az előfizetésed pedig <strong style="color:#ffffff">${day(cancelAt)}</strong> körül megszűnik.</p>
-<p style="margin:0 0 12px">Ha a hozzáférésed már szünetelt, a befizetésedtől számítva <strong style="color:#ffffff">egy teljes hónapot</strong> kapsz, a kimaradt napokért nem fizetsz.</p>
+${suspended
+  ? `<p style="margin:0 0 12px">A támogatói hozzáférésed most szünetel. Ha nem rendeződik, az előfizetésed <strong style="color:#ffffff">${day(cancelAt)}</strong> körül megszűnik.</p>
+<p style="margin:0 0 12px">Ha befizeted, a befizetéstől számítva <strong style="color:#ffffff">egy teljes hónapot</strong> kapsz, a kimaradt napokért nem fizetsz.</p>`
+  : `<p style="margin:0 0 12px">Ha nem rendeződik, a hozzáférésed <strong style="color:#ffffff">${day(suspendAt)}</strong> körül szünetel, az előfizetésed pedig <strong style="color:#ffffff">${day(cancelAt)}</strong> körül megszűnik. Ha a szünet alatt fizeted be, a befizetéstől számítva <strong style="color:#ffffff">egy teljes hónapot</strong> kapsz.</p>`}
 <p style="margin:0">Ha közben sikerült a fizetés, nincs teendőd. Köszönjük, hogy támogatsz minket! 💜</p>` }),
   };
+}
+
+/* Minden kimenő levél (mail.js) ezen megy át: ha még nincs rajta a lábléckártya, rákerül.
+   A levél saját tartalmához (linkek, tokenek) nem nyúl; csak a régi fejléclogó és a régi aláíró sor tűnik el. */
+export function brandHtml(html) {
+  html = String(html || "");
+  if (html.includes(`cid:${LOGO_CID}`)) return html;
+  const body = html
+    .replace(/<img\b[^>]*\/assets\/logo\.png[^>]*>/gi, "")
+    .replace(/<hr\b[^>]*>\s*<p\b[^>]*color:\s*#555[^>]*>[^<]*<\/p>/gi, "")
+    .replace(/<div style="font-family:sans-serif;max-width:520px;margin:0 auto;background:#1a1a2e;color:#e0e0e0;border-radius:12px;padding:32px 28px">/i, "<div>")
+    .replace(/<a href=/gi, m => m.replace("<a", '<a data-x')).replace(/<a data-x( href="[^"]*")(?=\s*>)/gi, '<a$1 style="color:#c4b5fd;font-weight:700"').replace(/<a data-x/gi, "<a");
+  return mailLayout({ title: "", body });
 }

@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { brandHtml, mailAttachments } from "./lib/mail-templates.js";
 
 const transporter = nodemailer.createTransport({
   host: "smtp.gmail.com",
@@ -10,12 +11,18 @@ const transporter = nodemailer.createTransport({
   }
 });
 
+// PadlizsanFanSub lábléckártya minden levélre; a díszítés hibája soha ne akadályozza a küldést
+function branded(html) {
+  try { return { html: brandHtml(html), attachments: mailAttachments() }; }
+  catch (e) { console.error("[mail] lábléc hiba:", e.message); return { html }; }
+}
+
 export async function sendMail({ to, subject, html }) {
   return transporter.sendMail({
     from: process.env.MAIL_FROM,
     to,
     subject,
-    html
+    ...branded(html)
   });
 }
 console.log("MAIL_USER:", process.env.MAIL_USER);
