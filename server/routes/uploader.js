@@ -5,7 +5,7 @@ import multer from "multer";
 import { pool } from "../db.js";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { localPathToR2Key } from "../r2.js";
-import { requestScan, getScanStatus } from "../lib/scan-runner.js";
+import { requestScan, getScanStatus, SCAN_OWNER_USER_ID } from "../lib/scan-runner.js";
 import { findExistingSeries } from "../lib/manga-duplicates.js";
 import { logSecurityEvent } from "../lib/security-log.js";
 import { isImageBuffer } from "../lib/safe-path.js";
@@ -14,8 +14,10 @@ import { updateMangaCore, CoverFetchError } from "../lib/manga-meta.js";
 import { purgeChapterImages } from "../lib/cf-purge.js";
 import { trackUploadRequest, handleClientUploadReport } from "../lib/upload-log.js";
 import { processUploadedCover } from "../lib/cover-image.js";
+import { notifyNtfy } from "../lib/ntfy.js";
 import { logAdminAction } from "../lib/admin-log.js";
 import { resolveChapterTarget, createFixToken, loadFixToken, stagedFilePath, commitFix, cleanupStaging } from "../lib/chapter-fix.js";
+import { deleteChapter, deleteManga, deletePath, moveChapter, restoreTrash, listOwnManga, listOwnChapters, listTrash, startJob, getJob, registerIdleCheck, inside } from "../lib/content-trash.js";
 
 const r2 = new S3Client({
   region: "auto",
@@ -75,6 +77,8 @@ function drainR2Queue() {
 // Ha a migráció lock-ja miatt állt meg a sor, új feltöltés hiányában is
 // induljon újra, amint a lock felszabadul.
 setInterval(drainR2Queue, 10_000);
+// A törlés/áthelyezés megvárja, amíg a már elindult R2-feltöltések befejeződnek
+registerIdleCheck(() => r2SyncActive === 0);
 
 const router = express.Router();
 const BASE_DIR = "/mnt/manga/Kavita";
@@ -84,7 +88,7 @@ const BASE_DIR = "/mnt/manga/Kavita";
 // újra, a hibaüzenetet kiírja). A fájl az /opt/padli-n KÍVÜL van, így a
 // kód-/adatszinkron nem viszi át egy másik gépre.
 const UPLOAD_DISABLED_FLAG = "/etc/padli/upload-disabled";
-const UPLOAD_WRITE_PATHS = new Set(["/upload", "/mkdir", "/file", "/scan", "/fix-start", "/fix-commit"]);
+const UPLOAD_WRITE_PATHS = new Set(["/upload", "/mkdir", "/file", "/scan", "/fix-start", "/fix-commit", "/content/delete", "/content/move", "/content/restore"]);
 router.use((req, res, next) => {
   if (req.method === "GET" || !UPLOAD_WRITE_PATHS.has(req.path)) return next();
   if (!fs.existsSync(UPLOAD_DISABLED_FLAG)) return next();
@@ -389,6 +393,8 @@ function syncToR2IfMigrated(fullPath, buffer) {
     try {
       const found = await findMangaForPath(fullPath);
       if (!found || !found.r2_migrated) return;
+      // Időközben törölték/áthelyezték (vagy a migráció már felvitte és ellenőrizte) → ne írjuk vissza
+      if (!fs.existsSync(fullPath)) return;
       await uploadToR2(fullPath, buffer);
       console.log("[R2 sync] feltöltve:", fullPath);
     } catch (err) {
@@ -520,18 +526,74 @@ router.delete("/file", requireUploader, express.json(), async (req, res) => {
 
   if (!fs.existsSync(fullPath)) return res.status(404).json({ error: "Nem található" });
 
-  try {
-    const stat = fs.statSync(fullPath);
-    if (stat.isDirectory()) {
-      fs.rmSync(fullPath, { recursive: true, force: true });
-    } else {
-      fs.unlinkSync(fullPath);
-    }
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  const base = userBaseOf(uploaderRoot);
+  const full = path.resolve(fullPath);
+  if (!canOwnBase(base) || full === base || !inside(base, full)) return res.status(400).json({ error: "A saját gyökérmappád nem törölhető" });
+  // Teljes törlés (helyi + R2 + adatbázis) kukába, háttérben
+  res.json({ ok: true, jobId: startJob(req.session.user.id, p => deletePath(full, base, actorOf(req), p)) });
 });
+
+/* ── Saját művek és részek: törlés, áthelyezés, visszaállítás (2026-12-01, lib/content-trash.js) ──
+   Saját = ami a feltöltő saját könyvtárában van (a fordítóként más mappájába töltött rész nem). */
+const actorOf = req => ({ id: req.session.user.id, username: req.session.user.username });
+const canOwnBase = base => base !== BASE_DIR && base.startsWith(BASE_DIR + path.sep);
+// A tulajdonos (Ascyra) bárki törlését látja és visszaállíthatja
+const isOwner = req => req.session.user.id === SCAN_OWNER_USER_ID;
+const intOf = v => (Number.isInteger(v) && v > 0 && v < 2 ** 31 ? v : null);
+function ownBase(req, res, next) {
+  req.ownBase = userBaseOf(req.uploaderRoot);
+  if (!canOwnBase(req.ownBase)) return res.status(403).json({ error: "Nincs saját feltöltő-mappád" });
+  next();
+}
+const guard = fn => (req, res) => Promise.resolve(fn(req, res)).catch(e => {
+  if (!e.status) console.error("[saját tartalom]", e);
+  res.status(e.status || 500).json({ error: e.status ? e.message : "Szerverhiba" });
+});
+router.get("/content", requireUploader, ownBase, guard(async (req, res) => res.json(await listOwnManga(req.ownBase))));
+router.get("/content/chapters/:id", requireUploader, ownBase, guard(async (req, res) => {
+  const id = intOf(Number(req.params.id));
+  res.json(id ? await listOwnChapters(id, req.ownBase) : []);
+}));
+router.get("/content/trash", requireUploader, ownBase, guard(async (req, res) => res.json(await listTrash(isOwner(req) ? null : req.session.user.id))));
+router.get("/content/job/:id", requireUploader, (req, res) => {
+  const job = getJob(String(req.params.id), req.session.user.id);
+  if (!job) return res.status(404).json({ error: "A művelet már nem követhető (az oldal újraindulhatott)" });
+  res.json(job);
+});
+router.post("/content/delete", requireUploader, ownBase, guard(async (req, res) => {
+  const mangaId = intOf(req.body?.mangaId);
+  const ids = Array.isArray(req.body?.chapterIds) ? [...new Set(req.body.chapterIds.map(intOf))] : [];
+  if (!mangaId && (!ids.length || ids.length > 200 || ids.includes(null))) return res.status(400).json({ error: "Nincs mit törölni" });
+  const actor = actorOf(req), base = req.ownBase;
+  const jobId = startJob(actor.id, async progress => {
+    if (mangaId) {
+      const r = await deleteManga(mangaId, base, actor, progress);
+      notifyNtfy(`${actor.username} törölte: ${r.title} (${r.files} kép, 14 napig visszaállítható)`, { title: "Mű törölve", priority: 3 });
+      return r;
+    }
+    // Részenként külön kukaelem; hibánál a már töröltek a kukában vannak, a többi érintetlen
+    let n = 0;
+    for (const id of ids) {
+      try { await deleteChapter(id, base, actor); }
+      catch (e) { throw Object.assign(new Error(`${n} rész törölve, utána hiba: ${e.message}`), { status: e.status }); }
+      progress(++n, ids.length);
+    }
+    return { count: n };
+  });
+  res.json({ ok: true, jobId });
+}));
+router.post("/content/move", requireUploader, ownBase, guard(async (req, res) => {
+  const id = intOf(req.body?.chapterId), target = intOf(req.body?.mangaId);
+  if (!id || !target) return res.status(400).json({ error: "Hiányzó rész vagy célmű" });
+  const actor = actorOf(req), base = req.ownBase;
+  res.json({ ok: true, jobId: startJob(actor.id, p => moveChapter(id, target, base, actor, p)) });
+}));
+router.post("/content/restore", requireUploader, ownBase, guard(async (req, res) => {
+  const id = String(req.body?.id || "");
+  if (!/^[a-f0-9]{16}$/.test(id)) return res.status(400).json({ error: "Érvénytelen azonosító" });
+  const actor = actorOf(req);
+  res.json({ ok: true, jobId: startJob(actor.id, p => restoreTrash(id, isOwner(req) ? null : actor.id, actor, p)) });
+}));
 
 /* ── Javítás feltöltése már fent lévő részhez (2026-11-11) ──────────
    Lásd lib/chapter-fix.js. Folyamat a kliensen:

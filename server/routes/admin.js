@@ -1,12 +1,11 @@
 import express from "express";
+import { deleteChapter, runExclusive } from "../lib/content-trash.js";
 import fetch from "node-fetch";
 import { pool } from "../db.js";
 import { sendMail } from "../mail.js";
 import multer from "multer";
 import { refreshMetadataForManga } from "../refresh-metadata.js";
 import { getStatus as getGeminiStatus, validateGeminiKey, invalidateKeyCache } from "../lib/gemini-client.js";
-import { mangaImageToR2Key, deleteObjectsByPrefix, listFiles } from "../r2.js";
-import { purgeChapterImages } from "../lib/cf-purge.js";
 import { requestScan, SCAN_OWNER_USER_ID } from "../lib/scan-runner.js";
 import { logAdminAction } from "../lib/admin-log.js";
 import { buildUploaderRoots, matchUploaderRoot, assignUploaderIfEmpty } from "../lib/uploader-roots.js";
@@ -240,82 +239,17 @@ router.post("/chapter/:id/unlock-now", async (req, res) => {
   }
 });
 
+// Teljes törlés kukába (helyi + R2 + adatbázis + CF), 14 napig visszaállítható — lib/content-trash.js
 router.delete("/chapter/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "Érvénytelen azonosító" });
   try {
-    const { rows } = await pool.query(
-      `SELECT l.path AS library_path, l.name AS library_name, m.title AS manga_title, m.slug AS manga_slug,
-              m.folder AS manga_folder, c.folder AS chapter_folder, m.r2_migrated
-       FROM chapter c
-       JOIN manga m ON m.id = c.manga_id
-       JOIN library l ON l.id = c.library_id
-       WHERE c.id = $1`,
-      [req.params.id]
-    );
-    if (!rows.length) return res.status(404).json({ error: "Fejezet nem található" });
-    const chapter = rows[0];
-
-    // A képfájlok neve a CF-gyorsítótár ürítéséhez (törlés előtt kell kigyűjteni)
-    let imageFiles = [];
-    try {
-      imageFiles = fs.readdirSync(path.join(chapter.library_path, chapter.manga_folder, chapter.chapter_folder))
-        .filter(f => /\.(jpe?g|png|webp|gif|avif)$/i.test(f));
-    } catch {}
-
-    let r2DeletedCount = null;
-    let r2Prefix = null;
-    if (chapter.r2_migrated) {
-      const { library_path, manga_folder, chapter_folder } = chapter;
-      try {
-        r2Prefix = mangaImageToR2Key(library_path, manga_folder, chapter_folder, "");
-        try {
-          imageFiles = [...new Set([...imageFiles, ...await listFiles(r2Prefix)])];
-        } catch (err) {
-          console.error("R2 fejezet-listázási hiba:", err.message);
-        }
-        r2DeletedCount = await deleteObjectsByPrefix(r2Prefix);
-        console.log(`[R2] fejezet törölve (${r2DeletedCount} fájl): ${r2Prefix}`);
-      } catch (err) {
-        console.error("R2 fejezet törlési hiba:", err.message);
-      }
-    }
-
-    await pool.query(`DELETE FROM chapter WHERE id = $1`, [req.params.id]);
-
-    const cfPurge = await purgeChapterImages({
-      libraryName: chapter.library_name,
-      libraryPath: chapter.library_path,
-      mangaSlug: chapter.manga_slug,
-      mangaFolder: chapter.manga_folder,
-      chapterFolder: chapter.chapter_folder,
-      files: imageFiles,
-    }).catch(err => ({ error: err.message }));
-    console.log(`[CF purge] fejezet-törlés: ${chapter.manga_slug} ${chapter.chapter_folder}`, cfPurge);
-
-    if (req.session.user) {
-      await pool.query(
-        `INSERT INTO admin_delete_log (admin_id, admin_username, target_type, target_id, target_title, details)
-         VALUES ($1, $2, 'chapter', $3, $4, $5)`,
-        [
-          req.session.user.id,
-          req.session.user.username,
-          req.params.id,
-          `${chapter.manga_title} – ${chapter.chapter_folder}`,
-          JSON.stringify({
-            mangaSlug: chapter.manga_slug,
-            mangaTitle: chapter.manga_title,
-            folder: chapter.chapter_folder,
-            r2Prefix,
-            r2DeletedFileCount: r2DeletedCount,
-            cfPurge,
-          }),
-        ]
-      );
-    }
-
-    console.log(`[chapter-delete] Törölve: "${chapter.manga_title}" – ${chapter.chapter_folder} (chapter id: ${req.params.id}) – admin: ${req.session.user?.username ?? "?"}`);
+    const u = req.session.user;
+    await runExclusive(() => deleteChapter(id, null, { id: u.id, username: u.username }));
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: "DB error" });
+    if (!err.status) console.error("[chapter-delete]", err);
+    res.status(err.status || 500).json({ error: err.status ? err.message : "A törlés nem sikerült, a rész megmaradt" });
   }
 });
 

@@ -32,6 +32,13 @@ function getSavedSortOrder() {
   const slug = new URLSearchParams(location.search).get("slug");
   if (!slug) return;
 
+  // Az adminok minden résznél látják, mikor oldódik fel (náluk nincs zárolva)
+  let isAdmin = false;
+  try {
+    const r = await fetch("/api/auth/me");
+    if (r.ok) isAdmin = (await r.json())?.role === "admin";
+  } catch {}
+
   let progress = null;
   try {
     const r = await fetch(`/api/progress/${slug}`);
@@ -77,6 +84,12 @@ function getSavedSortOrder() {
         date.className = "scan-date";
         if (ch.locked && ch.unlocks_at) {
           date.textContent = ch._availableIn > 0 ? `⏳ ${ch._availableIn} óra múlva` : "Hamarosan";
+          date.style.color = "#f59e0b";
+        } else if (isAdmin && ch.unlocks_at && new Date(ch.unlocks_at) > new Date()) {
+          const at = new Date(ch.unlocks_at);
+          const left = Math.ceil((at - new Date()) / 3600000);
+          date.textContent = `🔓 ${at.toLocaleString("hu-HU", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} (${left} óra)`;
+          date.title = `Mindenkinek feloldódik: ${at.toLocaleString("hu-HU")}`;
           date.style.color = "#f59e0b";
         } else if (ch.scanned_at) {
           date.textContent = new Date(ch.scanned_at).toISOString().slice(0, 10);

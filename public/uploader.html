@@ -110,6 +110,16 @@
     </div>
   </div>
 
+  <!-- Feltöltött műveim: törlés, áthelyezés, kuka -->
+  <div class="browser-section" id="contentSection" style="display:none">
+    <h2>🗂️ Feltöltött műveim és részeim</h2>
+    <p class="subtitle">Rossz helyre került? Itt törölheted vagy áthelyezheted. Amit törölsz, 14 napig visszaállítható.</p>
+    <div id="contentStatus" class="scan-status-msg hidden" role="status" aria-live="polite"></div>
+    <input type="text" id="contentSearch" class="browser-search" placeholder="🔍 Mű keresése..." autocomplete="off" style="margin-bottom:10px">
+    <div id="contentList" class="file-list" style="max-height:520px;overflow:auto"></div>
+    <details id="contentTrash" style="margin-top:14px"><summary style="cursor:pointer">♻️ Kuka (visszaállítás)</summary><div id="contentTrashList" class="file-list" style="margin-top:8px"></div></details>
+  </div>
+
   <!-- Fájlböngésző -->
   <div class="browser-section">
     <h2>📁 A te mappád</h2>
@@ -125,6 +135,7 @@
 
 <script type="module" src="/js/layout-loader.js?v=20261121"></script>
 <script src="/js/actions.js?v=20261029"></script>
-<script src="/js/uploader.js?v=20261121"></script>
+<script src="/js/uploader.js?v=20261201"></script>
+<script src="/js/uploader-content.js?v=20261201"></script>
 </body>
 </html>

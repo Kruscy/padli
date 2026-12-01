@@ -598,8 +598,9 @@ async function unlockNow(chapterId, slug) {
 }
 
 async function deleteChapter(chapterId, slug) {
-  if (!confirm("Biztosan törlöd ezt a fejezetet? Ez a DB-ből és R2-ről (ha fel van töltve) is véglegesen törli a képeket.")) return;
-  await fetch(`/api/admin/chapter/${chapterId}`, { method: "DELETE" });
+  if (!confirm("Biztosan törlöd ezt a fejezetet? A képekkel együtt a kukába kerül, 14 napig visszaállítható.")) return;
+  const r = await fetch(`/api/admin/chapter/${chapterId}`, { method: "DELETE" });
+  if (!r.ok) alert("Törlési hiba: " + ((await r.json().catch(() => ({}))).error || r.status));
   const header = document.querySelector(`#chapters-${slug}`).previousElementSibling;
   await toggleManga(slug, header);
   await toggleManga(slug, header);

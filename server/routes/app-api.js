@@ -365,6 +365,7 @@ router.get("/manga/:slug", appAuth, async (req, res) => {
      WHERE m.slug = $1`, [slug, req.appUser.id]);
   const x = extra.rows[0] || {};
   res.json({ slug, title: m.rows[0].title, description: m.rows[0].description, cover_url: m.rows[0].cover_url, ageBlocked, chapters,
+    admin: req.appUser.role === "admin",   // az app ilyenkor a feloldási időt is kiírja
     genres: x.genres || [], in_shelf: !!x.in_shelf, last_read: x.last_read || null });
 });
 

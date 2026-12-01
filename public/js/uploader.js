@@ -341,7 +341,7 @@ async function checkBugfixAfterUpload() {
   const items = uploadQueue
     .filter(i => i.status === "done")
     .map(i => {
-      const full = currentPath ? `${currentPath}/${i.relativePath}` : i.relativePath;
+      const full = itemDest(i);
       const parts = full.split("/");
       if (parts.length < 3) return null; // nincs manga/fejezet/kép szintű mélység
       return { mangaFolder: parts[0], chapterFolder: parts[1], imageFile: parts[parts.length - 1] };
@@ -427,7 +427,7 @@ async function checkBugfixAfterUpload() {
    a fent lévő képeket — a más nevű régieket is törli, hogy ne keveredjenek.
    ══════════════════════════════════════════════════════════ */
 function itemDestParts(i) {
-  const full = currentPath ? `${currentPath}/${i.relativePath}` : i.relativePath;
+  const full = itemDest(i);
   return full.split("/").filter(Boolean);
 }
 
@@ -612,9 +612,23 @@ function resetUploadButtons() {
   uploadBtn.textContent = "⬆️ Feltöltés indítása";
 }
 
+/* A célmappa a feltöltés indításakor rögzül (2026-12-01). Korábban minden kép a saját
+   indulásakor nézte meg, melyik mappa van megnyitva: ha a feltöltő közben átkattintott
+   egy másik mappába, a hátralévő képek oda kerültek (Eleceed 423: 5 oldal, 10-23). */
+function itemDest(i) {
+  const base = i.destBase ?? currentPath;
+  return base ? `${base}/${i.relativePath}` : i.relativePath;
+}
+
 async function startUpload() {
   let pending = uploadQueue.filter(i => i.status === "pending" || (i.status === "error" && !i.blocked));
   if (!pending.length) return;
+  // Újrapróbálásnál a hibás fájl az EREDETI célmappájába megy. Ha van új fájl, előbb az
+  // (és az ugyanoda tartozó hibásak); a más mappába tartozó hibásak a következő körben.
+  const fresh = pending.some(i => i.destBase === undefined);
+  const basePath = fresh ? currentPath : pending[0].destBase;
+  pending = pending.filter(i => i.destBase === undefined || i.destBase === basePath);
+  pending.forEach(i => { i.destBase = basePath; });
 
   bugfixPromptShown = false;
 
@@ -635,7 +649,7 @@ async function startUpload() {
 
   // A gyökérben új sorozat-mappa: fent van-e már a mű (akár más néven)?
   // Más feltöltő sorozatába nem lehet feltölteni; a szerver is ellenőrzi.
-  if (!currentPath && topFolders.length > 0) {
+  if (!basePath && topFolders.length > 0) {
     try {
       const r = await fetch("/api/uploader/check-series", {
         method: "POST",
@@ -683,7 +697,7 @@ async function startUpload() {
 
   if (topFolders.length > 0) {
     try {
-      const folderDestPaths = topFolders.map(f => currentPath ? `${currentPath}/${f}` : f);
+      const folderDestPaths = topFolders.map(f => basePath ? `${basePath}/${f}` : f);
       const r = await fetch("/api/uploader/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -703,7 +717,7 @@ async function startUpload() {
         }
         // Mappák létrehozása
         for (const folderName of missing) {
-          const folderPath = currentPath ? `${currentPath}/${folderName}` : folderName;
+          const folderPath = basePath ? `${basePath}/${folderName}` : folderName;
           const force = pending.some(i => i.force && i.relativePath.split("/")[0] === folderName);
           await fetch("/api/uploader/mkdir", {
             method: "POST",
@@ -718,9 +732,7 @@ async function startUpload() {
   }
 
   // Meglévő fájlok ellenőrzése
-  const destPaths = pending.filter(item => !item.fixToken).map(item =>
-    currentPath ? `${currentPath}/${item.relativePath}` : item.relativePath
-  );
+  const destPaths = pending.filter(item => !item.fixToken).map(itemDest);
 
   let skipExisting = false;
   try {
@@ -734,8 +746,7 @@ async function startUpload() {
     if (data.existing?.length) {
       // Meglévő fájlok megjelölése a queue-ban
       data.existing.forEach(existPath => {
-        const rel = currentPath ? existPath.slice(currentPath.length + 1) : existPath;
-        const item = pending.find(i => i.relativePath === rel && !i.fixToken);
+        const item = pending.find(i => itemDest(i) === existPath && !i.fixToken);
         if (item) item.exists = true;
       });
       renderQueue();
@@ -948,9 +959,7 @@ function showOverwriteModal(existCount, totalCount) {
 
 // Egy feltöltési próbálkozás — a hívó (uploadItem) dönt az újrapróbálásról.
 function uploadAttempt(item) {
-  const destPath = currentPath
-    ? `${currentPath}/${item.relativePath}`
-    : item.relativePath;
+  const destPath = itemDest(item);
 
   const fd = new FormData();
   fd.append("file", item.file);
@@ -1269,7 +1278,7 @@ function reportUploadErrors(items, roundStartedAt) {
     online: navigator.onLine,
     connection: conn ? { effectiveType: conn.effectiveType, downlink: conn.downlink, rtt: conn.rtt } : null,
     items: failed.slice(0, 300).map(i => ({
-      path: currentPath ? `${currentPath}/${i.relativePath}` : i.relativePath,
+      path: itemDest(i),
       size: i.file?.size ?? null,
       attempts: i.attempts || [],
     })),
@@ -1468,7 +1477,7 @@ function showConfirmModal(message, detail) {
 
 /* ── Törlés ── */
 async function deleteItem(itemPath, isDir) {
-  const label = isDir ? "Biztosan törlöd ezt a mappát és teljes tartalmát?" : "Biztosan törlöd ezt a fájlt?";
+  const label = isDir ? "Biztosan törlöd ezt a mappát és teljes tartalmát? Az oldalról is lekerül, 14 napig visszaállítható." : "Biztosan törlöd ezt a fájlt?";
   const confirmed = await showConfirmModal(label, itemPath);
   if (!confirmed) return;
 
@@ -1479,6 +1488,8 @@ async function deleteItem(itemPath, isDir) {
   });
 
   if (r.ok) {
+    const { jobId } = await r.json();
+    if (jobId && window.PadliContent) await window.PadliContent.follow(jobId);
     loadFiles(currentPath);
   } else {
     const err = await r.json();
