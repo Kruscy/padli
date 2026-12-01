@@ -104,7 +104,12 @@
       btn("♻️ Visszaállítás", () => run("/content/restore", { id: t.id })))) : ["A kuka üres."]));
   }
   async function load() {
-    try { mangas = await api("/content"); await loadTrash(); } catch { return; }
+    try {
+      const own = await api("/content");
+      if (!Array.isArray(own)) return;   // a szerver még nem ismeri a végpontot
+      mangas = own;
+      await loadTrash();
+    } catch { return; }
     section.style.display = "";
     render();
   }
