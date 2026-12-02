@@ -46,9 +46,13 @@ function renderStripeActiveBox(data) {
   }
 
   // Stripe-ból lekérjük, hogy cancel_at_period_end-e
-  fetch("/api/shop/subscription-detail", { credentials: "include" })
-    .then(r => r.ok ? r.json() : null)
+  loadStripeDetail()
     .then(detail => {
+      const pendEl = document.getElementById("stripe-tier-pending");
+      if (pendEl) {
+        pendEl.textContent = detail?.pending_tier ? `⏳ A következő megújulástól: ${detail.pending_tier}` : "";
+        pendEl.classList.toggle("hidden", !detail?.pending_tier);
+      }
       if (detail?.cancel_at_period_end && cancelPend) {
         cancelPend.classList.remove("hidden");
         const unsubBtn = document.getElementById("stripeUnsubBtn");
@@ -57,40 +61,105 @@ function renderStripeActiveBox(data) {
     }).catch(() => {});
 }
 
+let stripeDetailPromise = null;
+function loadStripeDetail() {
+  stripeDetailPromise ??= fetch("/api/shop/subscription-detail", { credentials: "include" })
+    .then(r => r.ok ? r.json() : null).catch(() => null);
+  return stripeDetailPromise;
+}
+
 function renderTierCards(data) {
   const container = document.getElementById("stripe-tiers");
-  // Előfizetés-gombok (inline onclick helyett — CSP: script-src-attr)
+  // Előfizetés-/váltás-gombok (inline onclick helyett — CSP: script-src-attr)
   if (container && !container.dataset.subBound) {
     container.dataset.subBound = "1"; // többszöri render se kösse be kétszer
     container.addEventListener("click", e => {
       const btn = e.target.closest(".stripe-sub-btn[data-tier]");
-      if (btn) stripeSubscribe(btn.dataset.tier);
+      if (!btn) return;
+      if (btn.dataset.change) stripeChangeTier(btn.dataset.tier, btn);
+      else stripeSubscribe(btn.dataset.tier);
     });
   }
   if (!container) return;
 
   const activeTier = (data?.payment_source === "stripe" && data?.active) ? data.tier : null;
 
-  fetch("/api/shop/tiers", { credentials: "include" })
-    .then(r => r.ok ? r.json() : [])
-    .then(tiers => {
+  Promise.all([
+    fetch("/api/shop/tiers", { credentials: "include" }).then(r => r.ok ? r.json() : []),
+    activeTier ? loadStripeDetail() : Promise.resolve(null),
+  ]).then(([tiers, detail]) => {
+      const current  = tiers.find(t => t.tier === activeTier);
+      const pending  = detail?.pending_tier || null;
+      const canChange = !!current && detail && !detail.cancel_at_period_end && ["active", "trialing"].includes(detail.status);
       container.innerHTML = tiers.map(t => {
-        const isActive = activeTier === t.tier;
-        const color    = TIER_COLORS[t.id] || "#7c3aed";
+        const isActive  = activeTier === t.tier;
+        const isPending = pending === t.tier;
+        const color     = TIER_COLORS[t.id] || "#7c3aed";
+        let action;
+        if (isActive) {
+          action = `<span style="color:${color};font-size:0.83rem;font-weight:600">✓ Aktív előfizetés</span>`
+            + (pending && canChange ? `<button class="stripe-sub-btn" data-change="1" data-tier="${t.id}" style="margin-top:8px;background:transparent;color:${color};border:1px solid ${color};border-radius:8px;padding:6px 12px;cursor:pointer;font-size:0.8rem;width:100%">Maradok ennél</button>` : "");
+        } else if (isPending) {
+          action = `<span style="color:#f59e0b;font-size:0.83rem;font-weight:600">⏳ A következő megújulástól</span>`;
+        } else if (current) {
+          action = canChange
+            ? `<button class="stripe-sub-btn" data-change="1" data-tier="${t.id}" style="background:${color};color:#fff;border:none;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:0.85rem;width:100%">${t.price > current.price ? "⬆️ Emelés erre" : "⬇️ Csökkentés erre"}</button>`
+            : "";
+        } else {
+          action = `<button class="stripe-sub-btn" data-tier="${t.id}" style="background:${color};color:#fff;border:none;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:0.85rem;width:100%">Előfizetés</button>`;
+        }
         return `
-          <div style="background:#1a1a28;border:1px solid ${isActive ? color : "#2a2a3a"};border-radius:12px;padding:16px 20px;min-width:180px;flex:1;max-width:220px">
+          <div style="background:#1a1a28;border:1px solid ${isActive ? color : isPending ? "#f59e0b" : "#2a2a3a"};border-radius:12px;padding:16px 20px;min-width:180px;flex:1;max-width:220px">
             <div style="color:${color};font-weight:700;font-size:1rem;margin-bottom:4px">${t.name}</div>
             <div style="color:#ccc;font-size:1.2rem;font-weight:700;margin-bottom:4px">${t.price.toLocaleString("hu-HU")} Ft<span style="font-size:0.7rem;color:#888;font-weight:400">/hó</span></div>
             <div style="color:#888;font-size:0.8rem;margin-bottom:14px">${t.description}</div>
-            ${isActive
-              ? `<span style="color:${color};font-size:0.83rem;font-weight:600">✓ Aktív előfizetés</span>`
-              : `<button class="stripe-sub-btn" data-tier="${t.id}" style="background:${color};color:#fff;border:none;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:0.85rem;width:100%">Előfizetés</button>`
-            }
+            ${action}
           </div>`;
       }).join("");
     }).catch(() => {
       container.innerHTML = "<p style='color:#888;font-size:0.85rem'>Tier adatok nem elérhetők.</p>";
     });
+}
+
+/* Szintváltás: előbb megmutatjuk, mi történik (mennyit vonunk le), csak jóváhagyás után hajtjuk végre */
+async function stripeChangeTier(tierId, btn) {
+  const statusEl = document.getElementById("stripe-sub-status");
+  const post = body => fetch("/api/shop/subscription/change", {
+    method: "POST", credentials: "include",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }).then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Hiba"); return d; });
+  btn.disabled = true;
+  try {
+    const plan = await post({ tierId });
+    const day = plan.renewDate ? new Date(plan.renewDate).toLocaleDateString("hu-HU") : "a következő megújulás";
+    const price = plan.renewPrice.toLocaleString("hu-HU");
+    let msg;
+    if (plan.kind === "upgrade") {
+      msg = `Emelés: ${plan.from} → ${plan.to}\n\nAzonnal életbe lép. ` + (plan.amountHuf > 0
+        ? `Most egyszer ${plan.amountHuf.toLocaleString("hu-HU")} Ft-ot vonunk le a mentett kártyádról: ez a két szint különbözete a(z) ${day}-i megújulásig hátralévő napokra.`
+        : `A hónapból már kevés van hátra, ezért most nem vonunk le semmit.`)
+        + `\n\n${day}-tól havi ${price} Ft.`;
+    } else if (plan.kind === "downgrade") {
+      msg = `Csökkentés: ${plan.from} → ${plan.to}\n\nMost nem vonunk le és nem is térítünk vissza semmit. A(z) ${plan.from} szinted ${day}-ig megmarad, utána havi ${price} Ft lesz.`;
+    } else {
+      msg = `A tervezett csökkentést visszavonjuk, maradsz a(z) ${plan.to} szinten (havi ${price} Ft).`;
+    }
+    if (!confirm(msg)) { btn.disabled = false; return; }
+    if (statusEl) statusEl.textContent = "Folyamatban…";
+    const r = await post({ tierId, confirm: true });
+    if (r.needsAction && r.url) {
+      if (statusEl) statusEl.textContent = "A bankod megerősítést kér, átirányítunk…";
+      window.location.href = r.url;
+      return;
+    }
+    if (statusEl) statusEl.textContent = r.kind === "upgrade" ? `✅ Kész, mostantól ${r.to} vagy!`
+      : r.kind === "downgrade" ? `✅ Rendben, ${day}-tól ${r.to} leszel.` : "✅ Rendben, maradsz.";
+    stripeDetailPromise = null;
+    loadStripeStatus();
+  } catch (e) {
+    if (statusEl) statusEl.textContent = "❌ " + e.message;
+    btn.disabled = false;
+  }
 }
 
 async function stripeSubscribe(tierId) {

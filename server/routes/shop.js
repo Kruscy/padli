@@ -8,6 +8,7 @@ import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
 import { createInvoice } from "../billingo.js";
 import { cardInfo, createCardSession, handleCardUpdate, restartMonthAfterGap } from "../lib/card-update.js";
+import { changeTier, applyPaidUpgrade, pendingTier, tierByName } from "../lib/tier-change.js";
 
 const router = express.Router();
 
@@ -97,6 +98,8 @@ async function getOrCreateStripePrice(tierId) {
   console.log(`[Stripe] Ár létrehozva: ${pkg.name} → ${price.id}`);
   return price.id;
 }
+
+const tierCtx = () => ({ stripe, pool, TIERS, getPrice: getOrCreateStripePrice });
 
 /* ── Stripe Customer keresés / létrehozás ────────────────── */
 async function getOrCreateCustomer(userId, email, name) {
@@ -273,6 +276,18 @@ router.delete("/subscription", requireLogin, async (req, res) => {
   }
 });
 
+/* ── Szintváltás (emelés azonnal, különbözettel; csökkentés a megújuláskor) – lib/tier-change.js ── */
+router.post("/subscription/change", requireLogin, async (req, res) => {
+  if (PAYMENTS_SUSPENDED) return res.status(503).json({ error: SUSPENDED_MESSAGE });
+  try {
+    res.json(await changeTier(tierCtx(), req.session.user.id, String(req.body?.tierId || ""), req.body?.confirm === true));
+  } catch (err) {
+    if (!err.status) console.error("[szintváltás] hiba:", err.message);
+    const own = err.status && !err.type;
+    res.status(own ? err.status : 500).json({ error: own ? err.message : "A Stripe most nem elérhető, próbáld újra később." });
+  }
+});
+
 router.get("/my-subscription", requireLogin, async (req, res) => {
   const userId = req.session.user.id;
   try {
@@ -350,6 +365,18 @@ router.post("/webhook", async (req, res) => {
         if (!(inv.amount_paid > 0)) break; // 0 Ft-os technikai számla (pl. a következő terhelés eltolása): nincs Billingo-számla
         if (inv.billing_reason === "subscription_create") break; // első aktiváláskor már kezeltük
 
+        // Szintemelés különbözete (saját számla, nem a megújulás)
+        if (inv.metadata?.type === "tier_upgrade") {
+          try { await applyPaidUpgrade(tierCtx(), inv); }
+          catch (err) { console.error("[szintváltás] webhook hiba, a Stripe újraküldi:", err.message); return res.status(500).json({ error: "retry" }); }
+          const { rows: [u] } = await pool.query(`SELECT email, username, billing_name, billing_address FROM users WHERE id = $1`, [parseInt(inv.metadata.userId)]);
+          if (u?.email) createInvoice({
+            email: u.email, name: u.billing_name || u.username, address: u.billing_address || null,
+            items: [{ name: `PadlizsanFanSub szintemelés: ${inv.metadata.fromTier} → ${inv.metadata.toTier} (különbözet a mostani időszakra)`, price: inv.amount_paid / 100 }],
+          }).catch(() => {});
+          break;
+        }
+
         // A Stripe API egy újabb verziójában (2026-04-22.dahlia) az invoice
         // "subscription" mezője megszűnt, helyette "parent.subscription_details.subscription"
         // alatt érkezik — a régi mezőt is megtartjuk fallback-ként, ha egy
@@ -378,11 +405,16 @@ router.post("/webhook", async (req, res) => {
         // Periódus frissítés — sikeres fizetés visszaadja a hozzáférést és
         // törli a past_due-követést is (lásd check-past-due-subscriptions.js)
         const periodEnd = new Date(getCurrentPeriodEnd(sub) * 1000);
+        // Megújuláskor a szint a kifizetett árhoz igazodik (így lép életbe a függő csökkentés)
+        const paidTier = inv.billing_reason === "subscription_cycle"
+          ? (Object.values(TIERS).find(t => t.price * 100 === inv.amount_paid) || tierByName(TIERS, sub.metadata?.tierName))
+          : null;
         await pool.query(`
           UPDATE patreon_status
-          SET stripe_period_end = $1, active = true, past_due_since = NULL, past_due_notified_at = NULL
+          SET stripe_period_end = $1, active = true, past_due_since = NULL, past_due_notified_at = NULL,
+              tier = COALESCE($3, tier)
           WHERE user_id = $2 AND payment_source = 'stripe'
-        `, [periodEnd, user.id]);
+        `, [periodEnd, user.id, paidTier?.tier || null]);
 
         // Billingo számla megújulásra — a felhasználó által saját maga megadott,
         // ellenőrzött (Geoapify-vel validált) valódi nevet és címet használjuk,
@@ -565,7 +597,12 @@ router.get("/subscription-detail", requireLogin, async (req, res) => {
     if (!subId) return res.json(null);
 
     const sub = await stripe.subscriptions.retrieve(subId);
-    res.json({ cancel_at_period_end: sub.cancel_at_period_end });
+    const { rows: [p] } = await pool.query(`SELECT tier FROM patreon_status WHERE user_id = $1 AND payment_source = 'stripe'`, [userId]);
+    res.json({
+      cancel_at_period_end: sub.cancel_at_period_end,
+      status: sub.status,
+      pending_tier: await pendingTier({ TIERS }, sub, p?.tier),
+    });
   } catch (err) {
     res.json(null);
   }
