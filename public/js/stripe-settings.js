@@ -281,6 +281,50 @@ async function loadStripeCard() {
   });
 }
 
+/* ── Egyszeri támogatás (tetszőleges összeg) ── */
+(function initDonation() {
+  const btn = document.getElementById("donationBtn");
+  const amountEl = document.getElementById("donationAmount");
+  const status = document.getElementById("donationStatus");
+  if (!btn || !amountEl) return;
+  document.querySelectorAll(".donation-preset").forEach(b => {
+    Object.assign(b.style, { background: "transparent", color: "#a78bfa", border: "1px solid #7c3aed", borderRadius: "8px", padding: "6px 12px", cursor: "pointer", fontSize: "0.82rem" });
+    b.addEventListener("click", () => { amountEl.value = b.dataset.amount; amountEl.focus(); });
+  });
+  const res = urlParams.get("donation");
+  if (res) {
+    status.textContent = res === "success" ? "✅ Köszönjük a támogatásodat! 💜 A számlát e-mailben küldjük." : "A fizetés megszakadt, nem vontunk le semmit.";
+    history.replaceState({}, "", "/settings.html");
+  }
+  btn.addEventListener("click", async () => {
+    const amount = Number(amountEl.value);
+    if (!Number.isInteger(amount) || amount < 500 || amount > 100000) {
+      status.textContent = "❌ Az összeg 500 és 100 000 Ft közötti egész szám lehet.";
+      return;
+    }
+    if (!confirm(`Egyszeri támogatás: ${amount.toLocaleString("hu-HU")} Ft.\n\nA Stripe fizetőoldalára irányítunk. Nem újul meg.`)) return;
+    btn.disabled = true;
+    status.textContent = "Átirányítás a Stripe oldalára…";
+    try {
+      const r = await fetch("/api/shop/donate", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount, message: document.getElementById("donationMessage")?.value || "" }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        if (d.billingAddressRequired && typeof showBillingAddressPopup === "function") { showBillingAddressPopup(); status.textContent = ""; }
+        else status.textContent = "❌ " + (d.error || "Hiba");
+        btn.disabled = false;
+        return;
+      }
+      window.location.href = d.url;
+    } catch {
+      status.textContent = "❌ Hálózati hiba";
+      btn.disabled = false;
+    }
+  });
+})();
+
 // Betöltés
 loadStripeStatus();
 loadStripeCard();

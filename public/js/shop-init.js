@@ -116,8 +116,8 @@ async function loadOrders() {
     const list = document.getElementById("shopOrdersList");
     list.innerHTML = orders.map(o => `
       <div class="shop-order-item">
-        <span class="shop-order-pkg">${o.package_id}</span>
-        <span class="shop-order-pts">+${o.points} kredit</span>
+        <span class="shop-order-pkg">${o.package_id === "tamogatas" ? "💜 Egyszeri támogatás" : o.package_id}</span>
+        <span class="shop-order-pts">${o.package_id === "tamogatas" ? "" : `+${o.points} kredit`}</span>
         <span class="shop-order-amt">${o.amount_huf?.toLocaleString("hu-HU")} Ft</span>
         <span class="shop-order-date">${new Date(o.created_at).toLocaleDateString("hu-HU")}</span>
       </div>

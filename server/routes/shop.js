@@ -186,6 +186,59 @@ router.post("/checkout", requireLogin, async (req, res) => {
 });
 
 /* ═══════════════════════════════════════════════════════════
+   EGYSZERI TÁMOGATÁS (tetszőleges összeg, 2026-12-02)
+   Kártyatesztelés ellen: belépés + megerősített e-mail + számlázási adat, egész Ft 500–100 000,
+   felhasználónként óránként legfeljebb 5 fizetés indítása.
+   ═══════════════════════════════════════════════════════════ */
+const DONATION_MIN = 500, DONATION_MAX = 100000;
+const donationTries = new Map();   // userId → indítások időpontjai (utolsó óra)
+
+router.post("/donate", requireLogin, async (req, res) => {
+  if (PAYMENTS_SUSPENDED) return res.status(503).json({ error: SUSPENDED_MESSAGE });
+  const userId = req.session.user.id, username = req.session.user.username;
+  const amount = Number(req.body?.amount);
+  if (!Number.isInteger(amount) || amount < DONATION_MIN || amount > DONATION_MAX) {
+    return res.status(400).json({ error: `Az összeg ${DONATION_MIN.toLocaleString("hu-HU")} és ${DONATION_MAX.toLocaleString("hu-HU")} Ft közötti egész szám lehet.` });
+  }
+  const note = String(req.body?.message || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 200);
+
+  const { rows: [user] } = await pool.query(
+    `SELECT email, email_verified, billing_name, billing_address FROM users WHERE id = $1`, [userId]);
+  if (!user?.email_verified) return res.status(403).json({ error: "A fizetéshez előbb erősítsd meg az e-mail címedet." });
+  if (!user?.billing_name || !user?.billing_address) {
+    return res.status(403).json({ error: "Kérjük, add meg a számlázási neved és címed a folytatáshoz.", billingAddressRequired: true });
+  }
+  const hourAgo = Date.now() - 3600e3;
+  const tries = (donationTries.get(userId) || []).filter(t => t > hourAgo);
+  if (tries.length >= 5) return res.status(429).json({ error: "Túl sok próbálkozás, próbáld újra egy óra múlva." });
+  tries.push(Date.now()); donationTries.set(userId, tries);
+
+  try {
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ["card"],
+      line_items: [{
+        price_data: {
+          currency: "huf", unit_amount: amount * 100,   // Stripe-on a HUF ×100
+          product_data: { name: "PadlizsanFanSub egyszeri támogatás", description: "Köszönjük, hogy támogatod a fordításokat! 💜" },
+        },
+        quantity: 1,
+      }],
+      mode: "payment",
+      success_url: `${SITE_URL}/settings.html?donation=success`,
+      cancel_url:  `${SITE_URL}/settings.html?donation=cancelled`,
+      metadata: { type: "donation", userId: String(userId), username, amountHuf: String(amount), note },
+      customer_email: user.email,
+      billing_address_collection: "required",
+    });
+    console.log(`[támogatás] fizetés indítva: user_id=${userId} ${amount} Ft`);
+    res.json({ url: session.url });
+  } catch (err) {
+    console.error("[támogatás] checkout hiba:", err.message);
+    res.status(500).json({ error: "A Stripe most nem elérhető, próbáld újra később." });
+  }
+});
+
+/* ═══════════════════════════════════════════════════════════
    TIER ELŐFIZETÉSEK
    ═══════════════════════════════════════════════════════════ */
 
@@ -335,6 +388,8 @@ router.post("/webhook", async (req, res) => {
 
         if (meta.type === "points") {
           await handlePointsPurchase(session, meta, userId);
+        } else if (meta.type === "donation") {
+          await handleDonation(session, meta, userId);
         } else if (meta.type === "subscription") {
           await handleSubscriptionActivated(session, meta, userId);
         }
@@ -500,6 +555,37 @@ async function handlePointsPurchase(session, meta, userId) {
   }
 
   console.log(`[SHOP] ✅ ${points} pont jóváírva user_id=${userId}`);
+}
+
+/* ── Segédfüggvény: egyszeri támogatás ─────────────────── */
+async function handleDonation(session, meta, userId) {
+  if (session.payment_status !== "paid") return;
+  const amount = parseInt(meta.amountHuf);
+  // Szigorú ellenőrzés: a ténylegesen fizetett összeg egyezzen a kért összeggel
+  if (!Number.isInteger(amount) || session.currency !== "huf" || session.amount_total !== amount * 100) {
+    console.error(`[támogatás] ÖSSZEG-ELTÉRÉS, nem rögzítve: session=${session.id} meta=${meta.amountHuf} total=${session.amount_total} ${session.currency}`);
+    return;
+  }
+  const { rowCount } = await pool.query(
+    `INSERT INTO shop_orders (user_id, stripe_session_id, package_id, points, amount_huf, created_at)
+     VALUES ($1, $2, 'tamogatas', 0, $3, NOW()) ON CONFLICT (stripe_session_id) DO NOTHING`,
+    [userId, session.id, amount]);
+  if (!rowCount) return;   // már feldolgozott (újraküldött webhook)
+
+  const { rows: [u] } = await pool.query(
+    `SELECT email, username, billing_name, billing_address FROM users WHERE id = $1`, [userId]);
+  if (u?.email) {
+    createInvoice({
+      email: u.email, name: u.billing_name || u.username, address: u.billing_address || null,
+      items: [{ name: "PadlizsanFanSub egyszeri támogatás", price: amount }],
+    }).catch(() => {});
+  }
+  const note = meta.note ? ` – „${meta.note}”` : "";
+  await pool.query(
+    `INSERT INTO notifications (user_id, type, message, link) VALUES (5, 'donation', $1, '/admin.html')`,
+    [`💜 ${u?.username || meta.username} egyszeri támogatást küldött: ${amount.toLocaleString("hu-HU")} Ft${note}`]
+  ).catch(e => console.error("[támogatás] értesítés hiba:", e.message));
+  console.log(`[támogatás] ✅ ${amount} Ft user_id=${userId} (${session.id})`);
 }
 
 /* ── Segédfüggvény: előfizetés aktiválás ─────────────────── */
