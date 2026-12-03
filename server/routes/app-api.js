@@ -292,6 +292,39 @@ router.get("/home", appAuth, async (req, res) => {
 });
 
 /* ── Online olvasás az appban (letöltés nélkül, keretbe nem számít) — ugyanaz a hozzáférés-döntés ── */
+/* ── Olvasási haladás az appból (0.5.3+, 2026-12-03): a letöltött, telefonról olvasott részekhez is.
+   page: 1-től számozott oldal (0 = eleje), mint a weboldali olvasónál. at: mikor olvasta (ms) — net nélkül
+   rögzített haladás később érkezik, és nem írhatja felül a közben (pl. a weboldalon) mentett újabbat. ── */
+router.post("/progress", appAuth, express.json(), async (req, res) => {
+  const slug = String(req.body?.slug || ""), chapter = String(req.body?.chapter || "");
+  const page = Math.max(0, Math.min(10000, parseInt(req.body?.page, 10) || 0));
+  let at = Number(req.body?.at) || Date.now();
+  if (at > Date.now()) at = Date.now();                       // a telefon órája ne tolhassa a jövőbe
+  if (at < Date.now() - 60 * 86400e3) return res.json({ ok: true, stale: true });
+  if (!slug || !chapter || chapter.length > 200) return res.status(400).json({ error: "Hiányzó adat." });
+  const m = await pool.query("SELECT id FROM manga WHERE slug = $1 ORDER BY id DESC LIMIT 1", [slug]);
+  if (!m.rows[0]) return res.status(404).json({ error: "Nincs ilyen mű." });
+  const flags = await getChapterFlags(slug, chapter);
+  if (!flags.exists) return res.status(404).json({ error: "Nincs ilyen fejezet." });
+  const mangaId = m.rows[0].id, userId = req.appUser.id;
+  const cur = await pool.query(
+    "SELECT chapter, highest_chapter, (EXTRACT(EPOCH FROM updated_at::timestamptz) * 1000)::bigint AS at FROM reading_progress WHERE user_id = $1 AND manga_id = $2", [userId, mangaId]);
+  const prev = cur.rows[0];
+  if (prev && Number(prev.at) > at) return res.json({ ok: true, stale: true });   // közben újabb haladás jött
+  const num = s => parseFloat((String(s || "").match(/(\d+(?:\.\d+)?)/) || [0, -1])[1]);
+  const highest = !prev?.highest_chapter || num(chapter) > num(prev.highest_chapter) ? chapter : prev.highest_chapter;
+  await pool.query(
+    `INSERT INTO reading_progress (user_id, manga_id, chapter, page, updated_at, highest_chapter)
+     VALUES ($1, $2, $3, $4, to_timestamp($5 / 1000.0)::timestamp, $6)
+     ON CONFLICT (user_id, manga_id) DO UPDATE SET chapter = EXCLUDED.chapter, page = EXCLUDED.page,
+       updated_at = EXCLUDED.updated_at, highest_chapter = EXCLUDED.highest_chapter`,
+    [userId, mangaId, chapter, page, at, highest]);
+  if (prev?.chapter !== chapter) {
+    await pool.query("INSERT INTO chapter_reads (user_id, manga_id, chapter) VALUES ($1, $2, $3)", [userId, mangaId, chapter]).catch(() => {});
+  }
+  res.json({ ok: true });
+});
+
 router.get("/read/:slug/:chapter", appAuth, async (req, res) => {
   if (req.appUser.viaKey) return res.status(403).json({ error: "Olvasáshoz és letöltéshez lépj be a weboldalon (a fordítási kulcs ehhez nem elég).", reason: "login", needLogin: true });
   const { slug } = req.params;
@@ -313,7 +346,8 @@ router.get("/read/:slug/:chapter", appAuth, async (req, res) => {
     const num = s => parseFloat((String(s || "").match(/(\d+(?:\.\d+)?)/) || [0, -1])[1]);
     const highest = !cur.rows[0]?.highest_chapter || num(chapter) > num(cur.rows[0].highest_chapter) ? chapter : cur.rows[0].highest_chapter;
     await pool.query(`INSERT INTO reading_progress (user_id, manga_id, chapter, page, updated_at, highest_chapter) VALUES ($1, $2, $3, 0, now(), $4)
-                      ON CONFLICT (user_id, manga_id) DO UPDATE SET chapter = EXCLUDED.chapter, page = 0, updated_at = now(), highest_chapter = $4`,
+                      ON CONFLICT (user_id, manga_id) DO UPDATE SET page = CASE WHEN reading_progress.chapter = EXCLUDED.chapter THEN reading_progress.page ELSE 0 END,
+                                    chapter = EXCLUDED.chapter, updated_at = now(), highest_chapter = $4`,
       [req.appUser.id, m.rows[0].id, chapter, highest]);
   })().catch(e => console.warn("[app] progress:", e.message));
   // A 0.3.6 előtti appok a képekhez nem küldenek tokent → nekik marad az aláírt R2-link
@@ -371,13 +405,16 @@ router.get("/manga/:slug", appAuth, async (req, res) => {
   const extra = await pool.query(`
     SELECT COALESCE(ARRAY_AGG(DISTINCT g.name) FILTER (WHERE g.name IS NOT NULL), '{}') AS genres,
            EXISTS (SELECT 1 FROM want_to_read w JOIN manga mm ON mm.id = w.manga_id WHERE mm.slug = $1 AND w.user_id = $2) AS in_shelf,
-           (SELECT rp.chapter FROM reading_progress rp JOIN manga mm ON mm.id = rp.manga_id WHERE mm.slug = $1 AND rp.user_id = $2 ORDER BY rp.updated_at DESC LIMIT 1) AS last_read
+           (SELECT rp.chapter FROM reading_progress rp JOIN manga mm ON mm.id = rp.manga_id WHERE mm.slug = $1 AND rp.user_id = $2 ORDER BY rp.updated_at DESC LIMIT 1) AS last_read,
+           (SELECT rp.page FROM reading_progress rp JOIN manga mm ON mm.id = rp.manga_id WHERE mm.slug = $1 AND rp.user_id = $2 ORDER BY rp.updated_at DESC LIMIT 1) AS last_page,
+           (SELECT (EXTRACT(EPOCH FROM rp.updated_at::timestamptz) * 1000)::bigint FROM reading_progress rp JOIN manga mm ON mm.id = rp.manga_id WHERE mm.slug = $1 AND rp.user_id = $2 ORDER BY rp.updated_at DESC LIMIT 1) AS last_read_at
       FROM manga m LEFT JOIN manga_genre mg ON mg.manga_id = m.id LEFT JOIN genre g ON g.id = mg.genre_id
      WHERE m.slug = $1`, [slug, req.appUser.id]);
   const x = extra.rows[0] || {};
   res.json({ slug, title: m.rows[0].title, description: m.rows[0].description, cover_url: m.rows[0].cover_url, ageBlocked, chapters,
     admin: req.appUser.role === "admin",   // az app ilyenkor a feloldási időt is kiírja
-    genres: x.genres || [], in_shelf: !!x.in_shelf, last_read: x.last_read || null });
+    genres: x.genres || [], in_shelf: !!x.in_shelf, last_read: x.last_read || null,
+    last_page: x.last_page || 0, last_read_at: x.last_read_at ? Number(x.last_read_at) : null });
 });
 
 /* ── Fejezet oldalai (ugyanaz a sorrend, mint a weboldali olvasónál) ── */
