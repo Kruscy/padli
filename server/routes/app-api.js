@@ -162,9 +162,19 @@ async function isPatron(userId) {
   const { rows } = await pool.query("SELECT 1 FROM patreon_status WHERE user_id = $1 AND active = true LIMIT 1", [userId]);
   return rows.length > 0;
 }
+/* Személyre szóló korlátlan letöltés (app_dl_unlimited, 2026-12-03): from_at–until között nincs keret, és az ekkor
+   letöltött fejezetek lejárat után sem számítanak bele a napi keretbe (mint a közös korlátlan időszaknál). */
+async function personalGrant(userId) {
+  const { rows } = await pool.query("SELECT from_at, until FROM app_dl_unlimited WHERE user_id = $1", [userId]);
+  return rows[0] || null;
+}
 async function quota(user) {
   const patron = user.role === "admin" || await isPatron(user.id);
   if (unlimitedNow()) return { patron, limit: 99999, used: 0, left: 99999, unlimited: true, until: unlimitedWindow().until.toISOString() };
+  const g = await personalGrant(user.id);
+  if (g && Date.now() >= g.from_at.getTime() && Date.now() < g.until.getTime()) {
+    return { patron, limit: 99999, used: 0, left: 99999, unlimited: true, until: g.until.toISOString() };
+  }
   const limit = patron ? PATRON_PER_DAY : freeLimit();
   const w = unlimitedWindow();
   // Minden megkezdett fejezet EGYSZER számít (a sikertelen is — a „sikertelen” jelzést az app küldi, ezzel nem lehet
@@ -174,9 +184,10 @@ async function quota(user) {
     `SELECT count(DISTINCT (manga_slug, chapter))::int AS n FROM app_downloads d
       WHERE d.user_id = $1 AND d.created_at > now() - interval '24 hours'
         AND NOT ($2::timestamptz IS NOT NULL AND d.created_at >= $2 AND d.created_at < $3)
+        AND NOT ($4::timestamptz IS NOT NULL AND d.created_at >= $4 AND d.created_at < $5)
         AND NOT EXISTS (SELECT 1 FROM app_downloads p WHERE p.user_id = d.user_id AND p.manga_slug = d.manga_slug
                           AND p.chapter = d.chapter AND p.status = 'done' AND p.created_at < now() - interval '24 hours'
-                          AND p.created_at > now() - interval '30 days')`, [user.id, w?.from || null, w?.until || null]);
+                          AND p.created_at > now() - interval '30 days')`, [user.id, w?.from || null, w?.until || null, g?.from_at || null, g?.until || null]);
   return { patron, limit, used: rows[0].n, left: Math.max(0, limit - rows[0].n) };
 }
 
@@ -418,15 +429,16 @@ router.post("/download", appAuth, express.json(), async (req, res) => {
   if (!already.rows.length && q.left <= 0) {
     // Mikor szabadul fel hely: ugyanazok a fejezetek, amiket a quota() számol; egy fejezet akkor esik ki, amikor az
     // UTOLSÓ próbálkozása is 24 órásnál régebbi. retry_after: az első szabad hely; full_after: a teljes keret újra szabad.
-    const w = unlimitedWindow();
+    const w = unlimitedWindow(), g = await personalGrant(req.appUser.id);
     const { rows: fr } = await pool.query(
       `SELECT CEIL(EXTRACT(EPOCH FROM (max(created_at) + interval '24 hours' - now())))::int AS s FROM app_downloads d
         WHERE d.user_id = $1 AND d.created_at > now() - interval '24 hours'
           AND NOT ($2::timestamptz IS NOT NULL AND d.created_at >= $2 AND d.created_at < $3)
+          AND NOT ($4::timestamptz IS NOT NULL AND d.created_at >= $4 AND d.created_at < $5)
           AND NOT EXISTS (SELECT 1 FROM app_downloads p WHERE p.user_id = d.user_id AND p.manga_slug = d.manga_slug
                             AND p.chapter = d.chapter AND p.status = 'done' AND p.created_at < now() - interval '24 hours'
                             AND p.created_at > now() - interval '30 days')
-        GROUP BY d.manga_slug, d.chapter ORDER BY s`, [req.appUser.id, w?.from || null, w?.until || null]);
+        GROUP BY d.manga_slug, d.chapter ORDER BY s`, [req.appUser.id, w?.from || null, w?.until || null, g?.from_at || null, g?.until || null]);
     const retry = Math.max(300, (fr[Math.max(0, q.used - q.limit)]?.s ?? 3600) + 60);
     const full = Math.max(retry, (fr[fr.length - 1]?.s ?? 3600) + 60);
     res.locals.quotaLimit = true;
