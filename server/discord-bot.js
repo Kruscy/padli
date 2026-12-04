@@ -4,6 +4,7 @@ import { WebSocketServer } from "ws";
 import { pool } from "./db.js";
 import { sessionMiddleware } from "./session.js";
 import { resolveUser } from "./lib/flex-auth.js";
+import { attachGame } from "./lib/game-town.js";
 import { handleChatMessageForAI } from "./padli-ai.js";
 
 const CHANNEL_ID = process.env.DISCORD_CHANNEL_ID;
@@ -88,7 +89,7 @@ async function handleCompromisedAccount(guild, user, messages) {
 // hallgathatta a chat élő adását, a /chat/history viszont belépéshez kötött).
 const wss = new WebSocketServer({
   port: parseInt(process.env.WS_PORT || "3001"),
-  maxPayload: 64 * 1024, // a kliens nem küld üzenetet ezen át, csak fogad
+  maxPayload: 64 * 1024, // a chat-kliens csak fogad; a Padlizsán-város (game-town.js) küld kis üzeneteket
   verifyClient: (info, done) => {
     sessionMiddleware(info.req, {}, () => {
       if (info.req.session?.user?.id) return done(true);
@@ -108,8 +109,9 @@ wss.on("error", err => {
   console.error("WebSocket szerver hiba (port foglalt vagy egyéb induló hiba):", err.message);
 });
 
-wss.on("connection", ws => {
+wss.on("connection", (ws, req) => {
   clients.add(ws);
+  attachGame(ws, () => resolveUser(req));   // Padlizsán-város („g:” üzenetek), 2026-12-04
   ws.on("close", () => clients.delete(ws));
 });
 

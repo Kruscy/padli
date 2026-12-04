@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Padlizsán-város | PadlizsanFanSub</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favico.png">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b14; color: #eee; font-family: system-ui, sans-serif; }
+  #game { position: fixed; inset: 0; touch-action: none; image-rendering: pixelated; }
+  .bar { position: fixed; top: 10px; left: 10px; display: flex; gap: 8px; align-items: center; z-index: 5; }
+  .bar a, .chip { background: rgba(10,10,20,.75); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 14px; text-decoration: none; border: 1px solid rgba(255,255,255,.12); }
+  .chip.title { font-weight: 700; background: rgba(124,58,237,.85); }
+  #gStatus { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(10,10,20,.9); padding: 16px 22px; border-radius: 12px; z-index: 6; text-align: center; max-width: 90vw; }
+  #gLog { position: fixed; left: 10px; bottom: 58px; max-width: min(420px, 80vw); font-size: 14px; z-index: 5; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #gLog.show { opacity: 1; }
+  #gLog div { background: rgba(10,10,20,.7); padding: 3px 8px; border-radius: 6px; margin-top: 3px; }
+  #gLog .sys { color: #a5b4fc; font-style: italic; }
+  #gSayForm { position: fixed; left: 10px; bottom: 10px; z-index: 5; display: flex; gap: 6px; width: min(420px, calc(100vw - 20px)); }
+  #gSay { flex: 1; background: rgba(10,10,20,.8); color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 9px 14px; font-size: 15px; outline: none; }
+  #gSay:focus { border-color: #8b5cf6; }
+  #gSayForm button { background: #7c3aed; color: #fff; border: 0; border-radius: 999px; padding: 0 16px; font-size: 15px; }
+  /* visual novel ablak */
+  #vn { position: fixed; inset: 0; z-index: 10; background: linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,.1) 60%); cursor: pointer; }
+  #vn[hidden] { display: none; }
+  .vn-portrait { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); width: min(300px, 62vw); aspect-ratio: 1; display: flex; align-items: flex-end; justify-content: center; }
+  .vn-portrait img, .vn-portrait canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
+  .vn-box { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, calc(100vw - 20px)); min-height: 130px; background: rgba(16,12,30,.94); border: 2px solid #8b5cf6; border-radius: 14px; padding: 26px 20px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .vn-name { position: absolute; top: -16px; left: 18px; padding: 4px 14px; border-radius: 8px; font-weight: 700; color: #fff; border: 2px solid rgba(255,255,255,.25); }
+  #vnText { font-size: 17px; line-height: 1.5; min-height: 52px; }
+  #vnChoices { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  #vnChoices button { text-align: left; background: rgba(124,58,237,.25); color: #fff; border: 1px solid #8b5cf6; border-radius: 10px; padding: 10px 14px; font-size: 15px; cursor: pointer; }
+  #vnChoices button:hover { background: rgba(124,58,237,.5); }
+  #vnMore { position: absolute; right: 16px; bottom: 10px; color: #c4b5fd; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .help { position: fixed; right: 10px; bottom: 10px; z-index: 5; font-size: 12px; color: #cbd5e1; background: rgba(10,10,20,.6); padding: 6px 10px; border-radius: 8px; }
+  @media (max-width: 700px) { .help { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="bar">
+  <a href="/">← Vissza</a>
+  <span class="chip title">🍆 Padlizsán-város</span>
+  <span class="chip" id="gCount">…</span>
+</div>
+<div id="gStatus" hidden></div>
+<div id="gLog"></div>
+<form id="gSayForm" autocomplete="off">
+  <input id="gSay" maxlength="120" placeholder="Írj valamit a többieknek… (Enter)">
+  <button type="submit">➤</button>
+</form>
+<div class="help">Mozgás: nyilak / WASD vagy koppintás · Beszélgetés: koppints a 💬 szereplőre vagy szóköz</div>
+<div id="vn" hidden>
+  <div class="vn-portrait"><img id="vnImg" alt="" hidden><canvas id="vnPh" width="240" height="240" hidden></canvas></div>
+  <div class="vn-box">
+    <div class="vn-name" id="vnName"></div>
+    <div id="vnText"></div>
+    <div id="vnChoices"></div>
+    <div id="vnMore" hidden>▼</div>
+  </div>
+</div>
+<script type="module" src="/js/game/town.js?v=20261204"></script>
+</body>
+</html>
