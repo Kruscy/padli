@@ -1,8 +1,8 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN } from "./town-map.js";
-import { DIALOGS } from "./dialogs.js";
+import { TOWN } from "./town-map.js?v=20261204c";
+import { DIALOGS } from "./dialogs.js?v=20261204c";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
