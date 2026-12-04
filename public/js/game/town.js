@@ -9,83 +9,90 @@ const cv = document.getElementById("game");
 const ctx = cv.getContext("2d");
 const $ = id => document.getElementById(id);
 
-/* ── Kinézetek (ideiglenes, rajzolt alakok) ── */
-const LOOKS = [
-  { shirt: "#7c3aed", hair: "#3b2416", skin: "#f1c27d" }, { shirt: "#dc2626", hair: "#111827", skin: "#e0ac69" },
-  { shirt: "#059669", hair: "#a16207", skin: "#f8d5b0" }, { shirt: "#2563eb", hair: "#6b2d0f", skin: "#c68642" },
-  { shirt: "#db2777", hair: "#f5d76e", skin: "#f1c27d" }, { shirt: "#ea580c", hair: "#1f2937", skin: "#8d5524" },
-  { shirt: "#0891b2", hair: "#9ca3af", skin: "#f8d5b0" }, { shirt: "#65a30d", hair: "#7f1d1d", skin: "#e0ac69" },
-];
+/* ── Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) ── */
+const A = "/assets/game/";
+const IMG = {};
+const loadImg = (key, src) => new Promise(res => { const i = new Image(); i.onload = () => { IMG[key] = i; res(); }; i.onerror = () => res(); i.src = src; });
+const SPRITES = new Set([...TOWN.looks, ...TOWN.npcs.map(n => n.sprite)]);
+const ready = Promise.all([
+  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
+  ...[...SPRITES].map(n => loadImg("c:" + n, `${A}chars/${n}.png`)),
+]);
 
-/* ── Térkép előrenderelése (16 px / mező) ── */
+/* Illeszkedő szélű csempék: 4-szomszéd maszk (É=1, K=2, D=4, Ny=8) → [oszlop, sor].
+   o: a 3×3-as blokk bal felső csempéje, a függőleges és vízszintes 1 széles csík, és az önálló darab */
+const FLOOR = { x: 0, y: 7, v: [3, 7], h: [0, 10], iso: [3, 10] };
+const WATER = { x: 0, y: 6, v: [3, 6], h: [0, 9], iso: [1, 7] };
+function autoTile(mask, o) {
+  const N = mask & 1, E = mask & 2, S = mask & 4, Wm = mask & 8;
+  if (!E && !Wm) {                                  // függőleges csík vagy önálló
+    if (!N && !S) return o.iso;
+    return [o.v[0], o.v[1] + (N && S ? 1 : N ? 2 : 0)];
+  }
+  if (!N && !S) return [o.h[0] + (E && Wm ? 1 : Wm ? 2 : 0), o.h[1]];   // vízszintes csík
+  const cx = !Wm ? 0 : !E ? 2 : 1, cy = !N ? 0 : !S ? 2 : 1;
+  return [o.x + cx, o.y + cy];
+}
+const groundOf = c => (c === "p" || c === "l" || c === "b") ? "p" : (c === "w" || c === "c") ? "w" : "g";
+
+/* ── Talaj előrenderelése (16 px / mező) + állandó tárgyak listája (mélységi rendezéshez) ── */
 const mapCv = document.createElement("canvas");
 mapCv.width = TOWN.w * T; mapCv.height = TOWN.h * T;
-(function drawMap() {
+const OBJECTS = [];   // { img, s: [sx, sy, sw, sh], x, y (px), base (mező-sor), label? }
+function buildMap() {
   const g = mapCv.getContext("2d");
-  let s = 11;
-  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  const base = { g: "#4a8f3c", f: "#4a8f3c", p: "#9c8f7a", t: "#4a8f3c", w: "#2f6fb0", c: "#2f6fb0", h: "#c9a57a", r: "#9b3b3b",
-                 d: "#c9a57a", n: "#4a8f3c", b: "#9c8f7a", l: "#9c8f7a", s: "#4a8f3c", x: "#4a8f3c" };
+  g.imageSmoothingEnabled = false;
+  let sd = 11;
+  const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const tile = (img, cx, cy, x, y) => g.drawImage(IMG[img], cx * T, cy * T, T, T, x * T, y * T, T, T);
+  const kind = (x, y) => (x < 0 || y < 0 || x >= TOWN.w || y >= TOWN.h) ? null : groundOf(TOWN.grid[y][x]);
+  const GRASS_DETAIL = [[2, 11], [3, 11], [1, 12], [2, 12], [3, 12], [4, 12]];
+  for (let y = 0; y < TOWN.h; y++) for (let x = 0; x < TOWN.w; x++) {
+    const c = TOWN.grid[y][x], k = groundOf(c);
+    const roll = r();
+    tile("TilesetFloor", ...(roll < .14 ? GRASS_DETAIL[Math.floor(roll * 100) % GRASS_DETAIL.length] : [0, 12]), x, y);
+    if (k !== "g") {
+      const same = (xx, yy) => { const q = kind(xx, yy); return q === null || q === k; };
+      const mask = (same(x, y - 1) ? 1 : 0) | (same(x + 1, y) ? 2 : 0) | (same(x, y + 1) ? 4 : 0) | (same(x - 1, y) ? 8 : 0);
+      tile(k === "p" ? "TilesetFloor" : "TilesetWater", ...autoTile(mask, k === "p" ? FLOOR : WATER), x, y);
+    }
+    if (c === "f") {
+      const fl = [[0, 176], [16, 176], [48, 176], [32, 176]][Math.floor(r() * 4)];
+      g.drawImage(IMG.TilesetNature, fl[0], fl[1], 16, 16, x * T, y * T, T, T);
+    }
+  }
+  // állandó tárgyak
+  const add = (img, s, px, py, base, extra) => OBJECTS.push({ img, s, x: px, y: py, base, ...extra });
+  let statue = false;
   for (let y = 0; y < TOWN.h; y++) for (let x = 0; x < TOWN.w; x++) {
     const c = TOWN.grid[y][x], X = x * T, Y = y * T;
-    px(X, Y, T, T, base[c] || "#4a8f3c");
-    if (c === "g" || c === "f" || c === "t" || c === "n" || c === "s" || c === "x")
-      for (let i = 0; i < 4; i++) px(X + Math.floor(r() * 15), Y + Math.floor(r() * 14), 1, 2, "#5da34c");
-    if (c === "f") for (let i = 0; i < 3; i++) {
-      const fx = X + 2 + Math.floor(r() * 11), fy = Y + 2 + Math.floor(r() * 11);
-      px(fx, fy, 2, 2, ["#f9a8d4", "#fde047", "#f8fafc", "#c4b5fd"][Math.floor(r() * 4)]); px(fx, fy + 2, 1, 1, "#3f7a32");
-    }
-    if (c === "p" || c === "b" || c === "l") {
-      px(X, Y, T, 1, "#8a7d69"); px(X, Y, 1, T, "#8a7d69");
-      for (let i = 0; i < 3; i++) px(X + 2 + Math.floor(r() * 12), Y + 2 + Math.floor(r() * 12), 2, 1, "#b3a68f");
-    }
-    if (c === "w" || c === "c") for (let i = 0; i < 3; i++) px(X + Math.floor(r() * 12), Y + 3 + Math.floor(r() * 10), 4, 1, "#5b9bd5");
-    if (c === "c") { px(X + 4, Y + 4, 8, 8, "#cbd5e1"); px(X + 6, Y + 2, 4, 6, "#93c5fd"); }
+    const border = x < 2 || y < 2 || x >= TOWN.w - 2 || y >= TOWN.h - 2;
     if (c === "t") {
-      px(X + 6, Y + 10, 4, 6, "#6b4423");
-      px(X + 2, Y + 2, 12, 9, "#2d6a2e"); px(X + 4, Y, 8, 3, "#2d6a2e"); px(X + 4, Y + 3, 4, 3, "#3f8a3f");
+      if (border) {
+        if ((x + y) % 2) continue;                       // a szegélyen minden második mezőre (sűrű erdő)
+        const s = (x * 7 + y * 3) % 3 === 0 ? [32, 0, 32, 32] : [0, 0, 32, 32];
+        add("TilesetNature", s, X - 8, Y - 16, y);
+      } else add("TilesetNature", [48, 288, 48, 48], X - 16, Y - 32, y);
     }
-    if (c === "r") {
-      px(X, Y, T, T, "#9b3b3b");
-      for (let yy = 2; yy < T; yy += 4) px(X, Y + yy, T, 1, "#7f2f2f");
-    }
-    if (c === "h") { px(X, Y + 7, T, 1, "#b08a5e"); px(X + 7, Y, 1, 7, "#b08a5e"); px(X + 3, Y + 9, 10, 1, "#b08a5e"); }
-    if (c === "d") { px(X + 3, Y + 2, 10, 14, "#6b4423"); px(X + 10, Y + 9, 2, 2, "#fbbf24"); }
-    if (c === "n") { px(X, Y + 5, T, 2, "#a0764a"); px(X, Y + 10, T, 2, "#a0764a"); px(X + 2, Y + 3, 2, 12, "#8b5e34"); px(X + 11, Y + 3, 2, 12, "#8b5e34"); }
-    if (c === "b") { px(X + 1, Y + 6, 14, 4, "#8b5e34"); px(X + 2, Y + 10, 2, 4, "#5b3a1e"); px(X + 12, Y + 10, 2, 4, "#5b3a1e"); }
-    if (c === "l") { px(X + 7, Y + 4, 2, 12, "#374151"); px(X + 5, Y + 1, 6, 4, "#fde68a"); }
-    if (c === "s") { px(X + 7, Y + 8, 2, 8, "#6b4423"); px(X + 2, Y + 3, 12, 6, "#a0764a"); px(X + 4, Y + 5, 8, 1, "#5b3a1e"); }
-    if (c === "x") { px(X + 2, Y + 5, 12, 9, "#78716c"); px(X + 4, Y + 4, 7, 3, "#a8a29e"); }
+    else if (c === "n") add("TilesetNature", [16, 160, 16, 16], X, Y, y);
+    else if (c === "x") add("TilesetNature", [240, 160, 32, 32], X - 8, Y - 16, y);
+    else if (c === "s") add("TilesetElement", [96, 48, 16, 32], X, Y - 16, y);
+    else if (c === "b") add("TilesetElement", [0, 0, 16, 16], X, Y, y);
+    else if (c === "l") add("TilesetElement", [64, 0, 16, 16], X, Y, y);
+    else if (c === "c" && !statue) { statue = true; add("TilesetHouse", [48, 240, 32, 32], X, Y, y + 1); }
   }
-  // háztáblák
-  g.font = "bold 7px sans-serif"; g.textAlign = "center";
-  for (const hs of TOWN.houses) {
-    const cx = (hs.x + hs.w / 2) * T, cy = (hs.y + Math.ceil(hs.h / 2)) * T + 2;
-    const tw = g.measureText(hs.name).width + 6;
-    px(cx - tw / 2, cy, tw, 9, "#3b2416"); g.fillStyle = "#fde68a"; g.fillText(hs.name, cx, cy + 7);
-  }
-})();
-
-/* ── Alak rajzolása 16×16 egységben (k = nagyítás) ── */
-function drawChar(g, X, Y, k, look, dir, phase) {
-  const p = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X + x * k, Y + y * k, w * k, h * k); };
-  const step = phase ? 1 : 0;
-  p(4, 14, 8, 2, "rgba(0,0,0,.25)");                                  // árnyék
-  p(5, 11, 2, 4 - step, "#1f2937"); p(9, 11, 2, 3 + step, "#1f2937");  // lábak
-  p(4, 7, 8, 5, look.shirt);                                           // test
-  p(3, 8, 1, 3, look.skin); p(12, 8, 1, 3, look.skin);                 // kezek
-  p(4, 1, 8, 7, look.skin);                                            // fej
-  p(4, 0, 8, 2, look.hair);
-  if (dir === "up") p(4, 1, 8, 6, look.hair);
-  else {
-    if (dir !== "right") p(3, 1, 2, 4, look.hair);
-    if (dir !== "left") p(11, 1, 2, 4, look.hair);
-    const ex = dir === "left" ? -1 : dir === "right" ? 1 : 0;
-    p(6 + ex, 4, 1, 1, "#111827"); p(9 + ex, 4, 1, 1, "#111827");
-  }
+  for (const hs of TOWN.houses) add("TilesetHouse", hs.sprite, hs.x * T, hs.y * T, hs.y + hs.h - 1, { label: hs.name, lw: hs.w });
 }
-const npcLook = n => ({ shirt: n.color, hair: "#2b1a10", skin: "#f1c27d" });
+
+/* ── Alak: 16×16-os kockák a karakterlapon; oszlop = irány, sor = járás-fázis (0–3) ── */
+const DIR_COL = { down: 0, up: 1, left: 2, right: 3 };
+function drawChar(g, X, Y, k, sprite, dir, frame) {
+  const im = IMG["c:" + sprite];
+  if (!im) return;
+  g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(X + 8 * k, Y + 15 * k, 5 * k, 2 * k, 0, 0, 7); g.fill();
+  g.drawImage(im, DIR_COL[dir] * 16, (frame % 4) * 16, 16, 16, X, Y, 16 * k, 16 * k);
+}
+const lookOf = n => TOWN.looks[((n % TOWN.looks.length) + TOWN.looks.length) % TOWN.looks.length];
 
 /* ── Állapot ── */
 let me = null;                 // { id, name, x, y, dir, look }
@@ -94,7 +101,8 @@ let myAnim = null;             // { fromX, fromY, t0 }
 let path = [], talkAfter = null;
 const keys = [];
 let dialogOpen = false, ws = null, stopReconnect = false;
-let scale = 3, camX = 0, camY = 0, myBubble = null;
+let scale = 3, camX = 0, camY = 0, myBubble = null, mapReady = false;
+ready.then(() => { buildMap(); mapReady = true; });
 
 /* ── Méretezés ── */
 function resize() {
@@ -288,23 +296,20 @@ function closeDialog() { clearInterval(dlg?.timer); dlg = null; dialogOpen = fal
 $("vn").addEventListener("click", advance);
 
 function setPortrait(npc, mood) {
-  const img = $("vnImg"), pc = $("vnPh");
-  const src = `/assets/game/portraits/${npc.id}-${mood || "alap"}.png`;
-  img.onload = () => { img.hidden = false; pc.hidden = true; };
-  img.onerror = () => {   // helykitöltő: a pixeles alak felnagyítva
-    img.hidden = true; pc.hidden = false;
-    const g = pc.getContext("2d"); g.clearRect(0, 0, pc.width, pc.height); g.imageSmoothingEnabled = false;
-    drawChar(g, 8, 8, 14, npcLook(npc), "down", 0);
-  };
-  img.hidden = true; img.src = src;
+  // saját portré (ha lesz): /assets/game/portraits/<id>-<hangulat>.png; addig a csomag arcképe
+  const img = $("vnImg");
+  img.onload = () => { img.hidden = false; };
+  img.onerror = () => { if (!img.dataset.fallback) { img.dataset.fallback = "1"; img.src = `${A}faces/${npc.sprite}.png`; } else img.hidden = true; };
+  delete img.dataset.fallback;
+  img.hidden = true; img.src = `${A}portraits/${npc.id}-${mood || "alap"}.png`;
 }
 
 /* ── Rajzolás ── */
 function render(now) {
   const W = cv.width, H = cv.height, S = scale;
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = "#1e3a1e"; ctx.fillRect(0, 0, W, H);
-  if (!me) return;
+  ctx.fillStyle = "#2d5a27"; ctx.fillRect(0, 0, W, H);
+  if (!me || !mapReady) return;
 
   const a = myAnim ? Math.min(1, (now - myAnim.t0) / STEP_MS) : 1;
   const mfx = myAnim ? myAnim.fromX + (me.x - myAnim.fromX) * a : me.x;
@@ -316,38 +321,56 @@ function render(now) {
   if (mapH < H) camY = -Math.round((H - mapH) / 2);
   ctx.drawImage(mapCv, -camX, -camY, mapW, mapH);
 
-  // célpont jelölése
-  if (path.length) {
+  if (path.length) {   // célpont jelölése
     const [tx, ty] = path[path.length - 1];
-    ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = S;
+    ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = S;
     ctx.strokeRect(tx * T * S - camX + S, ty * T * S - camY + S, (T - 2) * S, (T - 2) * S);
   }
 
-  // alakok y szerint rendezve
+  // tárgyak és alakok mélység (alsó mező-sor) szerint
   const list = [];
-  for (const n of TOWN.npcs) list.push({ x: n.x, y: n.y, look: npcLook(n), dir: n.dir, name: n.name, npc: true, phase: 0 });
+  const vx0 = camX / S - 64, vy0 = camY / S - 64, vx1 = (camX + W) / S + 64, vy1 = (camY + H) / S + 64;
+  for (const o of OBJECTS) if (o.x < vx1 && o.x + o.s[2] > vx0 && o.y < vy1 && o.y + o.s[3] > vy0) list.push({ base: o.base, obj: o });
+  const walkFrame = Math.floor(now / 110) % 4;
+  for (const n of TOWN.npcs) list.push({ base: n.y + .01, x: n.x, y: n.y, sprite: n.sprite, dir: n.dir, name: n.name, npc: n, frame: 0 });
   for (const o of others.values()) {
     const t = Math.min(1, (now - o.t0) / STEP_MS);
     o.fx = o.from[0] + (o.to[0] - o.from[0]) * t; o.fy = o.from[1] + (o.to[1] - o.from[1]) * t;
-    list.push({ x: o.fx, y: o.fy, look: LOOKS[o.look % 8], dir: o.dir, name: o.name, phase: t < 1 ? Math.floor(now / 90) % 2 : 0,
+    list.push({ base: o.fy + .01, x: o.fx, y: o.fy, sprite: lookOf(o.look), dir: o.dir, name: o.name, frame: t < 1 ? walkFrame : 0,
                 bubble: o.bubbleUntil > now ? o.bubble : null });
   }
-  list.push({ x: mfx, y: mfy, look: LOOKS[me.look % 8], dir: me.dir, name: me.name, mine: true,
-              phase: myAnim ? Math.floor(now / 90) % 2 : 0, bubble: myBubble?.until > now ? myBubble.text : null });
-  list.sort((p, q) => p.y - q.y);
+  list.push({ base: mfy + .02, x: mfx, y: mfy, sprite: lookOf(me.look), dir: me.dir, name: me.name, mine: true,
+              frame: myAnim ? walkFrame : 0, bubble: myBubble?.until > now ? myBubble.text : null });
+  list.sort((p, q) => p.base - q.base);
 
+  const tags = [];
+  for (const c of list) {
+    if (c.obj) {
+      const o = c.obj;
+      ctx.drawImage(IMG[o.img], o.s[0], o.s[1], o.s[2], o.s[3], Math.round(o.x * S - camX), Math.round(o.y * S - camY), o.s[2] * S, o.s[3] * S);
+      if (o.label) tags.push({ house: true, text: o.label, cx: (o.x + o.lw * T / 2) * S - camX, y: o.y * S - camY });
+      continue;
+    }
+    const X = Math.round(c.x * T * S - camX), Y = Math.round(c.y * T * S - camY);
+    drawChar(ctx, X, Y, S, c.sprite, c.dir, c.frame);
+    tags.push({ c, cx: X + T * S / 2, y: Y });
+  }
+  // feliratok mindig felül
   const fs = Math.round(5 * S);
   ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = "center";
-  for (const c of list) {
-    const X = Math.round(c.x * T * S - camX), Y = Math.round(c.y * T * S - camY);
-    drawChar(ctx, X, Y, S, c.look, c.dir, c.phase);
-    const cx = X + T * S / 2;
-    const label = c.npc ? `💬 ${c.name}` : c.name;
+  for (const t of tags) {
+    if (t.house) {
+      const w = ctx.measureText(t.text).width + fs;
+      ctx.fillStyle = "rgba(59,36,22,.85)"; ctx.fillRect(t.cx - w / 2, t.y - fs * 1.5, w, fs * 1.35);
+      ctx.fillStyle = "#fde68a"; ctx.fillText(t.text, t.cx, t.y - fs * .45);
+      continue;
+    }
+    const c = t.c, label = c.npc ? `💬 ${c.name}` : c.name;
     const tw = ctx.measureText(label).width + fs;
     ctx.fillStyle = c.mine ? "rgba(124,58,237,.85)" : c.npc ? "rgba(180,83,9,.85)" : "rgba(0,0,0,.55)";
-    ctx.fillRect(cx - tw / 2, Y - fs * 1.6, tw, fs * 1.4);
-    ctx.fillStyle = "#fff"; ctx.fillText(label, cx, Y - fs * .5);
-    if (c.bubble) drawBubble(cx, Y - fs * 2, c.bubble, fs);
+    ctx.fillRect(t.cx - tw / 2, t.y - fs * 1.6, tw, fs * 1.4);
+    ctx.fillStyle = "#fff"; ctx.fillText(label, t.cx, t.y - fs * .5);
+    if (c.bubble) drawBubble(t.cx, t.y - fs * 2, c.bubble, fs);
   }
 }
 function drawBubble(cx, bottom, text, fs) {
