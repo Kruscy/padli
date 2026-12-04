@@ -143,7 +143,8 @@ function openCraftOne(station, id) {   // „Még egyet”: rögtön indul ugyan
 /* ── Céhes megbízások ── */
 export async function openOrders() {
   await loadState(); if (!S) return;
-  const face = g => `<img class="gface" src="${A}faces/${GIVERS[g]?.sprite || "Villager"}.png" alt="">`;
+  // festett portré (ha van), különben a pixeles arckép
+  const face = g => `<img class="gface" src="${A}portraits/${g}-alap.webp" data-fb="${A}faces/${GIVERS[g]?.sprite || "Villager"}.png" alt="">`;
   const card = o => {
     const it = ITEMS[o.item], got = have(o.item, o.min_q), ok = got >= o.qty;
     const left = Math.max(0, Math.round((new Date(o.expires_at) - Date.now()) / 3600e3));
@@ -158,6 +159,8 @@ export async function openOrders() {
   const body = panel("📜 Céhes megbízások", `<h4>Elvállalt (${acc.length}/3)</h4>${acc.map(card).join("") || '<p class="gmuted">Még nem vállaltál semmit.</p>'}
     <h4>A tábla ajánlatai</h4>${off.map(card).join("") || '<p class="gmuted">Most nincs új ajánlat, nézz vissza később.</p>'}
     <p class="gmuted">Tipp: a tárgyakat a Kovácsműhelyben és a Bájitalboltban készítheted el. Ami nincs meg, azt nem lehet leadni.</p>`);
+  // (a CSP nem enged HTML-be írt onerror-t)
+  body.querySelectorAll("img.gface").forEach(img => img.addEventListener("error", () => { if (img.dataset.fb) { img.src = img.dataset.fb; img.dataset.fb = ""; img.classList.add("pixel"); } }));
   body.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     try {

@@ -3,7 +3,7 @@
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
 import { TOWN, MAPS } from "./town-map.js?v=20261205b";
 import { DIALOGS } from "./dialogs.js?v=20261205a";
-import { runAction, panelOpen, gather, loadState } from "./ui.js?v=20261205a";
+import { runAction, panelOpen, gather, loadState } from "./ui.js?v=20261205c";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -375,12 +375,14 @@ function closeDialog() { clearInterval(dlg?.timer); dlg = null; dialogOpen = fal
 $("vn").addEventListener("click", advance);
 
 function setPortrait(npc, mood) {
-  // saját portré (ha lesz): /assets/game/portraits/<id>-<hangulat>.png; addig a csomag arcképe
-  const img = $("vnImg");
-  img.onload = () => { img.hidden = false; };
-  img.onerror = () => { if (!img.dataset.fallback) { img.dataset.fallback = "1"; img.src = `${A}faces/${npc.sprite}.png`; } else img.hidden = true; };
-  delete img.dataset.fallback;
-  img.hidden = true; img.src = `${A}portraits/${npc.id}-${mood || "alap"}.png`;
+  // festett portré: /assets/game/portraits/<id>-<hangulat>.webp → <id>-alap.webp → a pixeles csomag arcképe
+  const img = $("vnImg"), box = img.parentElement;
+  const tries = [...new Set([`${A}portraits/${npc.id}-${mood || "alap"}.webp`, `${A}portraits/${npc.id}-alap.webp`]), `${A}faces/${npc.sprite}.png`];
+  let i = 0;
+  img.onload = () => { img.hidden = false; box.classList.toggle("pixel", img.src.includes("/faces/")); };
+  img.onerror = () => { if (++i < tries.length) img.src = tries[i]; else img.hidden = true; };
+  if (img.src.endsWith(tries[0])) return;          // ugyanaz marad: ne villogjon
+  img.hidden = true; img.src = tries[0];
 }
 
 /* ── Rajzolás ── */
