@@ -1,7 +1,7 @@
 /* ── Padlizsán-város felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE } from "./craft-data.js?v=20261205e";
 import { runStages } from "./minigames.js?v=20261205e";
-import { GENDERS, RACES, CLASSES } from "./avatar-data.js?v=20261205g";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205h";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -228,6 +228,7 @@ export async function openCreator({ first = false, barber = false } = {}) {
           $("gpClose").hidden = false;
           toast(j.msg || "Kész!");
           closePanel(); onAvatarChange?.();
+          if (!S.avatar?.pixel) openPixelEditor({ first: true });   // utána a pixelfigura alakítása (először ingyen)
         } catch (err) { toast(err.message, true); }
       }
     };
@@ -246,6 +247,68 @@ export async function openCreator({ first = false, barber = false } = {}) {
 }
 let onAvatarChange = null;
 export const setAvatarChangeHandler = fn => { onAvatarChange = fn; };
+
+/* ── Pixelfigura-szerkesztő: alap, színek (haj, bőr, ruha), kiegészítő — élő előnézettel ── */
+const tplImg = {};
+const loadTpl = file => tplImg[file] || (tplImg[file] = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = `/assets/game/chars/${file}`; }));
+async function renderSheet(opts) {           // átszínezett karakterlap (64×112) vászonként
+  const img = await loadTpl(PIXEL_TEMPLATES[opts.tpl].file); if (!img) return null;
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height);
+  recolorSprite(d.data, c.width, c.height, opts);
+  g.putImageData(d, 0, 0);
+  return c;
+}
+let pxAnim = null;
+export async function openPixelEditor({ first = false } = {}) {
+  await loadState(); if (!S?.avatar) return toast("Előbb válassz karaktert.", true);
+  const A0 = S.avatar;
+  let o = { ...(A0.pixel || defaultPixelOpts(A0.gender, A0.class, A0.race, A0.attrs || {})) };
+  const sw = (key, list) => `<div class="gsw" data-key="${key}">${list.map(c => `<button type="button" style="background:${c}" data-c="${c}" title="${c}"></button>`).join("")}<input type="color" value="${o[key]}" data-key="${key}"></div>`;
+  const body = panel(first ? "🧍 A pixeles figurád" : "🧍 Pixelfigura alakítása", `
+    <canvas id="gPxPrev" width="352" height="96" class="gpxprev"></canvas>
+    <h4>Alap</h4><div class="gtpls" id="gTpls">${Object.entries(PIXEL_TEMPLATES).map(([k, t]) => `<button type="button" data-tpl="${k}" class="${o.tpl === k ? "on" : ""}"><canvas width="48" height="48"></canvas><small>${esc(t.name)}</small></button>`).join("")}</div>
+    <h4>Haj</h4>${sw("hair", PIXEL_SWATCHES.hair)}<h4>Bőr</h4>${sw("skin", PIXEL_SWATCHES.skin)}
+    <h4>Ruha</h4>${sw("o1", PIXEL_SWATCHES.cloth)}<h4>Ruha 2. színe</h4>${sw("o2", PIXEL_SWATCHES.cloth)}
+    <h4>Kiegészítő</h4><div class="gtabs" id="gExtra">${Object.entries(PIXEL_EXTRAS).map(([k, n]) => `<button type="button" data-extra="${k}" class="${o.extra === k ? "on" : ""}">${esc(n)}</button>`).join("")}</div>
+    <p class="gmuted">${first || !A0.pixel ? "Az első alakítás ingyenes." : "Az alakítás 10 tallér. 🪙 " + S.coins}</p>
+    <div class="gbtns"><button type="button" id="gPxSave">${first ? "Kész, ez vagyok én!" : "Mentés"}</button></div>`);
+  if (first) $("gpClose").hidden = true;
+  let sheet = null;
+  const refresh = async () => {
+    sheet = await renderSheet(o);
+    // alap-gombok kis képe a mostani színekkel
+    for (const b of body.querySelectorAll("#gTpls button")) {
+      const sh = await renderSheet({ ...o, tpl: b.dataset.tpl }); const g = b.querySelector("canvas").getContext("2d");
+      g.imageSmoothingEnabled = false; g.clearRect(0, 0, 48, 48); if (sh) g.drawImage(sh, 0, 0, 16, 16, 0, 0, 48, 48);
+      b.classList.toggle("on", b.dataset.tpl === o.tpl);
+    }
+    body.querySelectorAll("#gExtra button").forEach(b => b.classList.toggle("on", b.dataset.extra === o.extra));
+    body.querySelectorAll('input[type=color]').forEach(i => { i.value = o[i.dataset.key]; });
+  };
+  cancelAnimationFrame(pxAnim);
+  const cv = body.querySelector("#gPxPrev"), g = cv.getContext("2d");
+  const tick = now => {
+    if (!document.body.contains(cv)) return;
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, cv.width, cv.height);
+    if (sheet) { const fr = Math.floor(now / 160) % 4; for (let d = 0; d < 4; d++) g.drawImage(sheet, d * 16, fr * 16, 16, 16, d * 88 + 4, 8, 80, 80); }
+    pxAnim = requestAnimationFrame(tick);
+  };
+  pxAnim = requestAnimationFrame(tick);
+  body.onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.tpl) { o.tpl = b.dataset.tpl; return refresh(); }
+    if (b.dataset.extra) { o.extra = b.dataset.extra; return refresh(); }
+    if (b.dataset.c) { o[b.parentElement.dataset.key] = b.dataset.c; return refresh(); }
+    if (b.id === "gPxSave") {
+      try { const j = await api("avatar/pixel", { opts: o }); toast(j.msg || "Kész!"); $("gpClose").hidden = false; closePanel(); }
+      catch (er) { toast(er.message, true); }
+    }
+  };
+  body.querySelectorAll('input[type=color]').forEach(i => i.addEventListener("input", () => { o[i.dataset.key] = i.value.toLowerCase(); refresh(); }));
+  refresh();
+}
 
 /* Saját fotóból avatar: feltöltés → a képkészítő gépen készül el, Ascyra értesítést kap */
 export async function openPhotoRequest() {
@@ -387,5 +450,6 @@ export function runAction(action) {
   else if (kind === "bag") openBag();
   else if (kind === "look") openCreator({ barber: true });
   else if (kind === "photo") openPhotoRequest();
+  else if (kind === "pixel") openPixelEditor();
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); });

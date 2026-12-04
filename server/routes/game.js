@@ -11,8 +11,8 @@ import { requireLogin } from "../middleware/auth.js";
 import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks } from "../lib/game-town.js";
 import multer from "multer";
 import sharp from "sharp";
-import { makeSprite } from "../lib/pixel-avatar.js";
-import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG } from "../../public/js/game/avatar-data.js";
+import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
+import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS } from "../../public/js/game/town-map.js";
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE } from "../../public/js/game/craft-data.js";
 
@@ -105,7 +105,9 @@ async function state(c, pl) {
   let avatar = null;
   if (pl.avatar_art_id) {
     const { rows: [a] } = await c.query(`SELECT id, file FROM game_art WHERE id = $1`, [pl.avatar_art_id]);
-    avatar = { race: pl.race, class: pl.class, gender: pl.gender, art_id: pl.avatar_art_id, file: a?.file || null, sprite: pl.sprite_file, changes: pl.looks_changed };
+    const { rows: [ar] } = await c.query(`SELECT attrs FROM game_art WHERE id = $1`, [pl.avatar_art_id]);
+    avatar = { race: pl.race, class: pl.class, gender: pl.gender, art_id: pl.avatar_art_id, file: a?.file || null, sprite: pl.sprite_file, changes: pl.looks_changed,
+               pixel: pl.sprite_opts || null, attrs: ar?.attrs || {} };
   }
   const { rows: [{ pend }] } = await c.query(`SELECT count(*)::int pend FROM avatar_requests WHERE user_id = $1 AND status = 'pending'`, [pl.user_id]);
   await helperTick(c, pl);
@@ -292,7 +294,8 @@ router.post("/avatar/choose", handle(async (req, uid) => {
       at(uid, "borbely");
       if (pl.coins < LOOK_PRICE) throw err(400, `A megjelenés váltása ${LOOK_PRICE} tallér.`);
     }
-    const sprite = await makeSprite(gender, cls, art.attrs);
+    // ha a játékos már maga alakította a figuráját, az marad; különben a portréhoz illő alap
+    const sprite = pl.sprite_opts ? pl.sprite_file : await makeSprite(gender, cls, art.attrs, race);
     await c.query(`UPDATE game_players SET race = $2, class = $3, gender = $4, avatar_art_id = $5, sprite_file = $6,
                    coins = coins - $7, looks_changed = looks_changed + $8 WHERE user_id = $1`,
       [uid, race, cls, gender, art.id, sprite, first ? 0 : LOOK_PRICE, first ? 0 : 1]);
@@ -300,6 +303,26 @@ router.post("/avatar/choose", handle(async (req, uid) => {
     Object.assign(pl, { race, class: cls, gender, avatar_art_id: art.id, sprite_file: sprite, coins: pl.coins - (first ? 0 : LOOK_PRICE) });
     setLook(uid, sprite);
     return { ...(await state(c, pl)), msg: first ? "Üdv Padlizsán-városban!" : "Új külső, új élet!" };
+  });
+}));
+
+/* Pixelfigura alakítása: az első alkalom ingyenes (bárhol), utána a Borbélynál 10 tallér */
+const PIXEL_PRICE = 10;
+router.post("/avatar/pixel", handle(async (req, uid) => {
+  const opts = cleanPixelOpts(req.body.opts || {});
+  if (!opts) throw err(400, "Érvénytelen figura-beállítás.");
+  return tx(uid, async (c, pl) => {
+    if (!pl.avatar_art_id) throw err(400, "Előbb válassz karaktert.");
+    const first = !pl.sprite_opts;
+    if (!first) {
+      at(uid, "borbely");
+      if (pl.coins < PIXEL_PRICE) throw err(400, `A figura alakítása ${PIXEL_PRICE} tallér.`);
+    }
+    const made = await makeSpriteFromOpts(opts);    // csak az ellenőrzések után készül fájl
+    await c.query(`UPDATE game_players SET sprite_opts = $2, sprite_file = $3, coins = coins - $4 WHERE user_id = $1`, [uid, made.opts, made.url, first ? 0 : PIXEL_PRICE]);
+    Object.assign(pl, { sprite_opts: made.opts, sprite_file: made.url, coins: pl.coins - (first ? 0 : PIXEL_PRICE) });
+    setLook(uid, made.url);
+    return { ...(await state(c, pl)), msg: "Kész az új figurád!" };
   });
 }));
 

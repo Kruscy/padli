@@ -85,3 +85,90 @@ export const PIXEL_BASE = {
   ferfi: { file: "Boy.png", hair: ["#d14b34", "#965340"], skin: ["#ef914f"], outfit: ["#e3f1f5", "#548789"] },
   no:    { file: "Woman.png", hair: ["#f1c471", "#d78b4a"], skin: ["#ef914f", "#cf736d"], outfit: ["#79b8ce", "#548789"] },
 };
+
+/* ── Pixelfigura-szerkesztő (12-05) ──
+   Alapok a Ninja Adventure csomagból; minden alapnál megadjuk, melyik eredeti szín melyik szerep (világostól a sötétig).
+   A szerkesztő a szerepeket színezi át (az árnyalatokat a választott szín sötétítésével képzi), és kiegészítőt rajzol
+   (szarv, rókafül, tündefül). A böngésző (élő előnézet) és a szerver (mentés) is a recolorSprite()-ot használja. */
+export const PIXEL_TEMPLATES = {
+  rovid:    { name: "Rövid haj",        file: "Boy.png",       hair: ["#d14b34", "#965340"], skin: ["#ef914f"], o1: ["#e3f1f5"], o2: ["#548789"] },
+  hosszu:   { name: "Hosszú haj",       file: "Woman.png",     hair: ["#f1c471", "#d78b4a"], skin: ["#ef914f", "#cf736d"], o1: ["#79b8ce"], o2: ["#548789"] },
+  frufru:   { name: "Frufrus",          file: "Villager3.png", hair: ["#4e484a", "#3b3643"], skin: ["#a3754e", "#965340"], o1: ["#56864c"], o2: ["#a8a129"] },
+  viragos:  { name: "Virágos hosszú haj", file: "Princess.png", hair: ["#4e484a", "#3b3643"], skin: ["#a3754e", "#965340"], o1: ["#f1c471", "#d78b4a"], o2: ["#8d977f", "#abc2bc"] },
+  kendos:   { name: "Fejkendős",        file: "Hunter.png",    hair: ["#d14b34", "#8f3e56"], skin: ["#ef914f", "#c8966b"], o1: ["#4a5270"], o2: ["#548789", "#79b8ce"] },
+  kontyos:  { name: "Kontyos",          file: "Monk.png",      hair: ["#4e484a", "#3b3643"], skin: ["#ef914f", "#d14b34"], o1: ["#56864c", "#345a52"], o2: ["#d3a2c0"] },
+  pancelos: { name: "Páncélos (sisak)", file: "Knight.png",    hair: [], skin: ["#ef914f"], o1: ["#8d977f", "#5f7160"], o2: ["#4e484a", "#3b3643"] },
+};
+export const PIXEL_EXTRAS = { nincs: "Nincs", szarv: "Szarvak", rokaful: "Rókafül", tundeful: "Tündefül" };
+export const PIXEL_SWATCHES = {
+  hair: Object.values(HAIR).map(h => h[1]),
+  skin: ["#f6dcc8", "#f1c6a0", "#c98e5f", "#7a4b2e", "#8fbf6a", "#6fa253", "#a8a4b0", "#c4554a"],
+  cloth: ["#e3f1f5", "#8a9aae", "#4a5274", "#8f63d2", "#4c2f86", "#6f9a4e", "#3e5f32", "#eee8d6", "#c9a24a", "#c0392b", "#2b2b33", "#e886b5", "#e07a2a", "#3a6fd8"],
+};
+export const HEX_RE = /^#[0-9a-f]{6}$/i;
+const toRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const darker = (rgb, f) => rgb.map(v => Math.max(0, Math.round(v * (1 - f))));
+const lighter = (rgb, f) => rgb.map(v => Math.min(255, Math.round(v + (255 - v) * f)));
+
+/* Alapbeállítás a portré tulajdonságaiból */
+export function defaultPixelOpts(gender, cls, race, attrs = {}) {
+  const outfit = CLASSES[cls]?.outfit || ["#e3f1f5", "#548789"];
+  return {
+    tpl: gender === "no" ? "hosszu" : "rovid", hair: attrs.hairHex || "#6b4226", skin: attrs.skinHex || "#f1c6a0",
+    o1: outfit[0], o2: outfit[1],
+    extra: race === "demon" || race === "felsarkany" ? "szarv" : race === "rokanep" ? "rokaful" : race === "tunde" ? "tundeful" : "nincs",
+  };
+}
+export function cleanPixelOpts(o = {}) {
+  const ok = h => typeof h === "string" && HEX_RE.test(h);
+  if (!PIXEL_TEMPLATES[o.tpl] || !ok(o.hair) || !ok(o.skin) || !ok(o.o1) || !ok(o.o2) || !PIXEL_EXTRAS[o.extra]) return null;
+  return { tpl: o.tpl, hair: o.hair.toLowerCase(), skin: o.skin.toLowerCase(), o1: o.o1.toLowerCase(), o2: o.o2.toLowerCase(), extra: o.extra };
+}
+
+/* RGBA tömb (a karakterlap, 64×112, 16×16-os kockák) átszínezése helyben */
+export function recolorSprite(data, width, height, opts) {
+  const t = PIXEL_TEMPLATES[opts.tpl];
+  const map = new Map();
+  const role = (src, hex) => { const base = toRgb(hex); src.forEach((c, i) => map.set(c, i === 0 ? base : darker(base, 0.18 + 0.14 * i))); };
+  role(t.hair, opts.hair); role(t.skin, opts.skin); role(t.o1, opts.o1); role(t.o2, opts.o2);
+  const key = i => "#" + [data[i], data[i + 1], data[i + 2]].map(v => v.toString(16).padStart(2, "0")).join("");
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const to = map.get(key(i));
+    if (to) { data[i] = to[0]; data[i + 1] = to[1]; data[i + 2] = to[2]; }
+  }
+  if (opts.extra && opts.extra !== "nincs") drawExtras(data, width, height, opts);
+}
+
+/* Kiegészítők: minden 16×16-os kockában megkeressük a fej tetejét és szélét, és a KOCKÁN BELÜL rajzolunk
+   (a figurák haja a kocka tetejéig ér, fölé nem lehet: az a szomszéd képkocka lenne) */
+function drawExtras(data, width, height, opts) {
+  const OUT = [20, 27, 27];
+  const horn = [240, 228, 205], hornD = [176, 156, 130];
+  const hairC = toRgb(opts.hair), hairL = lighter(hairC, 0.35), inner = [240, 170, 180], skinC = toRgb(opts.skin);
+  for (let fy = 0; fy < height; fy += 16) for (let fx = 0; fx < width; fx += 16) {
+    const put = (x, y, rgb) => { if (x < fx || y < fy || x >= fx + 16 || y >= fy + 16) return; const i = (y * width + x) * 4; data[i] = rgb[0]; data[i + 1] = rgb[1]; data[i + 2] = rgb[2]; data[i + 3] = 255; };
+    const opaque = (x, y) => x >= fx && y >= fy && x < fx + 16 && y < fy + 16 && data[(y * width + x) * 4 + 3] > 0;
+    const col = fx / 16;                              // 0 le, 1 fel, 2 balra, 3 jobbra
+    let top = -1;
+    for (let y = fy; y < fy + 16 && top < 0; y++) for (let x = fx; x < fx + 16; x++) if (opaque(x, y)) { top = y; break; }
+    if (top < 0) continue;
+    const edge = r => { let L = -1, R = -1; for (let x = fx; x < fx + 16; x++) if (opaque(x, r)) { if (L < 0) L = x; R = x; } return [L, R]; };
+    const [L, R] = edge(top + 2);
+    if (L < 0) continue;
+    const sides = col === 2 ? [R] : col === 3 ? [L] : [L, R];   // oldalnézetben a tarkó felőli oldal
+    for (const sx of sides) {
+      const d = sx === L ? 1 : -1;
+      if (opts.extra === "szarv") {          // hajlott szarv a fej két felső sarkában
+        put(sx + d, top + 2, OUT); put(sx + d, top + 1, horn); put(sx + d, top, horn); put(sx + 2 * d, top + 2, hornD);
+        put(sx + 2 * d, top + 1, OUT); put(sx, top + 1, OUT); put(sx, top, OUT); put(sx + 2 * d, top, OUT); put(sx + d, top + 3, OUT);
+      } else if (opts.extra === "rokaful") { // hegyes fül a haj színében, belül rózsaszín
+        put(sx + d, top, OUT); put(sx + d, top + 1, hairL); put(sx + 2 * d, top + 1, inner); put(sx + 2 * d, top, OUT);
+        put(sx + d, top + 2, hairC); put(sx + 2 * d, top + 2, hairC); put(sx + 3 * d, top + 1, OUT); put(sx, top + 1, OUT);
+      } else if (opts.extra === "tundeful" && col !== 1) {
+        const ey = top + 5, ex = sx - d;
+        put(ex, ey, skinC); put(ex - d, ey - 1, skinC); put(ex, ey - 1, OUT); put(ex - d, ey - 2, OUT); put(ex - d * 2, ey - 1, OUT); put(ex, ey + 1, OUT);
+      }
+    }
+  }
+}

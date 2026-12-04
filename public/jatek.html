@@ -126,6 +126,15 @@
   .mg-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .mg-arrow { font-size: 30px; padding: 16px 0; border: 0; border-radius: 12px; background: #292524; cursor: pointer; touch-action: manipulation; }
   .mg-arrow:active { background: #7c3aed; }
+  .gpxprev { display: block; margin: 0 auto 6px; width: 100%; max-width: 352px; image-rendering: pixelated; background: radial-gradient(circle, #3f6f37, #24401f); border-radius: 12px; }
+  .gtpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+  .gtpls button { background: #2a1f17; border: 2px solid #4a3520; border-radius: 10px; padding: 4px; color: #d6d3d1; cursor: pointer; }
+  .gtpls button.on { border-color: #fbbf24; }
+  .gtpls canvas { image-rendering: pixelated; display: block; margin: 0 auto; }
+  .gtpls small { font-size: 11px; display: block; }
+  .gsw { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .gsw button { width: 28px; height: 28px; border-radius: 8px; border: 2px solid rgba(255,255,255,.25); cursor: pointer; }
+  .gsw input[type=color] { width: 40px; height: 30px; border: 0; background: none; cursor: pointer; }
   /* mini-játékok */
   .mg-title { font-weight: 800; color: #fde68a; font-size: 18px; }
   .mg-help { color: #d6d3d1; margin: 6px 0 14px; }
@@ -179,6 +188,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261205g"></script>
+<script type="module" src="/js/game/town.js?v=20261205h"></script>
 </body>
 </html>

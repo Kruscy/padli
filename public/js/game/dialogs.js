@@ -123,11 +123,12 @@ export const DIALOGS = {
       a: { text: "Á, {nev}! Ülj csak le! Ezekkel az ollókkal még a sárkányok is szépek lettek. Na jó, egy sárkány.", mood: "vidam", next: "b" },
       b: { text: "Mit csináljunk ma?", choices: [
         { label: "💇 Új külsőt szeretnék", action: "look" },
+        { label: "🧍 A pixeles figurámat alakítanám", action: "pixel" },
         { label: "📷 Rajzolj meg egy fényképem alapján!", action: "photo" },
         { label: "Hogyan működik?", next: "munka" },
         { label: "Csak néztem a tükröt.", next: "pa" },
       ] },
-      munka: { text: "Nálam bármikor új külsőt választhatsz: más hajat, arcot, akár más népet vagy kasztot is. Egy alakítás 25 tallér.", next: "munka2" },
+      munka: { text: "Nálam bármikor új külsőt választhatsz: más hajat, arcot, akár más népet vagy kasztot is. Egy alakítás 25 tallér. A kis pixeles figurádat is kifesthetem: más frizura, szín, akár szarv vagy fül, az 10 tallér.", next: "munka2" },
       munka2: { text: "Ha hozol egy képet magadról, a város festője megrajzol belőle. Az idő kell neki, de amint kész, szólunk!", next: "b" },
       pa: { text: "A tükör szerint jól nézel ki. A tükör sosem hazudik. Szinte sosem.", next: null },
     },
