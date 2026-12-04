@@ -1,7 +1,7 @@
 /* ── Padlizsán-város felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE } from "./craft-data.js?v=20261205e";
 import { runStages } from "./minigames.js?v=20261205e";
-import { GENDERS, RACES, CLASSES } from "./avatar-data.js?v=20261205d";
+import { GENDERS, RACES, CLASSES } from "./avatar-data.js?v=20261205g";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";

@@ -12,6 +12,8 @@ export const RACES = {
   tunde:   { name: "Tünde",   desc: "Hegyes fülű, kecses és hosszú életű. A mágia és az íj mestere.", tag: "elf, pointy ears, elegant" },
   felork:  { name: "Félork",  desc: "Zöld bőrű, erős és büszke. Nem ijed meg semmitől.", tag: "half-orc, orc, green skin, small tusks, muscular" },
   rokanep: { name: "Rókanép", desc: "Rókafülű, ravasz és fürge. A szerencse gyakran mellé szegődik.", tag: "fox ears, fox tail, animal ears, kitsune" },
+  demon:   { name: "Démon",   desc: "Szarvas és rejtélyes. A sötét mágia nem idegen tőle, de a szíve a városé.", tag: "demon, demon horns, demon tail, pointy ears" },
+  felsarkany: { name: "Félsárkány", desc: "Sárkányvér folyik az ereiben: pikkelyes, büszke és tűzálló.", tag: "half-dragon, dragon horns, dragon tail, scales on cheeks, slit pupils" },
 };
 export const CLASSES = {
   harcos:   { name: "Harcos",   desc: "Páncél és kard: az első sorban áll.", tag: "warrior, steel armor, pauldrons, sword, cape",
@@ -34,6 +36,8 @@ const HAIR_BY_RACE = {
   tunde:   ["szoke", "ezust", "zold", "kek", "lila", "fekete", "rozsaszin", "barna", "szoke", "ezust"],
   felork:  ["fekete", "barna", "ezust", "voros", "fekete", "barna", "narancs", "szoke", "lila", "kek"],
   rokanep: ["narancs", "ezust", "fekete", "szoke", "voros", "barna", "rozsaszin", "narancs", "ezust", "kek"],
+  demon:   ["fekete", "ezust", "voros", "lila", "fekete", "rozsaszin", "kek", "ezust", "voros", "szoke"],
+  felsarkany: ["voros", "fekete", "ezust", "narancs", "zold", "kek", "szoke", "lila", "barna", "voros"],
 };
 const STYLES = {
   ferfi: ["(short hair:1.3)", "(short hair:1.3), undercut", "ponytail", "long hair, low ponytail", "(short hair:1.3), spiky hair", "medium hair, swept bangs", "(short hair:1.3), side part"],
@@ -43,6 +47,7 @@ const EYES = ["blue eyes", "green eyes", "brown eyes", "amber eyes", "red eyes",
 const SKIN = {
   normal: [["pale skin", "#f6dcc8"], ["fair skin", "#f1c6a0"], ["tan skin", "#c98e5f"], ["dark skin", "#7a4b2e"]],
   felork: [["light green skin", "#8fbf6a"], ["green skin", "#6fa253"], ["dark green skin", "#4f7d3b"], ["grey-green skin", "#8a9a7a"]],
+  demon:  [["pale skin", "#f6dcc8"], ["fair skin", "#f1c6a0"], ["ashen grey skin", "#a8a4b0"], ["red skin", "#c4554a"]],
 };
 const MOODS = ["smile", "confident smirk", "gentle smile", "serious expression", "grin"];
 const BEARD = ["", "", "stubble", "short beard", ""];
@@ -53,7 +58,7 @@ export const VARIANTS = 20;
 export function variantAttrs(race, cls, gender, i) {
   const h = (k, n) => { let x = (i + 1) * 2654435761 ^ (k * 40503 + race.length * 131 + cls.length * 17 + gender.length); x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) % n; };
   const hairKey = HAIR_BY_RACE[race][i % 10];
-  const skins = race === "felork" ? SKIN.felork : SKIN.normal;
+  const skins = SKIN[race] || SKIN.normal;
   const skin = skins[h(1, skins.length)];
   return {
     hair: hairKey, hairTag: HAIR[hairKey][0], hairHex: HAIR[hairKey][1],
