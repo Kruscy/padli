@@ -50,6 +50,15 @@ function mediaNames(m) {
   return [m.title?.romaji, m.title?.english, m.title?.native, ...(m.synonyms || [])].filter(Boolean);
 }
 
+// Egy AniList-mű összes neve (cím romaji/angol/eredeti + szinonimák)
+export async function anilistNames(anilistId) {
+  const data = await anilistQuery(
+    `query ($id: Int) { Media(id: $id, type: MANGA) { id title { romaji english native } synonyms } }`,
+    { id: anilistId }
+  );
+  return data?.Media ? mediaNames(data.Media) : [];
+}
+
 // AniList-nevek lekérése és mentése (max. 50 azonosító / kérés).
 export async function fillAltTitles(anilistIds) {
   const ids = [...new Set(anilistIds.filter(Boolean))];

@@ -3,7 +3,7 @@ import dotenv from "dotenv";
 import { autoClaimWishlistForManga } from "./lib/wishlist-auto-claim.js";
 import { tryTranslateToHungarian } from "./lib/translate.js";
 import { fetchMangaMetadata } from "./lib/metadata-source.js";
-import { mergeAltTitles } from "./lib/manga-duplicates.js";
+import { mergeAltTitles, anilistNames } from "./lib/manga-duplicates.js";
 dotenv.config();
 
 /* ================= FŐ FÜGGVÉNY ================= */
@@ -103,6 +103,17 @@ export async function refreshMetadataForManga(mangaId, anilistId = null) {
 
   if (media.altTitles?.length) {
     await mergeAltTitles(mangaId, media.altTitles);
+  }
+
+  /* Alternatív nevek AniList-ről: eddig csak feltöltéskor (duplikátum-ellenőrzés) töltődtek, a kézi
+     AniList-választás után üresek maradtak. Másik AniList-mű választásakor az admin.js előbb törli a régi neveket. */
+  if (source === "anilist" && media.id) {
+    try {
+      const names = await anilistNames(media.id);
+      await mergeAltTitles(mangaId, names);
+    } catch (err) {
+      console.warn("[alt-titles] AniList-nevek lekérése nem sikerült:", err.message);
+    }
   }
 
   /* ── 4. Genres: töröl és újraír ── */
