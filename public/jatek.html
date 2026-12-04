@@ -42,7 +42,7 @@
 <canvas id="game"></canvas>
 <div class="bar">
   <a href="/">← Vissza</a>
-  <span class="chip title">🍆 Padlizsán-város</span>
+  <span class="chip title" id="gPlace">🍆 Padlizsán-város</span>
   <span class="chip" id="gCount">…</span>
 </div>
 <div id="gStatus" hidden></div>
@@ -51,7 +51,7 @@
   <input id="gSay" maxlength="120" placeholder="Írj valamit a többieknek… (Enter)">
   <button type="submit">➤</button>
 </form>
-<div class="help">Mozgás: nyilak / WASD vagy koppintás · Beszélgetés: koppints a 💬 szereplőre vagy szóköz</div>
+<div class="help">Mozgás: nyilak / WASD vagy koppintás · Házba: koppints a házra · Beszélgetés: 💬 szereplő vagy szóköz</div>
 <div id="vn" hidden>
   <div class="vn-portrait"><img id="vnImg" alt="" hidden></div>
   <div class="vn-box">
@@ -61,6 +61,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261204c"></script>
+<script type="module" src="/js/game/town.js?v=20261204d"></script>
 </body>
 </html>

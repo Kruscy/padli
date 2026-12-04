@@ -1,8 +1,8 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN } from "./town-map.js?v=20261204c";
-import { DIALOGS } from "./dialogs.js?v=20261204c";
+import { TOWN, MAPS } from "./town-map.js?v=20261204d";
+import { DIALOGS } from "./dialogs.js?v=20261204d";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -13,9 +13,9 @@ const $ = id => document.getElementById(id);
 const A = "/assets/game/";
 const IMG = {};
 const loadImg = (key, src) => new Promise(res => { const i = new Image(); i.onload = () => { IMG[key] = i; res(); }; i.onerror = () => res(); i.src = src; });
-const SPRITES = new Set([...TOWN.looks, ...TOWN.npcs.map(n => n.sprite)]);
+const SPRITES = new Set([...TOWN.looks, ...Object.values(MAPS).flatMap(m => m.npcs.map(n => n.sprite))]);
 const ready = Promise.all([
-  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
+  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement", "TilesetWallSimple", "TilesetInteriorFloor"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
   ...[...SPRITES].map(n => loadImg("c:" + n, `${A}chars/${n}.png`)),
 ]);
 
@@ -36,11 +36,17 @@ function autoTile(mask, o) {
 const groundOf = c => (c === "p" || c === "l" || c === "b") ? "p" : (c === "w" || c === "c") ? "w" : "g";
 
 /* ── Talaj előrenderelése (16 px / mező) + állandó tárgyak listája (mélységi rendezéshez) ── */
-const mapCv = document.createElement("canvas");
-mapCv.width = TOWN.w * T; mapCv.height = TOWN.h * T;
-const OBJECTS = [];   // { img, s: [sx, sy, sw, sh], x, y (px), base (mező-sor), label? }
-function buildMap() {
-  const g = mapCv.getContext("2d");
+// helyszínenként egyszer: { cv, objects }; objects: { img, s: [sx, sy, sw, sh], x, y (px), base (mező-sor), label? }
+const BUILT = {};
+function built(map) {
+  if (BUILT[map.id]) return BUILT[map.id];
+  const c = document.createElement("canvas");
+  c.width = map.w * T; c.height = map.h * T;
+  const objects = [];
+  (map.kind === "town" ? buildTown : buildRoom)(c.getContext("2d"), objects, map);
+  return (BUILT[map.id] = { cv: c, objects });
+}
+function buildTown(g, OBJECTS) {
   g.imageSmoothingEnabled = false;
   let sd = 11;
   const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -84,6 +90,24 @@ function buildMap() {
   for (const hs of TOWN.houses) add("TilesetHouse", hs.sprite, hs.x * T, hs.y * T, hs.y + hs.h - 1, { label: hs.name, lw: hs.w });
 }
 
+/* Belső tér: padló, falkeret (kijárattal), bútorok */
+function buildRoom(g, OBJECTS, room) {
+  g.imageSmoothingEnabled = false;
+  const tile = (img, cx, cy, x, y) => g.drawImage(IMG[img], cx * T, cy * T, T, T, x * T, y * T, T, T);
+  const [wx, wy] = room.wall, [ex, ey] = room.exit;
+  for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) tile("TilesetInteriorFloor", ...room.floor, x, y);
+  for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) {
+    const L = x === 0, R = x === room.w - 1, Tp = y === 0, B = y === room.h - 1;
+    if (!(L || R || Tp || B)) continue;
+    if (B && x === ex) continue;                                         // kijárat
+    const cx = L ? 0 : R ? 4 : (B && x === ex - 1) ? 1 : (B && x === ex + 1) ? 2 : 3;
+    const cy = Tp ? 0 : B ? 4 : 2;
+    tile("TilesetWallSimple", wx + cx, wy + cy, x, y);
+  }
+  g.drawImage(IMG.TilesetElement, 96, 160, 16, 16, ex * T, (ey - 1) * T, T, T);   // lábtörlő a kijárat előtt
+  for (const [x, y, sp] of room.items) OBJECTS.push({ img: "TilesetElement", s: sp, x: x * T, y: y * T, base: y + sp[3] / 16 - 1 });
+}
+
 /* ── Alak: 16×16-os kockák a karakterlapon; oszlop = irány, sor = járás-fázis (0–3) ── */
 const DIR_COL = { down: 0, up: 1, left: 2, right: 3 };
 function drawChar(g, X, Y, k, sprite, dir, frame) {
@@ -102,7 +126,8 @@ let path = [], talkAfter = null;
 const keys = [];
 let dialogOpen = false, ws = null, stopReconnect = false;
 let scale = 3, camX = 0, camY = 0, myBubble = null, mapReady = false;
-ready.then(() => { buildMap(); mapReady = true; });
+let cur = TOWN, portalAfter = null, waitPortal = 0;
+ready.then(() => { mapReady = true; });
 
 /* ── Méretezés ── */
 function resize() {
@@ -125,14 +150,16 @@ function connect() {
     if (m.t === "g:denied") { stopReconnect = true; status("A város még épül: egyelőre csak a csapat próbálhatja ki."); ws.close(); }
     else if (m.t === "g:full") { stopReconnect = true; status("Most tele van a város, próbáld újra kicsit később."); }
     else if (m.t === "g:kicked") { stopReconnect = true; status("Egy másik ablakban beléptél a városba."); }
-    else if (m.t === "g:welcome") {
-      me = { ...m.you }; myAnim = null; path = [];
+    else if (m.t === "g:welcome" || m.t === "g:room") {
+      cur = MAPS[m.map] || TOWN;
+      me = { ...m.you }; myAnim = null; path = []; talkAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
+      $("gPlace").textContent = cur.kind === "town" ? "🍆 Padlizsán-város" : `🏠 ${cur.name}`;
       updateCount();
     }
-    else if (m.t === "g:join") { addOther(m.p); updateCount(); log(`${m.p.name} megérkezett a városba.`, true); }
+    else if (m.t === "g:join") { addOther(m.p); updateCount(); log(`${m.p.name} ${cur.kind === "town" ? "megérkezett" : "bejött"}.`, true); }
     else if (m.t === "g:leave") { const o = others.get(m.id); if (o) log(`${o.name} elment.`, true); others.delete(m.id); updateCount(); }
-    else if (m.t === "g:pos" && me) { me.x = m.x; me.y = m.y; myAnim = null; path = []; }
+    else if (m.t === "g:pos" && me) { me.x = m.x; me.y = m.y; myAnim = null; path = []; waitPortal = 0; }
     else if (m.t === "g:upd") {
       for (const u of m.ups) {
         const o = others.get(u.id); if (!o) continue;
@@ -151,7 +178,7 @@ function connect() {
 function addOther(p) { others.set(p.id, { ...p, fx: p.x, fy: p.y, from: [p.x, p.y], to: [p.x, p.y], t0: 0 }); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function status(t) { $("gStatus").textContent = t; $("gStatus").hidden = !t; }
-function updateCount() { $("gCount").textContent = `${others.size + (me ? 1 : 0)} fő a városban`; }
+function updateCount() { $("gCount").textContent = `${others.size + (me ? 1 : 0)} fő itt`; }
 function log(html, sys) {
   const d = document.createElement("div"); d.className = sys ? "sys" : ""; d.innerHTML = html;
   const box = $("gLog"); box.appendChild(d); while (box.children.length > 6) box.firstChild.remove();
@@ -160,11 +187,15 @@ function log(html, sys) {
 
 /* ── Mozgás ── */
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const blocked = (x, y) => TOWN.blocked(x, y);
+const blocked = (x, y) => cur.blocked(x, y);
 function tryStep(dir) {
   const [dx, dy] = DIRS[dir];
   me.dir = dir;
   const nx = me.x + dx, ny = me.y + dy;
+  if (cur.portal(nx, ny)) {                       // ajtó: a szerver tesz át a másik helyszínre (g:room)
+    if (performance.now() - waitPortal > 1500) { waitPortal = performance.now(); ws?.readyState === 1 && ws.send(JSON.stringify({ t: "g:move", x: nx, y: ny })); }
+    return false;
+  }
   if (blocked(nx, ny)) return false;
   myAnim = { fromX: me.x, fromY: me.y, t0: performance.now() };
   me.x = nx; me.y = ny;
@@ -172,7 +203,7 @@ function tryStep(dir) {
   return true;
 }
 function findPath(tx, ty) {   // szélességi keresés; a cél lehet foglalt is (akkor mellé megy)
-  const key = (x, y) => y * TOWN.w + x;
+  const key = (x, y) => y * cur.w + x;
   const prev = new Map([[key(me.x, me.y), null]]);
   const q = [[me.x, me.y]];
   while (q.length) {
@@ -181,7 +212,7 @@ function findPath(tx, ty) {   // szélességi keresés; a cél lehet foglalt is 
     for (const [dx, dy] of Object.values(DIRS)) {
       const nx = x + dx, ny = y + dy, k = key(nx, ny);
       if (prev.has(k) || (blocked(nx, ny) && !(nx === tx && ny === ty))) continue;
-      if (nx < 0 || ny < 0 || nx >= TOWN.w || ny >= TOWN.h) continue;
+      if (nx < 0 || ny < 0 || nx >= cur.w || ny >= cur.h) continue;
       prev.set(k, [x, y]); q.push([nx, ny]);
     }
     if (prev.size > 4000) break;
@@ -193,14 +224,29 @@ function findPath(tx, ty) {   // szélességi keresés; a cél lehet foglalt is 
   return out;
 }
 function dirTo(x, y) { return x > me.x ? "right" : x < me.x ? "left" : y > me.y ? "down" : "up"; }
-const npcAtTile = (x, y) => TOWN.npcs.find(n => n.x === x && n.y === y);
+const npcAtTile = (x, y) => cur.npcs.find(n => n.x === x && n.y === y);
+// beszélni szomszédból lehet, vagy pulton/asztalon át (2 mező egyenesen, köztük foglalt mező)
+function canTalk(n) {
+  const dx = n.x - me.x, dy = n.y - me.y, d = Math.abs(dx) + Math.abs(dy);
+  if (d === 1) return true;
+  return d === 2 && (dx === 0 || dy === 0) && blocked(me.x + dx / 2, me.y + dy / 2);
+}
+// a koppintott mezőhöz tartozó ajtó (a város házainál a ház bármely része → az ajtaja)
+function portalFor(tx, ty) {
+  if (cur.portal(tx, ty)) return [tx, ty];
+  if (cur.kind === "town") {
+    const hs = cur.houses.find(h => tx >= h.x && tx < h.x + h.w && ty >= h.y && ty < h.y + h.h);
+    if (hs) return [hs.x + hs.door, hs.y + hs.h - 1];
+  }
+  return null;
+}
 
 function update(now) {
   if (!me || dialogOpen) return;
   if (myAnim && now - myAnim.t0 < STEP_MS) return;
   myAnim = null;
   const k = keys[keys.length - 1];
-  if (k) { path = []; talkAfter = null; tryStep(k); return; }
+  if (k) { path = []; talkAfter = null; portalAfter = null; tryStep(k); return; }
   if (path.length) {
     const [nx, ny] = path[0];
     if (Math.abs(nx - me.x) + Math.abs(ny - me.y) !== 1 || !tryStep(dirTo(nx, ny))) { path = []; return; }
@@ -209,7 +255,11 @@ function update(now) {
   }
   if (talkAfter) {
     const n = talkAfter; talkAfter = null;
-    if (Math.abs(n.x - me.x) + Math.abs(n.y - me.y) === 1) { me.dir = dirTo(n.x, n.y); openDialog(n); }
+    if (canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); }
+  }
+  if (portalAfter) {
+    const [px, py] = portalAfter; portalAfter = null;
+    if (Math.abs(px - me.x) + Math.abs(py - me.y) === 1) tryStep(dirTo(px, py));
   }
 }
 
@@ -222,8 +272,9 @@ addEventListener("keydown", e => {
   if (d) { e.preventDefault(); if (!keys.includes(d)) keys.push(d); return; }
   if ((e.code === "Space" || e.code === "KeyE") && me) {
     e.preventDefault();
-    const [dx, dy] = DIRS[me.dir]; const n = npcAtTile(me.x + dx, me.y + dy);
-    if (n) openDialog(n);
+    const [dx, dy] = DIRS[me.dir];
+    const n = npcAtTile(me.x + dx, me.y + dy) || npcAtTile(me.x + 2 * dx, me.y + 2 * dy);
+    if (n && canTalk(n)) openDialog(n);
   }
   if (e.code === "Enter") { e.preventDefault(); $("gSay").focus(); }
 });
@@ -235,9 +286,23 @@ cv.addEventListener("pointerdown", e => {
   const dpr = window.devicePixelRatio || 1;
   const tx = Math.floor((e.clientX * dpr + camX) / (T * scale)), ty = Math.floor((e.clientY * dpr + camY) / (T * scale));
   const n = npcAtTile(tx, ty);
-  if (n && Math.abs(n.x - me.x) + Math.abs(n.y - me.y) === 1) { me.dir = dirTo(n.x, n.y); openDialog(n); return; }
-  path = findPath(tx, ty);
-  talkAfter = n || null;
+  if (n && canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); return; }
+  const pt = !n && portalFor(tx, ty);
+  if (pt) {
+    path = findPath(pt[0], pt[1]);
+    if (cur.kind === "room") { portalAfter = null; }         // a szoba kijárata járható: az útvonal rávezet
+    else portalAfter = pt;
+    talkAfter = null;
+  } else {
+    path = findPath(tx, ty);
+    talkAfter = n || null; portalAfter = null;
+    if (n && !path.length) {                              // pult mögötti gazda: a pult elé megyünk
+      for (const [dx, dy] of Object.values(DIRS)) {
+        const fx = n.x + 2 * dx, fy = n.y + 2 * dy;
+        if (!blocked(fx, fy) && blocked(n.x + dx, n.y + dy)) { const p2 = findPath(fx, fy); if (p2.length) { path = p2; break; } }
+      }
+    }
+  }
   $("gSay").blur();
 });
 
@@ -308,18 +373,19 @@ function setPortrait(npc, mood) {
 function render(now) {
   const W = cv.width, H = cv.height, S = scale;
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = "#2d5a27"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = cur.kind === "town" ? "#2d5a27" : "#140d0a"; ctx.fillRect(0, 0, W, H);
   if (!me || !mapReady) return;
+  const B = built(cur);
 
   const a = myAnim ? Math.min(1, (now - myAnim.t0) / STEP_MS) : 1;
   const mfx = myAnim ? myAnim.fromX + (me.x - myAnim.fromX) * a : me.x;
   const mfy = myAnim ? myAnim.fromY + (me.y - myAnim.fromY) * a : me.y;
-  const mapW = TOWN.w * T * S, mapH = TOWN.h * T * S;
+  const mapW = cur.w * T * S, mapH = cur.h * T * S;
   camX = Math.round(Math.max(0, Math.min(mapW - W, (mfx + .5) * T * S - W / 2)));
   camY = Math.round(Math.max(0, Math.min(mapH - H, (mfy + .5) * T * S - H / 2)));
   if (mapW < W) camX = -Math.round((W - mapW) / 2);
   if (mapH < H) camY = -Math.round((H - mapH) / 2);
-  ctx.drawImage(mapCv, -camX, -camY, mapW, mapH);
+  ctx.drawImage(B.cv, -camX, -camY, mapW, mapH);
 
   if (path.length) {   // célpont jelölése
     const [tx, ty] = path[path.length - 1];
@@ -330,9 +396,9 @@ function render(now) {
   // tárgyak és alakok mélység (alsó mező-sor) szerint
   const list = [];
   const vx0 = camX / S - 64, vy0 = camY / S - 64, vx1 = (camX + W) / S + 64, vy1 = (camY + H) / S + 64;
-  for (const o of OBJECTS) if (o.x < vx1 && o.x + o.s[2] > vx0 && o.y < vy1 && o.y + o.s[3] > vy0) list.push({ base: o.base, obj: o });
+  for (const o of B.objects) if (o.x < vx1 && o.x + o.s[2] > vx0 && o.y < vy1 && o.y + o.s[3] > vy0) list.push({ base: o.base, obj: o });
   const walkFrame = Math.floor(now / 110) % 4;
-  for (const n of TOWN.npcs) list.push({ base: n.y + .01, x: n.x, y: n.y, sprite: n.sprite, dir: n.dir, name: n.name, npc: n, frame: 0 });
+  for (const n of cur.npcs) list.push({ base: n.y + .01, x: n.x, y: n.y, sprite: n.sprite, dir: n.dir, name: n.name, npc: n, frame: 0 });
   for (const o of others.values()) {
     const t = Math.min(1, (now - o.t0) / STEP_MS);
     o.fx = o.from[0] + (o.to[0] - o.from[0]) * t; o.fy = o.from[1] + (o.to[1] - o.from[1]) * t;

@@ -30,12 +30,12 @@ for (const [x, y] of [[20, 13], [27, 13], [20, 22], [27, 22]]) set(x, y, "b");
 
 /* Házak — sprite: [sx, sy, szélesség px, magasság px] a TilesetHouse.png-ben; door: az ajtó oszlopa a házon belül */
 const HOUSES = [
-  { x: 5,  y: 5,  sprite: [464, 0, 64, 64], door: 1, name: "Könyvtár" },
-  { x: 14, y: 6,  sprite: [256, 0, 48, 48], door: 1, name: "Pékség" },
-  { x: 29, y: 6,  sprite: [192, 0, 64, 48], door: 1, name: "Fordítóműhely" },
-  { x: 37, y: 6,  sprite: [304, 0, 64, 48], door: 2, name: "Fogadó" },
-  { x: 5,  y: 24, sprite: [368, 0, 48, 48], door: 1, name: "Kovácsműhely" },
-  { x: 35, y: 24, sprite: [0, 0, 64, 48],   door: 1, name: "Céhház" },
+  { x: 5,  y: 5,  sprite: [464, 0, 64, 64], door: 1, name: "Könyvtár", id: "konyvtar" },
+  { x: 14, y: 6,  sprite: [256, 0, 48, 48], door: 1, name: "Pékség", id: "pekseg" },
+  { x: 29, y: 6,  sprite: [192, 0, 64, 48], door: 1, name: "Fordítóműhely", id: "forditomuhely" },
+  { x: 37, y: 6,  sprite: [304, 0, 64, 48], door: 2, name: "Fogadó", id: "fogado" },
+  { x: 5,  y: 24, sprite: [368, 0, 48, 48], door: 1, name: "Kovácsműhely", id: "kovacsmuhely" },
+  { x: 35, y: 24, sprite: [0, 0, 64, 48],   door: 1, name: "Céhház", id: "cehhaz" },
 ];
 for (const hs of HOUSES) {
   hs.w = hs.sprite[2] / 16; hs.h = hs.sprite[3] / 16;
@@ -65,9 +65,7 @@ for (const [x, y] of [[12, 10], [35, 12], [42, 15], [8, 14], [12, 21], [41, 21],
 /* Szereplők (NPC) — sprite: /assets/game/chars/<sprite>.png és faces/<sprite>.png.
    IDEIGLENES szereplők, amíg a valódiak elkészülnek; a párbeszédek a dialogs.js-ben. */
 const NPCS = [
-  { id: "padli",      name: "Padli",      x: 24, y: 21, dir: "down", sprite: "MaskFrog", color: "#7c3aed", talk: "padli" },
-  { id: "konyvtaros", name: "Könyvtáros", x: 8,  y: 11, dir: "down", sprite: "Master",   color: "#0ea5e9", talk: "konyvtaros" },
-  { id: "fogados",    name: "Fogadós",    x: 41, y: 11, dir: "down", sprite: "Monk",     color: "#f59e0b", talk: "fogados" },
+  { id: "padli", name: "Padli", x: 24, y: 21, dir: "down", sprite: "MaskFrog", color: "#7c3aed", talk: "padli" },
 ];
 
 // játékos-kinézetek (a szerver: felhasználó-azonosító % 8)
@@ -75,9 +73,76 @@ const LOOKS = ["Boy", "Villager", "Villager3", "Villager4", "Villager5", "Woman"
 
 const BLOCK = new Set(["t", "w", "H", "n", "b", "l", "s", "c", "x"]);
 const npcAt = new Set(NPCS.map(n => `${n.x},${n.y}`));
+// ház ajtaja (a ház alsó sorában) → átjáró a szobába
+const DOORS = new Map(HOUSES.map(hs => [`${hs.x + hs.door},${hs.y + hs.h - 1}`, hs]));
 
 export const TOWN = {
+  id: "town", kind: "town", name: "Padlizsán-város",
   w: W, h: H, grid, houses: HOUSES, npcs: NPCS, looks: LOOKS,
   spawn: [24, 23],
   blocked: (x, y) => x < 0 || y < 0 || x >= W || y >= H || BLOCK.has(grid[y][x]) || npcAt.has(`${x},${y}`),
+  portal: (x, y) => { const hs = DOORS.get(`${x},${y}`); return hs ? { map: hs.id, x: 6, y: 7, dir: "up" } : null; },
 };
+
+/* ── Belső terek (13×9 mező; fal körben, kijárat az alsó fal közepén) ──
+   wall: a falkeret bal felső csempéje a TilesetWallSimple.png-ben; floor: padlócsempe a TilesetInteriorFloor.png-ben;
+   items: bútorok a TilesetElement.png-ből: [x, y, kép-téglalap, járható?] (a lefedett mezők foglaltak).
+   Minden ház gazdájánál indul majd a munka (job); addig a párbeszéd mondja el, mi lesz ott. */
+const E = {
+  PLANT: [0, 112, 16, 32], CAB: [16, 112, 16, 32], DRAWERS: [32, 112, 16, 32], SHELF: [48, 112, 16, 32], SHELF2: [64, 112, 16, 32],
+  STOOL: [80, 112, 16, 16], DRESSER: [96, 112, 32, 32], BIGSHELF: [128, 112, 32, 32], WIDESHELF: [160, 112, 32, 32],
+  CHAIR: [0, 144, 16, 16], CHEST: [16, 144, 16, 16], POT: [32, 144, 16, 16], TABLE: [48, 144, 16, 16], CRATE: [64, 144, 16, 16],
+  LONGTABLE: [32, 160, 48, 16], RUG: [96, 160, 16, 16], COUNTER: [32, 176, 48, 16],
+};
+const WALLS = { light: [0, 0], orange: [5, 0], brown: [0, 6], green: [5, 6] };
+const FLOORS = { brick: [1, 1], tan: [12, 1], green: [12, 7] };
+const RW = 13, RH = 9, EXIT = [6, 8];
+
+const ROOM_DEFS = {
+  konyvtar: { wall: "brown", floor: "tan", items: [
+      [1, 1, E.BIGSHELF], [3, 1, E.BIGSHELF], [8, 1, E.BIGSHELF], [10, 1, E.BIGSHELF], [5, 1, E.SHELF], [7, 1, E.SHELF2],
+      [5, 4, E.LONGTABLE], [5, 5, E.CHAIR], [7, 5, E.CHAIR], [11, 6, E.PLANT], [1, 6, E.PLANT]],
+    npc: { id: "konyvtaros", name: "Könyvtáros", x: 2, y: 4, sprite: "Master", color: "#0ea5e9" } },
+  pekseg: { wall: "light", floor: "brick", items: [
+      [1, 1, E.DRESSER], [9, 1, E.WIDESHELF], [4, 3, E.COUNTER], [1, 6, E.POT], [11, 6, E.POT], [11, 1, E.CAB]],
+    npc: { id: "pek", name: "Pék néni", x: 5, y: 2, sprite: "OldWoman", color: "#e11d48" } },
+  forditomuhely: { wall: "orange", floor: "brick", items: [
+      [1, 1, E.DRAWERS], [2, 1, E.CAB], [9, 1, E.BIGSHELF], [11, 1, E.SHELF],
+      [3, 4, E.TABLE], [6, 4, E.TABLE], [9, 4, E.TABLE], [3, 5, E.CHAIR], [6, 5, E.CHAIR], [9, 5, E.CHAIR], [11, 6, E.PLANT]],
+    npc: { id: "forditomester", name: "Fordítómester", x: 6, y: 2, sprite: "OldMan2", color: "#16a34a" } },
+  fogado: { wall: "orange", floor: "tan", items: [
+      [3, 1, E.WIDESHELF], [1, 3, E.COUNTER], [7, 4, E.LONGTABLE], [7, 3, E.STOOL], [9, 3, E.STOOL], [7, 5, E.STOOL], [9, 5, E.STOOL],
+      [11, 1, E.PLANT], [1, 6, E.CHEST]],
+    npc: { id: "fogados", name: "Fogadós", x: 2, y: 2, sprite: "Monk", color: "#f59e0b" } },
+  kovacsmuhely: { wall: "brown", floor: "brick", items: [
+      [1, 1, E.CRATE], [2, 1, E.CRATE], [1, 2, E.CRATE], [10, 1, E.CRATE], [11, 1, E.CRATE], [11, 2, E.CRATE],
+      [11, 5, E.CHEST], [1, 6, E.POT], [5, 4, E.TABLE], [7, 4, E.TABLE]],
+    npc: { id: "kovacs", name: "Kovács", x: 6, y: 3, sprite: "Villager2", color: "#78716c" } },
+  cehhaz: { wall: "green", floor: "green", items: [
+      [1, 1, E.DRESSER], [10, 1, E.BIGSHELF], [5, 4, E.LONGTABLE], [5, 5, E.CHAIR], [7, 5, E.CHAIR], [1, 6, E.PLANT], [11, 6, E.PLANT]],
+    npc: { id: "cehmester", name: "Céhmester", x: 6, y: 3, sprite: "Inspector", color: "#0f766e" } },
+};
+
+function makeRoom(hs, def) {
+  const blockedSet = new Set();
+  for (let x = 0; x < RW; x++) { blockedSet.add(`${x},0`); blockedSet.add(`${x},${RH - 1}`); }
+  for (let y = 0; y < RH; y++) { blockedSet.add(`0,${y}`); blockedSet.add(`${RW - 1},${y}`); }
+  blockedSet.delete(`${EXIT[0]},${EXIT[1]}`);
+  for (const [x, y, s, walk] of def.items) {
+    if (walk) continue;
+    for (let dy = 0; dy < s[3] / 16; dy++) for (let dx = 0; dx < s[2] / 16; dx++) blockedSet.add(`${x + dx},${y + dy}`);
+  }
+  const npcs = [{ ...def.npc, dir: "down", talk: def.npc.id }];
+  for (const n of npcs) blockedSet.add(`${n.x},${n.y}`);
+  const outside = [hs.x + hs.door, hs.y + hs.h];
+  return {
+    id: hs.id, kind: "room", name: hs.name, w: RW, h: RH, npcs, looks: LOOKS,
+    wall: WALLS[def.wall], floor: FLOORS[def.floor], items: def.items, exit: EXIT,
+    spawn: [EXIT[0], EXIT[1] - 1],
+    blocked: (x, y) => x < 0 || y < 0 || x >= RW || y >= RH || blockedSet.has(`${x},${y}`),
+    portal: (x, y) => (x === EXIT[0] && y === EXIT[1]) ? { map: "town", x: outside[0], y: outside[1], dir: "down" } : null,
+  };
+}
+
+export const MAPS = { town: TOWN };
+for (const hs of HOUSES) MAPS[hs.id] = makeRoom(hs, ROOM_DEFS[hs.id]);
