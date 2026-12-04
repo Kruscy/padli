@@ -53,7 +53,7 @@ for (const hs of HOUSES) {
 }
 
 // tó délen sziklákkal, bokros kert délkeleten
-rect(14, 27, 6, 4, "w"); rect(15, 26, 4, 1, "w"); rect(15, 31, 4, 1, "w");
+rect(14, 26, 6, 5, "w");
 for (const [x, y] of [[13, 28], [20, 29], [16, 32]]) set(x, y, "x");
 for (let x = 26; x < 32; x++) { set(x, 27, "n"); set(x, 32, "n"); }
 for (let y = 27; y <= 32; y++) { set(26, y, "n"); set(31, y, "n"); }
