@@ -39,7 +39,6 @@ function createWidget() {
         <span>💬 Társalgó</span>
         <button id="chatCloseBtn" class="chat-close">✕</button>
       </div>
-      <div id="chatDebugInfo" style="font-size:9px;color:#f59e0b;padding:2px 8px;background:#000;word-break:break-all"></div>
       <div id="chatMessages" class="chat-messages"></div>
       <div id="emojiPicker" class="emoji-picker hidden"></div>
       <div class="chat-input-row">
@@ -52,6 +51,9 @@ function createWidget() {
     </div>
   `;
   document.body.appendChild(widget);
+  // ne tudjon vízszintesen elgördülni (pl. fókuszáláskor), lásd chat.css overflow: clip
+  const dlgBox = document.getElementById("chatDialogBox");
+  dlgBox.addEventListener("scroll", () => { if (dlgBox.scrollLeft) dlgBox.scrollLeft = 0; });
 
   document.getElementById("chatBubble").addEventListener("click", toggleChat);
   document.getElementById("chatCloseBtn").addEventListener("click", toggleChat);
@@ -116,7 +118,7 @@ function repositionDialogForMobile() {
   const box = document.getElementById("chatDialogBox");
   if (!box) return;
 
-  if (window.innerWidth > 900 || !window.visualViewport) return;
+  if (window.innerWidth > 600 || !window.visualViewport) return;
   const vv = window.visualViewport;
   const margin = 12;
   box.style.position = "fixed";
@@ -126,31 +128,8 @@ function repositionDialogForMobile() {
   box.style.bottom = "auto";
   box.style.width = (vv.width - margin * 2) + "px";
   box.style.height = (vv.height - margin - 84) + "px";
-
-  // IDEIGLENES DIAGNOSZTIKA — mobil chat-pozíció hibakereséshez, eltávolítandó.
-  // A megadott (kiszámolt) left/width mellett most a ténylegesen renderelt
-  // getBoundingClientRect()-et is kiírjuk, hogy lássuk, a böngésző tényleg
-  // oda rakta-e a dobozt, ahova mondtuk neki — ha a kettő eltér, valami
-  // felülírja a stílust vagy a fixed doboz nem a viewporthoz igazodik.
-  const dbg = document.getElementById("chatDebugInfo");
-  if (dbg) {
-    const rect = box.getBoundingClientRect();
-    let ancestorTransform = "none";
-    let el = box.parentElement;
-    while (el) {
-      const cs = getComputedStyle(el);
-      if (cs.transform !== "none" || cs.filter !== "none" || cs.perspective !== "none" || cs.willChange.includes("transform")) {
-        ancestorTransform = `${el.tagName}${el.id ? "#" + el.id : ""}(transform=${cs.transform},filter=${cs.filter})`;
-        break;
-      }
-      el = el.parentElement;
-    }
-    dbg.textContent =
-      `iw=${window.innerWidth} vvw=${vv.width} vvol=${vv.offsetLeft} vvscale=${vv.scale} dpr=${window.devicePixelRatio} scrollX=${window.scrollX} ` +
-      `| set left=${box.style.left} width=${box.style.width} ` +
-      `| rect left=${rect.left.toFixed(1)} width=${rect.width.toFixed(1)} right=${rect.right.toFixed(1)} ` +
-      `| ancestorTransform=${ancestorTransform}`;
-  }
+  // ha mégis elgördülne vízszintesen (régebbi böngésző, ahol nincs overflow: clip), visszaállítjuk
+  box.scrollLeft = 0;
 }
 
 function toggleChat() {

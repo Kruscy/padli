@@ -288,12 +288,12 @@ document.body.appendChild(birthJS);
   // Chat widget betöltése
   const chatCSS = document.createElement("link");
   chatCSS.rel = "stylesheet";
-  chatCSS.href = "/css/chat.css?v=20260824b";
+  chatCSS.href = "/css/chat.css?v=20261205a";
   document.head.appendChild(chatCSS);
 
 if (!document.getElementById("chatWidget")) {
   const chatJS = document.createElement("script");
-  chatJS.src = "/js/chat.js?v=20261017";
+  chatJS.src = "/js/chat.js?v=20261205a";
   chatJS.onload = () => {
   if (typeof initChat === "function") initChat();
   };
