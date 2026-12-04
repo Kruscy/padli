@@ -17,7 +17,7 @@ export const DIALOGS = {
         { label: "Kik laknak itt?", next: "kik" },
         { label: "Semmi, csak köszöntem.", next: "pa" },
       ] },
-      mit: { text: "Minden házba be tudsz menni: koppints rá, vagy állj az ajtó elé, és lépj be. A Céhházban megbízásokat vállalhatsz, a Kovácsműhelyben kovácsolhatsz, a Bájitalboltban főzhetsz. A virágokról kamillát, a bokrokról csipkebogyót szedhetsz: koppints rájuk!", next: "b" },
+      mit: { text: "Minden házba be tudsz menni: koppints rá, vagy állj az ajtó elé, és lépj be. A Céhházban megbízásokat vállalhatsz, a Kovácsműhelyben kovácsolhatsz, a Bájitalboltban főzhetsz. A virágokról kamillát, a bokrokról csipkebogyót szedhetsz: koppints rájuk! Keleten van a Lakóház, ahol saját otthonod van konyhával, az Üzletsor, ahol boltot bérelhetsz, az Asztalosműhely és a Piac.", next: "b" },
       kik: { text: "A Könyvtáros, a Pék néni, a Fordítómester, a Fogadós, a Kovács, a Bájitalos, a Borbély és a Céhmester. Mindenki a saját házában dolgozik, menj be hozzájuk nyugodtan!", next: "b" },
       pa: { text: "Akkor jó szaladgálást! Itt leszek a szökőkútnál.", mood: "vidam", next: null },
     },
@@ -87,6 +87,34 @@ export const DIALOGS = {
       munka: { text: "Ércet és szenet veszel tőlem, az olvasztóban rudat csinálsz belőle. A rúdból kovácsolsz: hevíted a fújtatóval, kalapálod ütemre, aztán jókor vízbe mártod. Minél ügyesebb vagy, annál több csillagot ér a darab!", next: "munka2" },
       munka2: { text: "Hogy mit csinálj? Nézz be a Céhházba: ott a megbízási tábla, a népek mindenfélét kérnek. Vödröt, patkót, szöget, kardot...", next: "b" },
       pa: { text: "Kukkants csak! De a tűzhöz ne nyúlj.", next: null },
+    },
+  },
+  arus: {
+    start: "a",
+    nodes: {
+      a: { text: "Friss áru, friss áru! Paprika, paradicsom, tojás, liszt! Mit adhatok, {nev}?", mood: "vidam", next: "b" },
+      b: { text: "Na?", choices: [
+        { label: "🧺 Vásárolok / eladok", action: "shop:piac" },
+        { label: "Mit főzhetek ebből?", next: "fozes" },
+        { label: "Csak nézelődöm.", next: "pa" },
+      ] },
+      fozes: { text: "A saját házadban van tűzhely! Lecsó, gulyás, palacsinta, almás pite... Ha eszel valami finomat, jobban megy a munka is: jóllakottan többet tanulsz.", next: "b" },
+      pa: { text: "Nézelődj csak, de a paradicsomot ne nyomkodd!", next: null },
+    },
+  },
+  asztalos: {
+    start: "a",
+    nodes: {
+      a: { text: "Fűrészpor mindenhol, bocs a rendetlenségért. Mi járatban?", next: "b" },
+      b: { text: "Bútort csinálnál, vagy vennél valamit?", choices: [
+        { label: "🪚 Dolgozom", action: "craft:asztalos" },
+        { label: "🛒 Vásárolok / eladok", action: "shop:asztalos" },
+        { label: "Hogyan kell?", next: "munka" },
+        { label: "Csak néztem.", next: "pa" },
+      ] },
+      munka: { text: "A fát előbb deszkára fűrészeled, aztán gyalulod, csiszolod, és már kész is a szék, az asztal vagy a polc. Szöget a Kovácstól szerezz!", next: "munka2" },
+      munka2: { text: "A bútort hazaviheted, és berendezheted vele a házadat. Vagy bérelj egy boltot az Üzletsorban, és add el!", next: "b" },
+      pa: { text: "Ne lépj a szögekre!", next: null },
     },
   },
   borbely: {

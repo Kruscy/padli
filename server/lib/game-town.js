@@ -5,10 +5,13 @@
    Rácsalapú mozgás: a kliens a célmezőt küldi, a szerver ellenőrzi (szomszédos, járható, nem túl gyors);
    ajtóra (átjáróra) lépve másik helyszínre kerül. 10-szer másodpercenként küldi szét a változásokat.
    Amíg készül: csak adminok (GAME_OPEN=1 a .env-ben → minden belépett felhasználó). */
-import { MAPS } from "../../public/js/game/town-map.js";
+import { MAPS, mapOf } from "../../public/js/game/town-map.js";
 import { pool } from "../db.js";
 
-const players = new Map();          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
+const players = new Map();
+/* Privát szobák bútorai (mapId → foglalt mezők) — a game.js tölti be belépéskor és frissíti elhelyezéskor */
+export const extraBlocked = new Map();
+export const roomHooks = { onEnter: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
 const dirty = new Set();
 const MAX_PLAYERS = 60;
 
@@ -55,21 +58,24 @@ export function attachGame(ws, getUser) {
     if (!p) return;
 
     if (m.t === "g:move") {
-      const x = m.x | 0, y = m.y | 0, now = Date.now(), map = MAPS[p.map];
+      const x = m.x | 0, y = m.y | 0, now = Date.now(), map = mapOf(p.map);
       // legfeljebb 8 lépés / mp (a kliens ~6,6-ot tesz), csak szomszédos mező
       p.moves = p.moves.filter(t => now - t < 1000);
       if (p.moves.length >= 8 || Math.abs(x - p.x) + Math.abs(y - p.y) !== 1) return send(ws, { t: "g:pos", x: p.x, y: p.y });
       p.moves.push(now);
       const portal = map.portal(x, y);
       if (portal && MAPS[portal.map]) {           // ajtó: át a másik helyszínre
+        // privát ház/bolt: mindenkinek a saját példánya („home:<id>”)
+        const target = portal.private ? `${portal.map}:${p.id}` : portal.map;
+        if (roomHooks.onEnter) await roomHooks.onEnter(target, p.id).catch(e => console.error("[város] szoba betöltése:", e.message));
         toMap(p.map, { t: "g:leave", id: p.id }, ws);
         dirty.delete(p);
-        Object.assign(p, { map: portal.map, x: portal.x, y: portal.y, dir: portal.dir });
+        Object.assign(p, { map: target, x: portal.x, y: portal.y, dir: portal.dir });
         send(ws, { t: "g:room", map: p.map, you: pub(p), players: inMap(p.map, p), online: players.size });
         toMap(p.map, { t: "g:join", p: pub(p) }, ws);
         return;
       }
-      if (map.blocked(x, y)) return send(ws, { t: "g:pos", x: p.x, y: p.y });   // visszaigazítás
+      if (map.blocked(x, y) || extraBlocked.get(p.map)?.has(`${x},${y}`)) return send(ws, { t: "g:pos", x: p.x, y: p.y });   // visszaigazítás
       p.dir = x > p.x ? "right" : x < p.x ? "left" : y > p.y ? "down" : "up";
       p.x = x; p.y = y;
       dirty.add(p);

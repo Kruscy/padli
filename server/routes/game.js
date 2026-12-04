@@ -8,13 +8,13 @@ import crypto from "crypto";
 import fs from "fs";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
-import { gameAllowed, wherePlayer, setLook } from "../lib/game-town.js";
+import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks } from "../lib/game-town.js";
 import multer from "multer";
 import sharp from "sharp";
 import { makeSprite } from "../lib/pixel-avatar.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG } from "../../public/js/game/avatar-data.js";
 import { MAPS } from "../../public/js/game/town-map.js";
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf } from "../../public/js/game/craft-data.js";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
 const START_KIT = { vaserc: 4, szen: 2, fa: 1, kamilla: 3, forrasviz: 1, uvegcse: 1 };
@@ -24,10 +24,18 @@ const MAX_OFFERS = 5, MAX_ACCEPTED = 3;
 const crafts = new Map();   // token → { uid, recipe, start }
 
 const err = (status, message) => Object.assign(new Error(message), { status });
-const SMITH_RAW = new Set(SHOPS.kovacsmuhely.buy);
-const shopTakes = (shopId, item) => shopId === "kovacsmuhely"
-  ? (SMITH_RAW.has(item) || RECIPES[item]?.station === "kovacsmuhely")
-  : !(SMITH_RAW.has(item) || RECIPES[item]?.station === "kovacsmuhely");
+const shopTakes = (shopId, item) => !!ITEMS[item] && SHOPS[shopId].takes.includes(catOf(item));
+const XPCOL = { smith: "smith_xp", alch: "alch_xp", cook: "cook_xp", wood: "wood_xp" };
+const ARUS = MAPS.town.npcs.find(n => n.id === "arus");
+/* melyik boltban áll: a ház térképe, a piacon pedig az árus mellett */
+function shopHere(uid) {
+  const w = at(uid);
+  if (SHOPS[w.map] && w.map !== "piac") return w.map;
+  if (w.map === "town" && ARUS && Math.abs(w.x - ARUS.x) + Math.abs(w.y - ARUS.y) <= 2) return "piac";
+  throw err(400, "Itt nincs bolt.");
+}
+/* munkahely: a konyha a saját otthonod, a többi a ház */
+const stationMap = (station, uid) => station === "konyha" ? `home:${uid}` : station;
 
 router.use(requireLogin, (req, res, next) => gameAllowed(req.session.user) ? next() : res.status(403).json({ error: "A város még épül." }));
 
@@ -64,7 +72,7 @@ async function takeItem(c, uid, item, qty, minQ = 0) {
   }
   await c.query(`DELETE FROM game_items WHERE user_id = $1 AND qty = 0`, [uid]);
 }
-const lvl = (pl, skill) => levelOf(skill === "alch" ? pl.alch_xp : pl.smith_xp);
+const lvl = (pl, skill) => levelOf(pl[XPCOL[skill]] || 0);
 
 /* Megbízások pótlása: lejárt ajánlatok törlése, és ha kevés van, újak a szinthez illően */
 async function refillOrders(c, pl) {
@@ -100,7 +108,13 @@ async function state(c, pl) {
     avatar = { race: pl.race, class: pl.class, gender: pl.gender, art_id: pl.avatar_art_id, file: a?.file || null, sprite: pl.sprite_file, changes: pl.looks_changed };
   }
   const { rows: [{ pend }] } = await c.query(`SELECT count(*)::int pend FROM avatar_requests WHERE user_id = $1 AND status = 'pending'`, [pl.user_id]);
-  return { coins: pl.coins, avatar, avatarRequestPending: pend > 0, smith: { xp: pl.smith_xp, lvl: levelOf(pl.smith_xp) }, alch: { xp: pl.alch_xp, lvl: levelOf(pl.alch_xp) },
+  await helperTick(c, pl);
+  const skills = Object.fromEntries(Object.entries(XPCOL).map(([k, col]) => [k, { xp: pl[col], lvl: levelOf(pl[col]) }]));
+  const { rows: home } = await c.query(`SELECT id, item, x, y FROM game_home_items WHERE user_id = $1 ORDER BY id`, [pl.user_id]);
+  const { rows: [shop] } = await c.query(`SELECT type, rented_until, cash, sold_total FROM game_shops WHERE user_id = $1`, [pl.user_id]);
+  const { rows: [helper] } = await c.query(`SELECT name, sprite, hired_until, queue, busy_recipe, busy_until, made FROM game_helpers WHERE user_id = $1`, [pl.user_id]);
+  return { coins: pl.coins, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until,
+           home, shop: shop || null, helper: helper || null,
            items, orders, ordersDone: done, gathered: cool.map(r => r.spot) };
 }
 
@@ -122,10 +136,10 @@ router.get("/state", handle((req, uid) => tx(uid, state)));
 
 router.post("/buy", handle((req, uid) => {
   const { item } = req.body, qty = Math.min(50, Math.max(1, parseInt(req.body.qty) || 1));
-  const w = at(uid), shop = SHOPS[w.map];
-  if (!shop || !shop.buy.includes(item)) throw err(400, "Ezt itt nem árulják.");
+  const sid = shopHere(uid), shop = SHOPS[sid];
+  if (!shop.buy.includes(item)) throw err(400, "Ezt itt nem árulják.");
   return tx(uid, async (c, pl) => {
-    const cost = buyPrice(w.map, item) * qty;
+    const cost = buyPrice(sid, item) * qty;
     if (pl.coins < cost) throw err(400, "Nincs elég talléród.");
     await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]);
     // a boltban vett kész bájital 1 csillagos
@@ -138,8 +152,8 @@ router.post("/buy", handle((req, uid) => {
 router.post("/sell", handle((req, uid) => {
   const { item } = req.body, q = Math.min(3, Math.max(0, parseInt(req.body.q) || 0));
   const qty = Math.min(500, Math.max(1, parseInt(req.body.qty) || 1));
-  const w = at(uid);
-  if (!SHOPS[w.map] || !ITEMS[item] || !shopTakes(w.map, item)) throw err(400, "Ezt itt nem veszik meg.");
+  const sid = shopHere(uid);
+  if (!shopTakes(sid, item)) throw err(400, "Ezt itt nem veszik meg.");
   return tx(uid, async (c, pl) => {
     const { rows: [r] } = await c.query(`SELECT qty FROM game_items WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q]);
     if (!r || r.qty < qty) throw err(400, "Nincs ennyi.");
@@ -174,7 +188,7 @@ router.post("/gather", handle((req, uid) => {
 router.post("/craft/start", handle((req, uid) => {
   const id = req.body.recipe, r = RECIPES[id];
   if (!r) throw err(400, "Ismeretlen recept.");
-  at(uid, r.station);
+  at(uid, stationMap(r.station, uid));
   return tx(uid, async (c, pl) => {
     if (lvl(pl, skillOf(id)) < r.lvl) throw err(400, `Ehhez ${r.lvl}. szint kell.`);
     for (const [it, n] of Object.entries(r.in)) {
@@ -193,17 +207,21 @@ router.post("/craft/finish", handle((req, uid) => {
   if (!job || job.uid !== uid) throw err(400, "Ez a munka már lezárult.");
   crafts.delete(req.body.token);
   const r = RECIPES[job.recipe];
-  at(uid, r.station);
+  at(uid, stationMap(r.station, uid));
   const scores = (Array.isArray(req.body.scores) ? req.body.scores : []).slice(0, r.stages.length).map(v => Math.max(0, Math.min(100, Number(v) || 0)));
   if (scores.length !== r.stages.length) throw err(400, "Hiányos eredmény.");
   if (Date.now() - job.start < r.stages.length * 2500) throw err(400, "Túl gyors volt, próbáld újra.");
   const q = qualityOf(scores);
   return tx(uid, async (c, pl) => {
     for (const [it, n] of Object.entries(r.in)) await takeItem(c, uid, it, n);
-    const skill = skillOf(job.recipe), col = skill === "alch" ? "alch_xp" : "smith_xp";
-    const xp = q ? Math.round(r.xp * (0.7 + 0.2 * q)) : 1;
-    await c.query(`UPDATE game_players SET ${col} = ${col} + $2 WHERE user_id = $1`, [uid, xp]);
-    pl[col] += xp;
+    const skill = skillOf(job.recipe), col = XPCOL[skill];
+    const fed = pl.fed_until && new Date(pl.fed_until) > new Date();
+    const xp = q ? Math.round(r.xp * (0.7 + 0.2 * q) * (fed ? 1.2 : 1)) : 1;
+    const avgNow = scores.reduce((a, b) => a + b, 0) / scores.length;
+    const prev = pl.skill_avg?.[skill];
+    const ema = Math.round(prev == null ? avgNow : prev * 0.7 + avgNow * 0.3);   // a segéd ügyességéhez
+    await c.query(`UPDATE game_players SET ${col} = ${col} + $2, skill_avg = skill_avg || jsonb_build_object($3::text, $4::int) WHERE user_id = $1`, [uid, xp, skill, ema]);
+    pl[col] += xp; pl.skill_avg = { ...(pl.skill_avg || {}), [skill]: ema };
     if (q) await addItem(c, uid, job.recipe, q, r.out);
     const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
     return { ...(await state(c, pl)), result: { item: job.recipe, q, qty: q ? r.out : 0, xp, avg } };
@@ -234,7 +252,7 @@ router.post("/orders/deliver", handle((req, uid) => {
     const { rows: [o] } = await c.query(`SELECT * FROM game_orders WHERE id = $2 AND user_id = $1 AND status = 'accepted' FOR UPDATE`, [uid, parseInt(req.body.id)]);
     if (!o) throw err(400, "Nincs ilyen felvett megbízás.");
     await takeItem(c, uid, o.item, o.qty, o.min_q);
-    const col = skillOf(o.item) === "alch" ? "alch_xp" : "smith_xp";
+    const col = XPCOL[skillOf(o.item)];
     await c.query(`UPDATE game_players SET coins = coins + $2, ${col} = ${col} + $3 WHERE user_id = $1`, [uid, o.reward, o.xp]);
     await c.query(`UPDATE game_orders SET status = 'done', done_at = now() WHERE id = $1`, [o.id]);
     pl.coins += o.reward; pl[col] += o.xp;
@@ -314,6 +332,274 @@ router.post("/avatar/request", photoUpload.single("photo"), handle(async (req, u
     [`Új avatar vár elkészítésre: ${who} feltöltött egy képet (${RACES[race].name}, ${CLASSES[cls].name}, ${GENDERS[gender].name}). Kapcsold be a képkészítő gépet!`]);
   console.log(`[avatar] új fotós kérés #${r.id}: ${who}`);
   return tx(uid, async (c, pl) => ({ ...(await state(c, pl)), msg: "Megkaptuk! Amint elkészül, értesítünk." }));
+}));
+
+/* ── Evés: jóllakottan +20% tapasztalat (az étel értékétől függő ideig, legfeljebb 3 óra) ── */
+router.post("/eat", handle((req, uid) => {
+  const item = String(req.body.item || ""), it = ITEMS[item];
+  if (!it?.food) throw err(400, "Ez nem étel.");
+  return tx(uid, async (c, pl) => {
+    const { rows: [r] } = await c.query(`SELECT q FROM game_items WHERE user_id = $1 AND item = $2 AND qty > 0 ORDER BY q DESC LIMIT 1`, [uid, item]);
+    if (!r) throw err(400, "Nincs nálad ilyen.");
+    await takeItem(c, uid, item, 1, r.q);
+    const mins = Math.round(it.food * (1 + 0.25 * Math.max(0, r.q - 1)));
+    const { rows: [u] } = await c.query(`UPDATE game_players SET fed_until = LEAST(GREATEST(COALESCE(fed_until, now()), now()) + make_interval(mins => $2), now() + interval '3 hours')
+                                          WHERE user_id = $1 RETURNING fed_until`, [uid, mins]);
+    pl.fed_until = u.fed_until;
+    return { ...(await state(c, pl)), msg: `Finom volt! Jóllakottan +20% tapasztalatot kapsz.` };
+  });
+}));
+
+/* ── Saját ház: bútorok ── */
+async function loadHome(mapId) {
+  const owner = parseInt(String(mapId).split(":")[1]);
+  const { rows } = await pool.query(`SELECT item, x, y FROM game_home_items WHERE user_id = $1`, [owner]);
+  const set = new Set();
+  for (const r of rows) { const f = FURNITURE[r.item]; if (!f || f.walk) continue; for (let dy = 0; dy < f.s[3] / 16; dy++) for (let dx = 0; dx < f.s[2] / 16; dx++) set.add(`${r.x + dx},${r.y + dy}`); }
+  extraBlocked.set(mapId, set);
+}
+roomHooks.onEnter = async mapId => { if (mapId.startsWith("home:")) await loadHome(mapId); };
+
+router.post("/home/place", handle(async (req, uid) => {
+  const item = String(req.body.item || ""), f = FURNITURE[item], x = parseInt(req.body.x), y = parseInt(req.body.y);
+  const w = at(uid, `home:${uid}`), M = MAPS.home;
+  if (!f) throw err(400, "Ezt nem lehet lerakni.");
+  const tw = f.s[2] / 16, th = f.s[3] / 16;
+  const out = await tx(uid, async (c, pl) => {
+    const { rows } = await c.query(`SELECT item, x, y FROM game_home_items WHERE user_id = $1`, [uid]);
+    const taken = new Set();
+    for (const r of rows) { const g = FURNITURE[r.item]; if (!g) continue; for (let dy = 0; dy < g.s[3] / 16; dy++) for (let dx = 0; dx < g.s[2] / 16; dx++) taken.add(`${r.x + dx},${r.y + dy}`); }
+    for (let dy = 0; dy < th; dy++) for (let dx = 0; dx < tw; dx++) {
+      const X = x + dx, Y = y + dy;
+      if (M.blocked(X, Y) || M.portal(X, Y) || taken.has(`${X},${Y}`)) throw err(400, "Ide nem fér.");
+      if ((X === M.spawn[0] && Y === M.spawn[1]) || M.spots.some(s => s.x === X && s.y === Y)) throw err(400, "Ezt a helyet hagyd szabadon.");
+      if (!f.walk && X === w.x && Y === w.y) throw err(400, "Ott állsz.");
+    }
+    await takeItem(c, uid, item, 1);
+    await c.query(`INSERT INTO game_home_items (user_id, item, x, y) VALUES ($1, $2, $3, $4)`, [uid, item, x, y]);
+    return state(c, pl);
+  });
+  await loadHome(`home:${uid}`);   // a véglegesítés után: másik kapcsolat olvassa
+  return out;
+}));
+router.post("/home/remove", handle(async (req, uid) => {
+  at(uid, `home:${uid}`);
+  const out = await tx(uid, async (c, pl) => {
+    const { rows: [r] } = await c.query(`DELETE FROM game_home_items WHERE id = $2 AND user_id = $1 RETURNING item`, [uid, parseInt(req.body.id)]);
+    if (!r) throw err(400, "Nincs ilyen bútor.");
+    await addItem(c, uid, r.item, 1, 1);
+    return state(c, pl);
+  });
+  await loadHome(`home:${uid}`);
+  return out;
+}));
+
+/* ── Bérelt bolt: vevők szimulációja ──
+   Az utolsó számolás óta eltelt időre (legfeljebb 12 óra, és csak amíg a bérlet tart) véletlenszerűen érkeznek vevők;
+   óránként 2 + min(40, 0,8 × darabszám + 3 × féleség) — minél nagyobb és változatosabb a készlet, annál többen jönnek.
+   A vevő vagy a kirakott áruból választ, vagy valamit a bolt típusának kínálatából; ha nincs, vagy drága, kimegy. */
+const VISITORS = ["Villager", "Villager2", "Villager3", "Villager4", "Villager5", "Woman", "Boy", "OldWoman", "OldMan2", "Monk", "Noble", "Princess"];
+const SHOP_CATALOG = Object.fromEntries(Object.entries(SHOP_TYPES).map(([k, t]) => [k, Object.keys(RECIPES).filter(id => skillOf(id) === t.skill && !["vasrud", "rezrud", "deszka", "szaritott_kamilla", "szaritott_csalan", "orolt_csipke", "levendulaparlat"].includes(id))]));
+const expMinutes = rate => -Math.log(1 - Math.random()) / rate;
+async function simulateShop(c, uid) {
+  const { rows: [sh] } = await c.query(`SELECT * FROM game_shops WHERE user_id = $1 FOR UPDATE`, [uid]);
+  if (!sh) return null;
+  const now = new Date(), end = new Date(Math.min(now, new Date(sh.rented_until)));
+  let from = new Date(Math.max(new Date(sh.last_sim), end - 12 * 3600e3));
+  if (end <= from) { await c.query(`UPDATE game_shops SET last_sim = now() WHERE user_id = $1`, [uid]); return sh; }
+  const { rows: stock } = await c.query(`SELECT item, q, qty, price FROM game_shop_stock WHERE user_id = $1 AND qty > 0`, [uid]);
+  const events = [];
+  let cash = 0, sold = 0, t = from.getTime();
+  for (let n = 0; n < 300; n++) {
+    const total = stock.reduce((a, r) => a + r.qty, 0), distinct = new Set(stock.filter(r => r.qty > 0).map(r => r.item)).size;
+    const perMin = (total ? 2 + Math.min(40, 0.8 * total + 3 * distinct) : 0.5) / 60;
+    t += expMinutes(perMin) * 60e3;
+    if (t >= end.getTime()) break;
+    const live = stock.filter(r => r.qty > 0);
+    const cat = SHOP_CATALOG[sh.type] || [];
+    const want = live.length && Math.random() < 0.45 ? live[crypto.randomInt(live.length)].item : cat[crypto.randomInt(Math.max(1, cat.length))];
+    const who = VISITORS[crypto.randomInt(VISITORS.length)], at = new Date(t);
+    const offer = live.filter(r => r.item === want).sort((a, b) => b.q - a.q)[0];
+    if (!offer) { events.push([at, "nincs", want, null, null, who]); continue; }
+    const willing = ITEMS[want].value * (1.4 + 0.3 * offer.q) * (0.85 + Math.random() * 0.3);
+    if (offer.price > willing) { events.push([at, "draga", want, offer.q, offer.price, who]); continue; }
+    offer.qty--; cash += offer.price; sold++;
+    events.push([at, "vett", want, offer.q, offer.price, who]);
+  }
+  for (const r of stock) await c.query(`UPDATE game_shop_stock SET qty = $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, r.item, r.q, r.qty]);
+  await c.query(`DELETE FROM game_shop_stock WHERE user_id = $1 AND qty = 0`, [uid]);
+  for (const e of events) await c.query(`INSERT INTO game_shop_events (user_id, at, kind, item, q, price, who) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [uid, ...e]);
+  if (events.length) await c.query(`DELETE FROM game_shop_events WHERE user_id = $1 AND id < (SELECT min(id) FROM (SELECT id FROM game_shop_events WHERE user_id = $1 ORDER BY id DESC LIMIT 200) x)`, [uid]);
+  await c.query(`UPDATE game_shops SET last_sim = $2, cash = cash + $3, sold_total = sold_total + $4 WHERE user_id = $1`, [uid, end, cash, sold]);
+  return sh;
+}
+async function shopView(c, uid, after = 0) {
+  await simulateShop(c, uid);
+  const { rows: [shop] } = await c.query(`SELECT type, rented_until, cash, sold_total FROM game_shops WHERE user_id = $1`, [uid]);
+  const { rows: stock } = await c.query(`SELECT item, q, qty, price FROM game_shop_stock WHERE user_id = $1 ORDER BY item, q`, [uid]);
+  const { rows: events } = await c.query(`SELECT id, at, kind, item, q, price, who FROM game_shop_events WHERE user_id = $1 AND id > $2 ORDER BY id DESC LIMIT 40`, [uid, after]);
+  return { shop: shop || null, stock, events: events.reverse() };
+}
+const inShop = uid => at(uid, `shop:${uid}`);
+
+router.get("/shop", handle((req, uid) => tx(uid, async (c, pl) => ({ ...(await shopView(c, uid, parseInt(req.query.after) || 0)), state: await state(c, pl) }))));
+router.post("/shop/rent", handle((req, uid) => {
+  inShop(uid);
+  const days = [1, 3, 7].includes(+req.body.days) ? +req.body.days : 1, type = req.body.type;
+  return tx(uid, async (c, pl) => {
+    await simulateShop(c, uid);
+    const { rows: [sh] } = await c.query(`SELECT * FROM game_shops WHERE user_id = $1`, [uid]);
+    const t = sh && new Date(sh.rented_until) > new Date() ? sh.type : type;
+    if (!SHOP_TYPES[t]) throw err(400, "Válassz bolttípust.");
+    const cost = SHOP_RENT * days;
+    if (pl.coins < cost) throw err(400, `A bérleti díj ${cost} tallér.`);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]);
+    await c.query(`INSERT INTO game_shops (user_id, type, rented_until, last_sim) VALUES ($1, $2, now() + make_interval(days => $3), now())
+                   ON CONFLICT (user_id) DO UPDATE SET type = $2,
+                     rented_until = GREATEST(game_shops.rented_until, now()) + make_interval(days => $3),
+                     last_sim = CASE WHEN game_shops.rented_until < now() THEN now() ELSE game_shops.last_sim END`, [uid, t, days]);
+    pl.coins -= cost;
+    return { ...(await shopView(c, uid)), state: await state(c, pl), msg: `A bolt a tiéd még ${days} napig!` };
+  });
+}));
+router.post("/shop/type", handle((req, uid) => {
+  inShop(uid);
+  const type = req.body.type;
+  if (!SHOP_TYPES[type]) throw err(400, "Ismeretlen bolttípus.");
+  return tx(uid, async (c, pl) => {
+    await simulateShop(c, uid);
+    // a polcon maradt áru visszakerül a táskába
+    const { rows } = await c.query(`DELETE FROM game_shop_stock WHERE user_id = $1 RETURNING item, q, qty`, [uid]);
+    for (const r of rows) await addItem(c, uid, r.item, r.q, r.qty);
+    const u = await c.query(`UPDATE game_shops SET type = $2 WHERE user_id = $1`, [uid, type]);
+    if (!u.rowCount) throw err(400, "Előbb béreld ki a boltot.");
+    return { ...(await shopView(c, uid)), state: await state(c, pl), msg: `Mostantól ${SHOP_TYPES[type].name} vagy!` };
+  });
+}));
+router.post("/shop/stock", handle((req, uid) => {
+  inShop(uid);
+  const item = String(req.body.item || ""), q = parseInt(req.body.q) || 0, qty = Math.max(1, Math.min(999, parseInt(req.body.qty) || 1));
+  return tx(uid, async (c, pl) => {
+    await simulateShop(c, uid);
+    const { rows: [sh] } = await c.query(`SELECT type, rented_until FROM game_shops WHERE user_id = $1`, [uid]);
+    if (!sh || new Date(sh.rented_until) < new Date()) throw err(400, "Előbb béreld ki a boltot.");
+    if (catOf(item) !== SHOP_TYPES[sh.type].skill || !RECIPES[item]) throw err(400, "Ez nem illik ebbe a boltba.");
+    const { rows: [have] } = await c.query(`SELECT qty FROM game_items WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q]);
+    if (!have || have.qty < qty) throw err(400, "Nincs ennyi nálad.");
+    await c.query(`UPDATE game_items SET qty = qty - $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q, qty]);
+    await c.query(`DELETE FROM game_items WHERE user_id = $1 AND qty = 0`, [uid]);
+    const price = Math.max(1, Math.min(ITEMS[item].value * 5, parseInt(req.body.price) || Math.round(ITEMS[item].value * (1.3 + 0.2 * q))));
+    await c.query(`INSERT INTO game_shop_stock (user_id, item, q, qty, price) VALUES ($1,$2,$3,$4,$5)
+                   ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_shop_stock.qty + $4, price = $5`, [uid, item, q, qty, price]);
+    return { ...(await shopView(c, uid)), state: await state(c, pl) };
+  });
+}));
+router.post("/shop/unstock", handle((req, uid) => {
+  inShop(uid);
+  const item = String(req.body.item || ""), q = parseInt(req.body.q) || 0;
+  return tx(uid, async (c, pl) => {
+    await simulateShop(c, uid);
+    const { rows: [r] } = await c.query(`DELETE FROM game_shop_stock WHERE user_id = $1 AND item = $2 AND q = $3 RETURNING qty`, [uid, item, q]);
+    if (r?.qty) await addItem(c, uid, item, q, r.qty);
+    return { ...(await shopView(c, uid)), state: await state(c, pl) };
+  });
+}));
+router.post("/shop/price", handle((req, uid) => {
+  inShop(uid);
+  const item = String(req.body.item || ""), q = parseInt(req.body.q) || 0;
+  if (!ITEMS[item]) throw err(400, "Ismeretlen áru.");
+  const price = Math.max(1, Math.min(ITEMS[item].value * 5, parseInt(req.body.price) || 1));
+  return tx(uid, async (c, pl) => {
+    await simulateShop(c, uid);
+    await c.query(`UPDATE game_shop_stock SET price = $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q, price]);
+    return { ...(await shopView(c, uid)), state: await state(c, pl) };
+  });
+}));
+router.post("/shop/collect", handle((req, uid) => {
+  inShop(uid);
+  return tx(uid, async (c, pl) => {
+    await simulateShop(c, uid);
+    const { rows: [r] } = await c.query(`SELECT cash FROM game_shops WHERE user_id = $1 FOR UPDATE`, [uid]);
+    const got = r?.cash || 0;
+    if (got) await c.query(`UPDATE game_shops SET cash = 0 WHERE user_id = $1`, [uid]);
+    if (got) { await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, got]); pl.coins += got; }
+    return { ...(await shopView(c, uid)), state: await state(c, pl), msg: got ? `+${got} tallér a kasszából` : "Üres a kassza." };
+  });
+}));
+
+/* ── Segéd: fele olyan ügyes, mint te (a mini-játékaid mozgóátlagának fele), és csak a szinted feléig tud készíteni.
+   A megadott sort dolgozza le, akkor is, ha nem vagy itt; a hozzávalókat a táskádból veszi, a kész áru oda kerül. ── */
+const HELPER_NAMES = [["Bálint", "Boy"], ["Panni", "Woman"], ["Gergő", "Villager3"], ["Zsófi", "Princess"], ["Marci", "Villager5"], ["Lili", "Villager4"]];
+const helperLvl = (pl, skill) => Math.max(1, Math.floor(lvl(pl, skill) / 2));
+const jobMinutes = r => r.stages.length * 3;
+async function helperTick(c, pl) {
+  const { rows: [h] } = await c.query(`SELECT * FROM game_helpers WHERE user_id = $1 FOR UPDATE`, [pl.user_id]);
+  if (!h) return;
+  const now = Date.now(), until = new Date(h.hired_until).getTime();
+  let queue = Array.isArray(h.queue) ? h.queue : [], busy = h.busy_recipe, busyUntil = h.busy_until ? new Date(h.busy_until).getTime() : null;
+  const made = h.made || {};
+  let chainFrom = null;                 // az épp befejezett darab vége: innen folytatja (távollétben is folyamatosan dolgozik)
+  for (let n = 0; n < 60; n++) {
+    if (busy && busyUntil <= now) {   // kész egy darab
+      chainFrom = busyUntil;
+      const r = RECIPES[busy], skill = skillOf(busy);
+      const score = Math.max(0, Math.min(100, ((pl.skill_avg?.[skill] ?? 60) * 0.5) + (Math.random() * 16 - 8)));
+      const q = qualityOf([score]);
+      if (q) { await addItem(c, pl.user_id, busy, q, r.out); made[busy] = (made[busy] || 0) + r.out; }
+      busy = null;
+    }
+    if (busy || !queue.length) break;
+    const start = Math.max(chainFrom ?? now, now - 24 * 3600e3);
+    if (start >= until) break;                         // lejárt a szerződés
+    const job = queue[0], r = RECIPES[job.recipe];
+    let ok = !!r && r.lvl <= helperLvl(pl, skillOf(job.recipe));
+    if (ok) for (const [it, k] of Object.entries(r.in)) {
+      const { rows: [{ s }] } = await c.query(`SELECT COALESCE(sum(qty), 0)::int s FROM game_items WHERE user_id = $1 AND item = $2`, [pl.user_id, it]);
+      if (s < k) { ok = false; break; }
+    }
+    if (!ok) { queue.shift(); continue; }                // nincs hozzávaló: kihagyja
+    for (const [it, k] of Object.entries(r.in)) await takeItem(c, pl.user_id, it, k);
+    busy = job.recipe; busyUntil = start + jobMinutes(r) * 60e3;
+    job.count--; if (job.count <= 0) queue.shift();
+  }
+  await c.query(`UPDATE game_helpers SET queue = $2, busy_recipe = $3, busy_until = $4, made = $5 WHERE user_id = $1`,
+    [pl.user_id, JSON.stringify(queue), busy, busy ? new Date(busyUntil) : null, made]);
+}
+router.post("/helper/hire", handle((req, uid) => {
+  inShop(uid);
+  const days = [1, 3, 7].includes(+req.body.days) ? +req.body.days : 1;
+  return tx(uid, async (c, pl) => {
+    const cost = HELPER_WAGE * days;
+    if (pl.coins < cost) throw err(400, `A segéd bére ${cost} tallér.`);
+    const [name, sprite] = HELPER_NAMES[crypto.randomInt(HELPER_NAMES.length)];
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]);
+    await c.query(`INSERT INTO game_helpers (user_id, name, sprite, hired_until) VALUES ($1, $2, $3, now() + make_interval(days => $4))
+                   ON CONFLICT (user_id) DO UPDATE SET hired_until = GREATEST(game_helpers.hired_until, now()) + make_interval(days => $4)`, [uid, name, sprite, days]);
+    pl.coins -= cost;
+    return { ...(await shopView(c, uid)), state: await state(c, pl), msg: `A segéded még ${days} napig dolgozik neked.` };
+  });
+}));
+router.post("/helper/queue", handle((req, uid) => {
+  inShop(uid);
+  const recipe = String(req.body.recipe || ""), count = Math.max(1, Math.min(50, parseInt(req.body.count) || 1)), r = RECIPES[recipe];
+  if (!r) throw err(400, "Ismeretlen recept.");
+  return tx(uid, async (c, pl) => {
+    const { rows: [h] } = await c.query(`SELECT queue, hired_until FROM game_helpers WHERE user_id = $1 FOR UPDATE`, [uid]);
+    if (!h || new Date(h.hired_until) < new Date()) throw err(400, "Nincs segéded.");
+    if (r.lvl > helperLvl(pl, skillOf(recipe))) throw err(400, `A segéded ezt még nem tudja (${r.lvl}. szint kell, ő ${helperLvl(pl, skillOf(recipe))}.).`);
+    const q = Array.isArray(h.queue) ? h.queue : [];
+    if (q.length >= 8) throw err(400, "Legfeljebb 8 tétel lehet a sorban.");
+    q.push({ recipe, count });
+    await c.query(`UPDATE game_helpers SET queue = $2 WHERE user_id = $1`, [uid, JSON.stringify(q)]);
+    return { ...(await shopView(c, uid)), state: await state(c, pl) };
+  });
+}));
+router.post("/helper/clear", handle((req, uid) => {
+  inShop(uid);
+  return tx(uid, async (c, pl) => {
+    await c.query(`UPDATE game_helpers SET queue = '[]' WHERE user_id = $1`, [uid]);
+    return { ...(await shopView(c, uid)), state: await state(c, pl) };
+  });
 }));
 
 export default router;

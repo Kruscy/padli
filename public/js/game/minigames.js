@@ -1,6 +1,6 @@
 /* ── Mini-játékok a készítéshez: mindegyik 0–100 pontot ad, ebből lesz a minőség (craft-data.js qualityOf) ──
    Telefonon a nagy gombbal, gépen szóközzel is játszható. A szerver ellenőrzi az eltelt időt is. */
-import { ITEMS, STAGE_NAMES } from "./craft-data.js?v=20261205a";
+import { ITEMS, STAGE_NAMES } from "./craft-data.js?v=20261205e";
 
 const HELP = {
   heat: "Tartsd a vasat a zöld sávban! Nyomkodd a fújtatót, de ne hevítsd túl.",
@@ -10,8 +10,17 @@ const HELP = {
   dry: "Szárítsd: vedd le a tűzről, amikor a színe a jelölt sávba ér!",
   mix: "Adagold az összetevőket a recept arányában, aztán keverd felváltva jobbra-balra!",
   distill: "Tartsd a lángot a zöld sávban: a sáv lassan vándorol. Csak így lesz tiszta a párlat.",
+  chop: "Szeletelj! Nyomd meg a megjelenő nyilakat sorban, minél gyorsabban és pontosabban.",
+  fry: "Tartsd a serpenyő hőjét a zöld sávban, különben odaég!",
+  cook: "Főzd lassú tűzön: tartsd a hőt a zöld sávban.",
+  bake: "Vedd ki a kemencéből, amikor szép aranybarna!",
+  knead: "Dagassz! Nyomkodd felváltva a két gombot ütemesen.",
+  saw: "Fűrészelj! Húzd felváltva előre-hátra, egyenletesen.",
+  plane: "Gyalulj egyenletes erővel: tartsd a nyomást a zöld sávban.",
+  sand: "Csiszold simára: nyomkodd, amíg a felület a zöld sávba ér. Túl ne csiszold!",
 };
-const BTN = { heat: "🔥 Fújtató", hammer: "🔨 Ütés", quench: "💧 Bele!", grind: "🥣 Őrlés", dry: "✋ Most!", distill: "🔥 Láng" };
+const BTN = { heat: "🔥 Fújtató", hammer: "🔨 Ütés", quench: "💧 Bele!", grind: "🥣 Őrlés", dry: "✋ Most!", distill: "🔥 Láng",
+  fry: "🔥 Láng", cook: "🔥 Láng", bake: "🧤 Kiveszem!", plane: "🪵 Tolás", sand: "🧽 Csiszolás" };
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const clamp = v => Math.max(0, Math.min(100, v));
@@ -113,15 +122,65 @@ async function timingGame(area, ctl, { dur, color, label }) {
 }
 
 /* őrlés: nyomkodás a célsávig */
-async function grindGame(area, ctl) {
+async function grindGame(area, ctl, label = BTN.grind, color = "#a16207") {
   const B = bar(area); B.hideMark();
   const a = 68, z = 84; B.zone(a, z);
   let v = 0;
-  const off = bigButton(ctl, BTN.grind, () => { v = clamp(v + 3.2 + Math.random() * 1.6); });
+  const off = bigButton(ctl, label, () => { v = clamp(v + 3.2 + Math.random() * 1.6); });
   const timer = h("div", "mg-hits"); area.appendChild(timer);
-  await raf(t => { B.fill(v, "#a16207"); timer.textContent = `${Math.max(0, (5 - t / 1000)).toFixed(1)} mp`; return t < 5000; });
+  await raf(t => { B.fill(v, color); timer.textContent = `${Math.max(0, (5 - t / 1000)).toFixed(1)} mp`; return t < 5000; });
   off();
   return v >= a && v <= z ? 100 : Math.max(0, Math.round(100 - Math.min(Math.abs(v - a), Math.abs(v - z)) * 4));
+}
+
+/* váltogatás (dagasztás, fűrészelés): felváltva két gomb, egyenletes ütemben */
+async function alternateGame(area, ctl, labels, target = 16) {
+  const info = h("div", "mg-hits", "Kezdd!"); area.appendChild(info);
+  const B = bar(area); B.hideMark(); B.zone(0, 0);
+  const two = h("div", "mg-adds"); ctl.appendChild(two);
+  let last = null, alt = 0, times = [];
+  for (const side of labels) {
+    const b = h("button", "mg-big", side); b.type = "button";
+    b.addEventListener("pointerdown", e => { e.preventDefault(); if (side !== last) { alt++; last = side; times.push(performance.now()); info.textContent = "🪵".repeat(Math.min(16, alt)); } });
+    two.appendChild(b);
+  }
+  await raf(t => { B.fill(Math.min(100, alt / target * 100), "#a16207"); return t < 4500; });
+  two.remove();
+  // egyenletesség: az ütemek szórása
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  const mean = gaps.reduce((a, b) => a + b, 0) / Math.max(1, gaps.length);
+  const sd = Math.sqrt(gaps.reduce((a, g) => a + (g - mean) ** 2, 0) / Math.max(1, gaps.length));
+  const even = gaps.length > 3 ? clamp(100 - (sd / mean) * 120) : 0;
+  return Math.round(clamp(alt / target * 100) * 0.6 + even * 0.4);
+}
+
+/* szeletelés: nyílkombinációk (gépen nyilakkal is) */
+async function chopGame(area, ctl) {
+  const ARR = ["⬅️", "⬆️", "➡️", "⬇️"], KEYS = { ArrowLeft: 0, ArrowUp: 1, ArrowRight: 2, ArrowDown: 3 };
+  const seqBox = h("div", "mg-seq"); area.appendChild(seqBox);
+  const info = h("div", "mg-hits", ""); area.appendChild(info);
+  const pad = h("div", "mg-pad"); ctl.appendChild(pad);
+  let round = 0, good = 0, total = 0, seq = [], pos = 0, roundStart = 0, times = [];
+  const newRound = () => { seq = Array.from({ length: 4 + round }, () => Math.floor(Math.random() * 4)); pos = 0; roundStart = performance.now();
+    seqBox.innerHTML = seq.map((a, i) => `<span class="${i < pos ? "ok" : ""}">${ARR[a]}</span>`).join(""); };
+  let done = false, resolve;
+  const finished = new Promise(r => resolve = r);
+  const press = d => {
+    if (done) return;
+    total++;
+    if (d === seq[pos]) { good++; pos++; seqBox.children[pos - 1].className = "ok"; }
+    else { area.classList.remove("mg-flash"); void area.offsetWidth; area.classList.add("mg-flash"); }
+    if (pos >= seq.length) { times.push(performance.now() - roundStart); round++; info.textContent = "🔪".repeat(round); if (round >= 3) { done = true; resolve(); } else newRound(); }
+  };
+  ARR.forEach((a, i) => { const b = h("button", "mg-arrow", a); b.type = "button"; b.addEventListener("pointerdown", e => { e.preventDefault(); press(i); }); pad.appendChild(b); });
+  const key = e => { if (e.code in KEYS) { e.preventDefault(); press(KEYS[e.code]); } };
+  addEventListener("keydown", key);
+  newRound();
+  await Promise.race([finished, new Promise(r => setTimeout(r, 15000))]);
+  done = true; removeEventListener("keydown", key); pad.remove();
+  const acc = total ? good / total : 0;
+  const speed = times.length ? clamp(100 - (times.reduce((a, b) => a + b, 0) / times.length - 1800) / 40) : 0;
+  return Math.round(clamp(acc * 100) * 0.6 + speed * 0.4 * (round / 3));
 }
 
 /* keverés: arány + kevergetés */
@@ -179,6 +238,14 @@ export async function runStages(root, recipe, stages) {
     else if (st === "dry") s = await timingGame(area, ctl, { dur: 6000, color: dryColor, label: BTN.dry });
     else if (st === "grind") s = await grindGame(area, ctl);
     else if (st === "mix") s = await mixGame(area, ctl, recipe);
+    else if (st === "fry") s = await holdGame(area, ctl, { dur: 6000, decay: 22, push: 10, zone: [50, 72], label: BTN.fry, color: heatColor });
+    else if (st === "cook") s = await holdGame(area, ctl, { dur: 7000, decay: 14, push: 7, zone: [40, 58], drift: 8, label: BTN.cook, color: heatColor });
+    else if (st === "plane") s = await holdGame(area, ctl, { dur: 6000, decay: 26, push: 12, zone: [45, 70], drift: 10, label: BTN.plane, color: () => "#c98a4b" });
+    else if (st === "bake") s = await timingGame(area, ctl, { dur: 5500, color: v => `hsl(${45 - v * 0.3}, ${60 + v * 0.3}%, ${80 - v * 0.55}%)`, label: BTN.bake });
+    else if (st === "sand") s = await grindGame(area, ctl, BTN.sand, "#d6b38a");
+    else if (st === "chop") s = await chopGame(area, ctl);
+    else if (st === "knead") s = await alternateGame(area, ctl, ["👊 Bal", "👊 Jobb"]);
+    else if (st === "saw") s = await alternateGame(area, ctl, ["⬅️ Húz", "➡️ Tol"]);
     scores.push(s);
     ctl.innerHTML = "";
     area.appendChild(h("div", "mg-score", `${s >= 85 ? "Tökéletes!" : s >= 60 ? "Szép munka!" : s >= 25 ? "Megjárja." : "Ez nem sikerült..."} <b>${s}</b> pont`));

@@ -47,6 +47,40 @@ export const ITEMS = {
   erosito:      { name: "Erősítő főzet",        icon: "pot-life.png", filter: "hue-rotate(100deg)", value: 32 },
   tisztanlatas: { name: "Tisztánlátás főzete",  icon: "pot-water.png", filter: "hue-rotate(200deg) saturate(2)", value: 45 },
   szerencse:    { name: "Szerencsefőzet",       icon: "pot-milk.png", filter: "sepia(1) saturate(6) hue-rotate(30deg)", value: 70 },
+  // ── konyha: alapanyagok (Piac)
+  liszt:      { name: "Liszt",      icon: "flour.png", filter: "saturate(0) brightness(1.5)", value: 2 },
+  tojas:      { name: "Tojás",      icon: "egg.png", filter: "brightness(1.2) saturate(.3)", value: 2 },
+  tej:        { name: "Tej",        icon: "pot-milk.png", value: 2 },
+  hagyma:     { name: "Hagyma",     icon: "onion.png", value: 1 },
+  paprika:    { name: "Paprika",    icon: "pepper.png", value: 2 },
+  paradicsom: { name: "Paradicsom", icon: "tomato.png", value: 2 },
+  krumpli:    { name: "Krumpli",    icon: "potato.png", filter: "sepia(.8) brightness(.85)", value: 1 },
+  hus:        { name: "Marhahús",   icon: "meat.png", value: 6 },
+  kolbasz:    { name: "Kolbász",    icon: "sausage.png", value: 5 },
+  gomba:      { name: "Gomba",      icon: "mushroom.png", value: 3 },
+  alma:       { name: "Alma",       icon: "apple.png", filter: "hue-rotate(-25deg) saturate(1.6)", value: 2 },
+  cukor:      { name: "Cukor",      icon: "flour.png", filter: "brightness(1.15) saturate(0)", value: 2 },
+  // ── konyha: ételek
+  rantotta:     { name: "Rántotta",      icon: "pan.png", value: 9, food: 30 },
+  palacsinta:   { name: "Palacsinta",    icon: "pancake.png", value: 12, food: 30 },
+  kenyer:       { name: "Kenyér",        icon: "bread.png", value: 10, food: 20 },
+  lecso:        { name: "Lecsó",         icon: "bowl.png", filter: "hue-rotate(-20deg) saturate(1.6)", value: 18, food: 45 },
+  gombaporkolt: { name: "Gombapörkölt",  icon: "bowl.png", filter: "sepia(.8) saturate(1.3)", value: 20, food: 45 },
+  gulyas:       { name: "Gulyásleves",   icon: "bowl.png", filter: "hue-rotate(-30deg) saturate(2.2)", value: 28, food: 60 },
+  almaspite:    { name: "Almás pite",    icon: "pie.png", value: 26, food: 60 },
+  // ── asztalos
+  deszka:     { name: "Deszka",       icon: "plank.png", value: 4 },
+  szek:       { name: "Szék",         icon: "f-chair.png", value: 22 },
+  zsamoly:    { name: "Zsámoly",      icon: "f-stool.png", value: 16 },
+  asztal:     { name: "Asztal",       icon: "f-table.png", value: 34 },
+  hosszuasztal:{ name: "Hosszú asztal", icon: "f-longtable.png", value: 52 },
+  lada:       { name: "Láda",         icon: "f-chest.png", value: 30 },
+  polc:       { name: "Polc",         icon: "f-shelf.png", value: 38 },
+  konyvespolc:{ name: "Könyvespolc",  icon: "f-bookshelf.png", value: 48 },
+  szekreny:   { name: "Szekrény",     icon: "f-cabinet.png", value: 44 },
+  komod:      { name: "Komód",        icon: "f-dresser.png", value: 58 },
+  viragtarto: { name: "Virágtartó",   icon: "f-plant.png", value: 14 },
+  szonyeg:    { name: "Szőnyeg",      icon: "f-rug.png", value: 12 },
 };
 
 /* Receptek. station: hol készül (a szoba azonosítója); stages: a mini-játékok sorrendje;
@@ -88,36 +122,97 @@ export const RECIPES = {
                   mix: { levendulaparlat: 2, orolt_csipke: 1, mez: 1 }, lvl: 4, xp: 22 },
 };
 
+/* ── Konyha (a saját házad tűzhelye) ── */
+Object.assign(RECIPES, {
+  rantotta:     { station: "konyha", in: { tojas: 2, hagyma: 1 }, out: 1, stages: ["chop", "fry"], lvl: 1, xp: 5 },
+  palacsinta:   { station: "konyha", in: { liszt: 1, tojas: 1, tej: 1 }, out: 2, stages: ["mix", "fry"], mix: { liszt: 2, tej: 2, tojas: 1 }, lvl: 1, xp: 6 },
+  kenyer:       { station: "konyha", in: { liszt: 3 }, out: 1, stages: ["knead", "bake"], lvl: 1, xp: 5 },
+  lecso:        { station: "konyha", in: { paprika: 2, paradicsom: 2, hagyma: 1, kolbasz: 1 }, out: 1, stages: ["chop", "chop", "fry"], lvl: 2, xp: 9 },
+  gombaporkolt: { station: "konyha", in: { gomba: 3, hagyma: 1, paprika: 1 }, out: 1, stages: ["chop", "cook"], lvl: 2, xp: 9 },
+  gulyas:       { station: "konyha", in: { hus: 2, krumpli: 2, hagyma: 1, paprika: 1 }, out: 1, stages: ["chop", "chop", "cook", "mix"],
+                  mix: { hus: 2, krumpli: 2, paprika: 1 }, lvl: 3, xp: 14 },
+  almaspite:    { station: "konyha", in: { alma: 2, liszt: 2, cukor: 1, tojas: 1 }, out: 1, stages: ["chop", "mix", "bake"],
+                  mix: { liszt: 3, alma: 2, cukor: 1 }, lvl: 3, xp: 14 },
+  // ── Asztalosműhely
+  deszka:       { station: "asztalos", in: { fa: 2 }, out: 3, stages: ["saw"], lvl: 1, xp: 3, title: "Deszka fűrészelése" },
+  zsamoly:      { station: "asztalos", in: { deszka: 2, szog: 4 }, out: 1, stages: ["saw", "sand"], lvl: 1, xp: 6 },
+  szonyeg:      { station: "asztalos", in: { csalan: 4 }, out: 1, stages: ["knead"], lvl: 1, xp: 5, title: "Szőnyeg szövése" },
+  viragtarto:   { station: "asztalos", in: { deszka: 1, kamilla: 2 }, out: 1, stages: ["saw", "sand"], lvl: 1, xp: 5 },
+  szek:         { station: "asztalos", in: { deszka: 3, szog: 8 }, out: 1, stages: ["saw", "plane", "sand"], lvl: 2, xp: 9 },
+  asztal:       { station: "asztalos", in: { deszka: 4, szog: 8 }, out: 1, stages: ["saw", "plane", "sand"], lvl: 2, xp: 11 },
+  lada:         { station: "asztalos", in: { deszka: 4, szog: 8, kulcs: 1 }, out: 1, stages: ["saw", "plane", "sand"], lvl: 2, xp: 11 },
+  polc:         { station: "asztalos", in: { deszka: 5, szog: 8 }, out: 1, stages: ["saw", "saw", "plane", "sand"], lvl: 3, xp: 13 },
+  szekreny:     { station: "asztalos", in: { deszka: 6, szog: 16, kulcs: 1 }, out: 1, stages: ["saw", "saw", "plane", "sand"], lvl: 3, xp: 15 },
+  hosszuasztal: { station: "asztalos", in: { deszka: 7, szog: 16 }, out: 1, stages: ["saw", "saw", "plane", "sand"], lvl: 4, xp: 17 },
+  konyvespolc:  { station: "asztalos", in: { deszka: 7, szog: 16 }, out: 1, stages: ["saw", "saw", "plane", "sand"], lvl: 4, xp: 18 },
+  komod:        { station: "asztalos", in: { deszka: 8, szog: 16, kulcs: 2 }, out: 1, stages: ["saw", "saw", "plane", "plane", "sand"], lvl: 5, xp: 22 },
+});
+
+/* Szakmák: melyik munkahely melyik szakma (tapasztalat, szint, segéd) */
+export const SKILLS = {
+  smith: { name: "Kovácsolás", icon: "⚒️", station: "kovacsmuhely" },
+  alch:  { name: "Alkímia",    icon: "⚗️", station: "bajitalbolt" },
+  cook:  { name: "Főzés",      icon: "🍳", station: "konyha" },
+  wood:  { name: "Asztalosság",icon: "🪚", station: "asztalos" },
+};
+const STATION_SKILL = { kovacsmuhely: "smith", bajitalbolt: "alch", konyha: "cook", asztalos: "wood" };
+
+/* Bútorok: a saját házban elhelyezhetők (kép a TilesetElement.png-ben, méret mezőben) */
+export const FURNITURE = {
+  szek: { s: [0, 144, 16, 16] }, zsamoly: { s: [80, 112, 16, 16] }, asztal: { s: [48, 144, 16, 16] },
+  hosszuasztal: { s: [32, 160, 48, 16] }, lada: { s: [16, 144, 16, 16] }, polc: { s: [160, 112, 32, 32] },
+  konyvespolc: { s: [128, 112, 32, 32] }, szekreny: { s: [16, 112, 16, 32] }, komod: { s: [96, 112, 32, 32] },
+  viragtarto: { s: [0, 112, 16, 32] }, szonyeg: { s: [96, 160, 16, 16], walk: true },
+};
+
+/* Bérelhető bolt típusai: mit lehet benne árulni (és a vevők mit keresnek) */
+export const SHOP_TYPES = {
+  kovacsaru: { name: "Kovácsáru",   skill: "smith" },
+  bajital:   { name: "Bájitalbolt", skill: "alch" },
+  etkezde:   { name: "Étkezde",     skill: "cook" },
+  butor:     { name: "Bútorbolt",   skill: "wood" },
+};
+export const SHOP_RENT = 20;   // tallér / nap
+export const HELPER_WAGE = 15; // tallér / nap
+
 /* Boltok: mit lehet venni (ár = érték × felár) és eladni (érték × 0,5–0,9 a minőségtől függően) */
 export const SHOPS = {
-  kovacsmuhely: { npc: "kovacs", buy: ["vaserc", "rezerc", "szen", "fa"], markup: 1 },
-  bajitalbolt:  { npc: "bajitalos", buy: ["levendula", "csalan", "mez", "forrasviz", "uvegcse", "kamilla", "csipkebogyo", "gyogyital", "energiaital"], markup: 1.6 },
+  kovacsmuhely: { npc: "kovacs", buy: ["vaserc", "rezerc", "szen", "fa"], markup: 1, takes: ["smith"] },
+  bajitalbolt:  { npc: "bajitalos", buy: ["levendula", "csalan", "mez", "forrasviz", "uvegcse", "kamilla", "csipkebogyo", "gyogyital", "energiaital"], markup: 1.6, takes: ["alch"] },
+  piac:         { npc: "arus", buy: ["liszt", "tojas", "tej", "hagyma", "paprika", "paradicsom", "krumpli", "hus", "kolbasz", "gomba", "alma", "cukor", "kenyer"], markup: 1.5, takes: ["cook"] },
+  asztalos:     { npc: "asztalos", buy: ["fa", "deszka", "szog"], markup: 1.3, takes: ["wood"] },
 };
+/* Tárgy-kategória (szakma): recept szerint; a nyersanyagokat a boltjuk szerint */
+const RAW_CAT = { vaserc: "smith", rezerc: "smith", szen: "smith", fa: "wood",
+  levendula: "alch", csalan: "alch", mez: "alch", forrasviz: "alch", uvegcse: "alch", kamilla: "alch", csipkebogyo: "alch" };
+export const catOf = item => RECIPES[item] ? STATION_SKILL[RECIPES[item].station] : (RAW_CAT[item] || (SHOPS.piac.buy.includes(item) ? "cook" : "smith"));
 export const buyPrice = (shopId, item) => Math.max(1, Math.round(ITEMS[item].value * (ITEMS[item].gather || RECIPES[item] ? SHOPS[shopId].markup : 1)));
 export const sellPrice = (item, q) => Math.max(1, Math.floor(ITEMS[item].value * (q ? 0.5 + 0.13 * q : 0.5)));
 
 /* Megbízók a Céhházban: kinek mi kell */
 export const GIVERS = {
-  pek:           { name: "Pék néni",      sprite: "OldWoman",  wants: ["vodor", "szog", "kes", "energiaital", "gyogyital"] },
-  fogados:       { name: "Fogadós",       sprite: "Monk",      wants: ["ust", "kes", "vodor", "gyogyital", "energiaital"] },
-  konyvtaros:    { name: "Könyvtáros",    sprite: "Master",    wants: ["kulcs", "szog", "tisztanlatas", "locsolo"] },
-  forditomester: { name: "Fordítómester", sprite: "OldMan2",   wants: ["energiaital", "kulcs", "tisztanlatas", "kes"] },
-  gazda:         { name: "Gyuri gazda",   sprite: "Villager",  wants: ["patko", "kapa", "vodor", "sarlo", "aso", "locsolo"] },
-  orseg:         { name: "Bence, a városőr", sprite: "Villager3", wants: ["kard", "pajzs", "gyogyital", "erosito"] },
-  banyasz:       { name: "Misi, a bányász", sprite: "Villager5", wants: ["csakany", "kalapacs", "gyogyital", "energiaital", "erosito"] },
-  kertesz:       { name: "Rozi, a kertész", sprite: "Woman",   wants: ["locsolo", "kapa", "sarlo", "szaritott_kamilla", "erosito"] },
-  favago:        { name: "Laci, a favágó", sprite: "Boy",      wants: ["balta", "kes", "erosito", "energiaital"] },
-  kalandor:      { name: "Vándor kalandor", sprite: "Princess", wants: ["kard", "pajzs", "szerencse", "tisztanlatas", "gyogyital"] },
+  pek:           { name: "Pék néni",      sprite: "OldWoman",  wants: ["vodor", "szog", "kes", "energiaital", "gyogyital", "kenyer", "zsamoly"] },
+  fogados:       { name: "Fogadós",       sprite: "Monk",      wants: ["ust", "kes", "vodor", "gyogyital", "energiaital", "gulyas", "lecso", "szek", "asztal", "hosszuasztal"] },
+  konyvtaros:    { name: "Könyvtáros",    sprite: "Master",    wants: ["kulcs", "szog", "tisztanlatas", "locsolo", "konyvespolc", "polc", "almaspite"] },
+  forditomester: { name: "Fordítómester", sprite: "OldMan2",   wants: ["energiaital", "kulcs", "tisztanlatas", "kes", "palacsinta", "szek"] },
+  gazda:         { name: "Gyuri gazda",   sprite: "Villager",  wants: ["patko", "kapa", "vodor", "sarlo", "aso", "locsolo", "lada", "rantotta", "kenyer"] },
+  orseg:         { name: "Bence, a városőr", sprite: "Villager3", wants: ["kard", "pajzs", "gyogyital", "erosito", "gulyas", "kenyer"] },
+  banyasz:       { name: "Misi, a bányász", sprite: "Villager5", wants: ["csakany", "kalapacs", "gyogyital", "energiaital", "erosito", "gulyas", "kenyer", "lada"] },
+  kertesz:       { name: "Rozi, a kertész", sprite: "Woman",   wants: ["locsolo", "kapa", "sarlo", "szaritott_kamilla", "erosito", "viragtarto", "almaspite"] },
+  favago:        { name: "Laci, a favágó", sprite: "Boy",      wants: ["balta", "kes", "erosito", "energiaital", "lecso", "zsamoly", "gombaporkolt"] },
+  kalandor:      { name: "Vándor kalandor", sprite: "Princess", wants: ["kard", "pajzs", "szerencse", "tisztanlatas", "gyogyital", "almaspite", "lada", "gombaporkolt"] },
 };
 
 /* Szint a tapasztalatból: 1. szint 0 XP, 2. → 40, 3. → 120, 4. → 240, 5. → 400 … */
 export const levelOf = xp => Math.floor((1 + Math.sqrt(1 + xp / 5)) / 2);
 export const xpForLevel = l => 20 * (l - 1) * l;
-export const skillOf = item => RECIPES[item]?.station === "bajitalbolt" ? "alch" : "smith";
+export const skillOf = item => STATION_SKILL[RECIPES[item]?.station] || "smith";
 
 /* Mini-játék eredmények (0–100) → minőség: 85+ → 3★, 60+ → 2★, 25+ → 1★, alatta elrontva */
 export function qualityOf(scores) {
   const avg = scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length);
   return avg >= 85 ? 3 : avg >= 60 ? 2 : avg >= 25 ? 1 : 0;
 }
-export const STAGE_NAMES = { heat: "Hevítés", hammer: "Kalapálás", quench: "Edzés", grind: "Őrlés", dry: "Szárítás", mix: "Keverés", distill: "Lepárlás" };
+export const STAGE_NAMES = { heat: "Hevítés", hammer: "Kalapálás", quench: "Edzés", grind: "Őrlés", dry: "Szárítás", mix: "Keverés", distill: "Lepárlás",
+  chop: "Szeletelés", fry: "Sütés serpenyőben", cook: "Főzés", bake: "Sütés a kemencében", knead: "Dagasztás",
+  saw: "Fűrészelés", plane: "Gyalulás", sand: "Csiszolás" };

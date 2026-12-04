@@ -1,6 +1,6 @@
 /* ── Padlizsán-város felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, STAGE_NAMES } from "./craft-data.js?v=20261205a";
-import { runStages } from "./minigames.js?v=20261205a";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE } from "./craft-data.js?v=20261205e";
+import { runStages } from "./minigames.js?v=20261205e";
 import { GENDERS, RACES, CLASSES } from "./avatar-data.js?v=20261205d";
 
 const $ = id => document.getElementById(id);
@@ -32,6 +32,7 @@ function hud() {
 }
 export async function loadState() { try { await api("state"); } catch (e) { /* nem engedélyezett vagy nincs kapcsolat */ } }
 export const myAvatar = () => S?.avatar || null;
+export const gameState = () => S;
 /* Első belépéskor: karakterkészítő */
 export async function ensureCharacter() {
   await loadState();
@@ -60,16 +61,22 @@ export async function openBag() {
   await loadState();
   if (!S) return toast("A táska még nem elérhető.", true);
   const items = S.items.map(r => `<div class="gitem" title="${esc(ITEMS[r.item]?.name || r.item)}">${icon(r.item)}<span class="n">${r.qty}</span><span class="q">${stars(r.q)}</span><small>${esc(ITEMS[r.item]?.name || r.item)}</small></div>`).join("");
-  panel("🎒 Táska", `${skillBar("⚒️ Kovácsolás", S.smith)}${skillBar("⚗️ Alkímia", S.alch)}
-    <p class="gmuted">🪙 ${S.coins} tallér · Teljesített megbízások: ${S.ordersDone}</p>
+  const fed = S.fedUntil && new Date(S.fedUntil) > new Date() ? Math.round((new Date(S.fedUntil) - Date.now()) / 60000) : 0;
+  const body = panel("🎒 Táska", `${Object.entries(SKILLS).map(([k, sk]) => skillBar(`${sk.icon} ${sk.name}`, S.skills?.[k] || { xp: 0, lvl: 1 })).join("")}
+    <p class="gmuted">🪙 ${S.coins} tallér · Teljesített megbízások: ${S.ordersDone}${fed ? ` · 😋 Jóllakott még ${fed} percig (+20% tapasztalat)` : ""}</p>
     <div class="ggrid">${items || '<p class="gmuted">Üres a táskád.</p>'}</div>`);
+  body.querySelectorAll(".gitem").forEach((el, i) => {
+    const r = S.items[i];
+    if (ITEMS[r.item]?.food) { const b = document.createElement("button"); b.type = "button"; b.className = "geat"; b.textContent = "Megeszem"; b.onclick = async () => { try { const j = await api("eat", { item: r.item }); toast(j.msg); openBag(); } catch (e) { toast(e.message, true); } }; el.appendChild(b); }
+  });
 }
 
 /* ── Bolt ── */
 export async function openShop(shopId) {
   await loadState();
   const shop = SHOPS[shopId]; if (!shop || !S) return;
-  const body = panel(shopId === "kovacsmuhely" ? "🛒 Kovács boltja" : "🛒 Bájitalbolt", "");
+  const TITLES = { kovacsmuhely: "🛒 Kovács boltja", bajitalbolt: "🛒 Bájitalbolt", piac: "🧺 Piac", asztalos: "🛒 Asztalos boltja" };
+  const body = panel(TITLES[shopId] || "🛒 Bolt", "");
   const tabs = document.createElement("div"); tabs.className = "gtabs";
   tabs.innerHTML = `<button type="button" data-t="buy" class="on">Vásárlás</button><button type="button" data-t="sell">Eladás</button>`;
   const list = document.createElement("div");
@@ -81,8 +88,7 @@ export async function openShop(shopId) {
         <span class="gprice">🪙 ${buyPrice(shopId, it)}</span>
         <button type="button" data-buy="${it}" data-n="1">+1</button><button type="button" data-buy="${it}" data-n="5">+5</button></div>`).join("");
     } else {
-      const takes = it => shopId === "kovacsmuhely" ? (SHOPS.kovacsmuhely.buy.includes(it) || RECIPES[it]?.station === "kovacsmuhely")
-                                                    : !(SHOPS.kovacsmuhely.buy.includes(it) || RECIPES[it]?.station === "kovacsmuhely");
+      const takes = it => SHOPS[shopId].takes.includes(catOf(it));
       const rows = S.items.filter(r => takes(r.item));
       list.innerHTML = rows.map(r => `<div class="grow">${icon(r.item)}<div class="gname">${esc(ITEMS[r.item].name)} ${stars(r.q)}<small>Nálad: ${r.qty}</small></div>
         <span class="gprice">🪙 ${sellPrice(r.item, r.q)}</span>
@@ -104,9 +110,10 @@ export async function openShop(shopId) {
 /* ── Készítés ── */
 export async function openCraft(station) {
   await loadState(); if (!S) return;
-  const skill = station === "bajitalbolt" ? "alch" : "smith", L = S[skill].lvl;
+  const skill = Object.keys(SKILLS).find(k => SKILLS[k].station === station) || "smith", L = S.skills?.[skill]?.lvl || 1;
   const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === station).sort((a, b) => RECIPES[a].lvl - RECIPES[b].lvl);
-  const body = panel(station === "bajitalbolt" ? "⚗️ Főzés" : "⚒️ Kovácsolás", `<p class="gmuted">${skill === "alch" ? "Alkímia" : "Kovácsolás"}: ${L}. szint · 🪙 ${S.coins}</p>`);
+  const T = { kovacsmuhely: "⚒️ Kovácsolás", bajitalbolt: "⚗️ Bájitalfőzés", konyha: "🍳 Főzés", asztalos: "🪚 Asztalosmunka" };
+  const body = panel(T[station] || "Készítés", `<p class="gmuted">${SKILLS[skill].name}: ${L}. szint · 🪙 ${S.coins}${S.fedUntil && new Date(S.fedUntil) > new Date() ? " · 😋 +20% XP" : ""}</p>`);
   const list = document.createElement("div"); body.appendChild(list);
   list.innerHTML = ids.map(id => {
     const r = RECIPES[id], locked = r.lvl > L;
@@ -270,10 +277,111 @@ export async function openPhotoRequest() {
   };
 }
 
+/* ── Saját bolt (a pultnál) ── */
+let shopLastId = 0;
+export const shopEventsSince = () => shopLastId;
+export async function pollShop() {          // a boltban állva 4 mp-enként: új vevők (a town.js animálja)
+  const r = await fetch(`/api/game/shop?after=${shopLastId}`).then(x => x.ok ? x.json() : null).catch(() => null);
+  if (!r) return [];
+  if (r.state) { S = r.state; hud(); }
+  const evs = r.events || [];
+  const fresh = shopLastId ? evs : [];       // belépéskor a régieket nem animáljuk
+  if (evs.length) shopLastId = Math.max(shopLastId, ...evs.map(e => +e.id));
+  return fresh;
+}
+export function resetShopEvents() { shopLastId = 0; }
+const kindText = { vett: "💰 megvette", nincs: "😞 nem találta", draga: "💸 drágállta" };
+export async function openShopManager(tab = "polc") {
+  const r = await fetch("/api/game/shop").then(x => x.json()).catch(() => null);
+  if (!r) return toast("Nem sikerült betölteni.", true);
+  if (r.state) { S = r.state; hud(); }
+  const sh = r.shop, active = sh && new Date(sh.rented_until) > new Date();
+  const typeOpts = Object.entries(SHOP_TYPES).map(([k, t]) => `<option value="${k}" ${sh?.type === k ? "selected" : ""}>${esc(t.name)}</option>`).join("");
+  if (!active) {
+    const body = panel("🏪 Saját bolt", `<p>${sh ? "Lejárt a bérleted. " : ""}Itt a saját boltod lehet! Válaszd ki, mit árulsz, és bérelj ki napokra. A vevők akkor is jönnek, amikor nem vagy itt.</p>
+      <form class="gform" id="gRent"><label>Bolt típusa <select name="type">${typeOpts}</select></label>
+      <label>Időtartam <select name="days"><option value="1">1 nap – ${SHOP_RENT} tallér</option><option value="3">3 nap – ${SHOP_RENT * 3} tallér</option><option value="7">7 nap – ${SHOP_RENT * 7} tallér</option></select></label>
+      <button type="submit">Kibérelem</button></form><p class="gmuted">🪙 ${S.coins} tallér</p>`);
+    body.querySelector("#gRent").onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
+      try { const j = await api("shop/rent", { type: f.get("type"), days: +f.get("days") }); toast(j.msg); openShopManager(); } catch (er) { toast(er.message, true); } };
+    return;
+  }
+  const t = SHOP_TYPES[sh.type], left = Math.max(0, Math.round((new Date(sh.rented_until) - Date.now()) / 3600e3));
+  const tabs = `<div class="gtabs">${[["polc", "📦 Polc"], ["kassza", "💰 Kassza"], ["naplo", "📒 Napló"], ["seged", "🧑‍🔧 Segéd"]].map(([k, l]) => `<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  let html = `<p class="gmuted">${esc(t.name)} · a bérlet még ${left} óráig tart · kasszában: 🪙 ${sh.cash}</p>${tabs}`;
+  if (tab === "polc") {
+    const mine = S.items.filter(x => catOf(x.item) === t.skill && RECIPES[x.item]);
+    html += `<h4>A polcon</h4>${r.stock.map(x => `<div class="grow">${icon(x.item)}<div class="gname">${esc(ITEMS[x.item].name)} ${stars(x.q)}<small>${x.qty} db</small></div>
+        <input type="number" class="gnum" min="1" value="${x.price}" data-price="${x.item}|${x.q}"> <span class="gprice">🪙</span>
+        <button type="button" data-unstock="${x.item}|${x.q}">Le</button></div>`).join("") || '<p class="gmuted">Üres a polc. Minél több és változatosabb az áru, annál több vevő jön!</p>'}
+      <h4>Kirakható a táskádból</h4>${mine.map(x => `<div class="grow">${icon(x.item)}<div class="gname">${esc(ITEMS[x.item].name)} ${stars(x.q)}<small>Nálad: ${x.qty} · ajánlott ár: 🪙 ${Math.round(ITEMS[x.item].value * (1.3 + 0.2 * x.q))}</small></div>
+        <button type="button" data-stock="${x.item}|${x.q}|1">+1</button><button type="button" data-stock="${x.item}|${x.q}|${x.qty}">Mind</button></div>`).join("") || `<p class="gmuted">Nincs nálad ${esc(t.name.toLowerCase())}-áru. Készíts valamit!</p>`}
+      <h4>Bolt típusa</h4><div class="grow"><select id="gType">${typeOpts}</select><button type="button" id="gTypeBtn">Átállítom</button></div>
+      <h4>Bérlet hosszabbítása</h4><div class="grow"><button type="button" data-rent="1">+1 nap (${SHOP_RENT})</button><button type="button" data-rent="3">+3 nap (${SHOP_RENT * 3})</button><button type="button" data-rent="7">+7 nap (${SHOP_RENT * 7})</button></div>`;
+  } else if (tab === "kassza") {
+    html += `<div class="gresult"><div class="gstars">🪙 ${sh.cash}</div><p>Eddig eladva: ${sh.sold_total} db</p><button type="button" id="gCollect" class="gbig">Kiveszem a kasszából</button></div>`;
+  } else if (tab === "naplo") {
+    const evs = [...r.events].reverse();
+    html += evs.map(e => `<div class="glog">${new Date(e.at).toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" })} · egy vevő ${kindText[e.kind] || e.kind}: ${icon(e.item, 18)} ${esc(ITEMS[e.item]?.name || e.item)}${e.price ? ` (🪙 ${e.price})` : ""}</div>`).join("") || '<p class="gmuted">Még nem járt itt vevő.</p>';
+  } else {
+    const hp = S.helper, hired = hp && new Date(hp.hired_until) > new Date();
+    if (!hired) html += `<p>Egy segéd fele olyan ügyes, mint te, és a szinted feléig tud dolgozni. A megadott sort lekészíti a táskádban lévő hozzávalókból, akkor is, ha nem vagy itt.</p>
+      <div class="grow"><button type="button" data-hire="1">1 nap (${HELPER_WAGE})</button><button type="button" data-hire="3">3 nap (${HELPER_WAGE * 3})</button><button type="button" data-hire="7">7 nap (${HELPER_WAGE * 7})</button></div>`;
+    else {
+      const hl = sk => Math.max(1, Math.floor((S.skills?.[sk]?.lvl || 1) / 2));
+      const allowed = Object.keys(RECIPES).filter(id => RECIPES[id].lvl <= hl(skillOf(id)));
+      html += `<div class="grow"><img class="gface pixel" src="/assets/game/faces/${hp.sprite}.png" alt=""><div class="gname">${esc(hp.name)}<small>Még ${Math.round((new Date(hp.hired_until) - Date.now()) / 3600e3)} óráig dolgozik · ${hp.busy_recipe ? `épp: ${esc(ITEMS[hp.busy_recipe].name)}` : "ráér"}</small>
+        <small>Szintje: ${Object.entries(SKILLS).map(([k, v]) => `${v.icon} ${hl(k)}`).join(" ")}</small></div></div>
+        <h4>Munkasor</h4>${(hp.queue || []).map(q => `<div class="glog">${icon(q.recipe, 18)} ${esc(ITEMS[q.recipe].name)} × ${q.count}</div>`).join("") || '<p class="gmuted">Üres a sor.</p>'}
+        <div class="grow"><select id="gHRecipe">${allowed.map(id => `<option value="${id}">${esc(RECIPES[id].title || ITEMS[id].name)}</option>`).join("")}</select>
+        <input type="number" id="gHCount" class="gnum" min="1" max="50" value="3"><button type="button" id="gHAdd">Sorba</button><button type="button" class="ghost" id="gHClear">Sor törlése</button></div>
+        <p class="gmuted">Eddig készített: ${Object.entries(hp.made || {}).map(([k, v]) => `${esc(ITEMS[k]?.name || k)} ${v}`).join(", ") || "még semmit"}</p>
+        <div class="grow"><button type="button" data-hire="1">+1 nap (${HELPER_WAGE})</button><button type="button" data-hire="7">+7 nap (${HELPER_WAGE * 7})</button></div>`;
+    }
+  }
+  const body = panel("🏪 Saját bolt", html);
+  const go = async (path, data, msgOk) => { try { const j = await api(path, data); if (j.msg || msgOk) toast(j.msg || msgOk); openShopManager(tab); } catch (e) { toast(e.message, true); } };
+  body.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.tab) return openShopManager(b.dataset.tab);
+    if (b.dataset.stock) { const [item, q, qty] = b.dataset.stock.split("|"); return go("shop/stock", { item, q: +q, qty: +qty }, "Kirakva a polcra"); }
+    if (b.dataset.unstock) { const [item, q] = b.dataset.unstock.split("|"); return go("shop/unstock", { item, q: +q }, "Visszakerült a táskába"); }
+    if (b.dataset.rent) return go("shop/rent", { days: +b.dataset.rent });
+    if (b.dataset.hire) return go("helper/hire", { days: +b.dataset.hire });
+    if (b.id === "gCollect") return go("shop/collect", {});
+    if (b.id === "gTypeBtn") { if (confirm("A polcon lévő áru visszakerül a táskádba. Átállítod?")) go("shop/type", { type: $("gType").value }); return; }
+    if (b.id === "gHAdd") return go("helper/queue", { recipe: $("gHRecipe").value, count: +$("gHCount").value }, "Sorba téve");
+    if (b.id === "gHClear") return go("helper/clear", {}, "A sor üres");
+  };
+  body.querySelectorAll("input[data-price]").forEach(inp => inp.addEventListener("change", () => { const [item, q] = inp.dataset.price.split("|"); go("shop/price", { item, q: +q, price: +inp.value }, "Ár módosítva"); }));
+}
+
+/* ── Saját ház berendezése: bútor kiválasztása → koppintás a padlóra (a town.js kezeli) ── */
+let placeHandler = null;
+export const setPlaceHandler = fn => { placeHandler = fn; };
+export async function openHomeEditor() {
+  await loadState(); if (!S) return;
+  const have = S.items.filter(x => FURNITURE[x.item]);
+  const placed = S.home || [];
+  const body = panel("🛋️ Berendezés", `<p class="gmuted">Válassz egy bútort, aztán koppints oda a padlón, ahová tenni szeretnéd. Bútort az Asztalosműhelyben készíthetsz.</p>
+    <h4>A táskádban</h4><div class="ggrid">${have.map(x => `<button type="button" class="gitem gpick" data-place="${x.item}">${icon(x.item)}<span class="n">${x.qty}</span><small>${esc(ITEMS[x.item].name)}</small></button>`).join("") || '<p class="gmuted">Nincs nálad bútor.</p>'}</div>
+    <h4>A házban</h4>${placed.map(p => `<div class="grow">${icon(p.item)}<div class="gname">${esc(ITEMS[p.item]?.name || p.item)}</div><button type="button" data-remove="${p.id}">Felszedem</button></div>`).join("") || '<p class="gmuted">Még üres a ház.</p>'}`);
+  body.onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.place) { closePanel(); placeHandler?.(b.dataset.place); toast(`Koppints oda, ahová a(z) ${ITEMS[b.dataset.place].name} kerüljön!`); }
+    if (b.dataset.remove) { try { await api("home/remove", { id: +b.dataset.remove }); openHomeEditor(); } catch (er) { toast(er.message, true); } }
+  };
+}
+export async function placeFurniture(item, x, y) {
+  try { await api("home/place", { item, x, y }); toast("A helyére került!"); return true; } catch (e) { toast(e.message, true); return false; }
+}
+
 /* A párbeszéd-választások műveletei */
 export function runAction(action) {
   const [kind, arg] = action.split(":");
-  if (kind === "shop") openShop(arg);
+  if (action === "shop:manage") openShopManager();
+  else if (action === "home:edit") openHomeEditor();
+  else if (kind === "shop") openShop(arg);
   else if (kind === "craft") openCraft(arg);
   else if (kind === "orders") openOrders();
   else if (kind === "bag") openBag();

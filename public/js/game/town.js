@@ -1,9 +1,10 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS } from "./town-map.js?v=20261205d";
-import { DIALOGS } from "./dialogs.js?v=20261205d";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler } from "./ui.js?v=20261205d";
+import { TOWN, MAPS, mapOf } from "./town-map.js?v=20261205f";
+import { DIALOGS } from "./dialogs.js?v=20261205e";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast } from "./ui.js?v=20261205e";
+import { FURNITURE } from "./craft-data.js?v=20261205e";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -115,7 +116,7 @@ function drawChar(g, X, Y, k, sprite, dir, frame) {
   // sprite: a csomag figurájának neve, vagy a karakterkészítőben készült figura útvonala ("/assets/game/pchars/…")
   const key = sprite.startsWith("/") ? "u:" + sprite : "c:" + sprite;
   const im = IMG[key];
-  if (!im) { if (key.startsWith("u:") && !(key in IMG)) { IMG[key] = null; loadImg(key, sprite); } return; }
+  if (!im) { if (!(key in IMG)) { IMG[key] = null; loadImg(key, key.startsWith("u:") ? sprite : `${A}chars/${sprite}.png`); } return; }
   g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(X + 8 * k, Y + 15 * k, 5 * k, 2 * k, 0, 0, 7); g.fill();
   g.drawImage(im, DIR_COL[dir] * 16, (frame % 4) * 16, 16, 16, X, Y, 16 * k, 16 * k);
 }
@@ -129,7 +130,9 @@ let path = [], talkAfter = null;
 const keys = [];
 let dialogOpen = false, ws = null, stopReconnect = false;
 let scale = 3, camX = 0, camY = 0, myBubble = null, mapReady = false;
-let cur = TOWN, portalAfter = null, waitPortal = 0, gatherAfter = null;
+let cur = TOWN, curId = "town", portalAfter = null, waitPortal = 0, gatherAfter = null, spotAfter = null, placing = null;
+let customers = [], shopPoll = null;
+setPlaceHandler(item => { placing = item; });
 ready.then(() => { mapReady = true; });
 setAvatarChangeHandler(() => { const f = myAvatar()?.file; if (f) $("vnMe").src = `${A}${f}`; });
 
@@ -155,10 +158,12 @@ function connect() {
     else if (m.t === "g:full") { stopReconnect = true; status("Most tele van a város, próbáld újra kicsit később."); }
     else if (m.t === "g:kicked") { stopReconnect = true; status("Egy másik ablakban beléptél a városba."); }
     else if (m.t === "g:welcome" || m.t === "g:room") {
-      cur = MAPS[m.map] || TOWN;
+      cur = mapOf(m.map) || TOWN; curId = m.map; placing = null; customers = [];
       me = { ...m.you }; myAnim = null; path = []; talkAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
-      $("gPlace").textContent = cur.kind === "town" ? "🍆 Padlizsán-város" : `🏠 ${cur.name}`;
+      $("gPlace").textContent = cur.kind === "town" ? "🍆 Padlizsán-város" : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
+      clearInterval(shopPoll); shopPoll = null;
+      if (curId.startsWith("shop:")) { resetShopEvents(); pollShop(); shopPoll = setInterval(async () => { for (const e of await pollShop()) spawnCustomer(e); }, 4000); }
       if (m.t === "g:welcome") ensureCharacter();
       updateCount();
     }
@@ -196,7 +201,14 @@ function log(html, sys) {
 
 /* ── Mozgás ── */
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-const blocked = (x, y) => cur.blocked(x, y);
+function homeTiles() {
+  const set = new Set();
+  if (!curId.startsWith("home:")) return set;
+  for (const r of gameState()?.home || []) { const f = FURNITURE[r.item]; if (!f || f.walk) continue; for (let dy = 0; dy < f.s[3] / 16; dy++) for (let dx = 0; dx < f.s[2] / 16; dx++) set.add(`${r.x + dx},${r.y + dy}`); }
+  return set;
+}
+const blocked = (x, y) => cur.blocked(x, y) || (curId.startsWith("home:") && homeTiles().has(`${x},${y}`));
+const spotAt = (x, y) => (cur.spots || []).find(p => p.x === x && p.y === y);
 function tryStep(dir) {
   const [dx, dy] = DIRS[dir];
   me.dir = dir;
@@ -266,6 +278,10 @@ function update(now) {
     const n = talkAfter; talkAfter = null;
     if (canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); }
   }
+  if (spotAfter) {
+    const sp = spotAfter; spotAfter = null;
+    if (Math.abs(sp.x - me.x) + Math.abs(sp.y - me.y) <= 1) runAction(sp.action);
+  }
   if (gatherAfter) {
     const [gx, gy] = gatherAfter; gatherAfter = null;
     if (Math.abs(gx - me.x) + Math.abs(gy - me.y) <= 1) gather(gx, gy);
@@ -298,6 +314,14 @@ cv.addEventListener("pointerdown", e => {
   if (!me || dialogOpen) return;
   const dpr = window.devicePixelRatio || 1;
   const tx = Math.floor((e.clientX * dpr + camX) / (T * scale)), ty = Math.floor((e.clientY * dpr + camY) / (T * scale));
+  // berendezés: a kiválasztott bútor lerakása
+  if (placing && curId.startsWith("home:")) { const it = placing; placing = null; placeFurniture(it, tx, ty); return; }
+  // munkahely (tűzhely, pult, berendezés)
+  const sp = spotAt(tx, ty);
+  if (sp) {
+    if (Math.abs(sp.x - me.x) + Math.abs(sp.y - me.y) <= 1) { runAction(sp.action); return; }
+    path = findPath(sp.x, sp.y); spotAfter = sp; talkAfter = null; portalAfter = null; return;
+  }
   const n = npcAtTile(tx, ty);
   if (n && canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); return; }
   // virág / bokor a városban: szedés (mellette állva azonnal, különben odamegy)
@@ -437,7 +461,9 @@ function render(now) {
   // tárgyak és alakok mélység (alsó mező-sor) szerint
   const list = [];
   const vx0 = camX / S - 64, vy0 = camY / S - 64, vx1 = (camX + W) / S + 64, vy1 = (camY + H) / S + 64;
-  for (const o of B.objects) if (o.x < vx1 && o.x + o.s[2] > vx0 && o.y < vy1 && o.y + o.s[3] > vy0) list.push({ base: o.base, obj: o });
+  const dyn = [];
+  if (curId.startsWith("home:")) for (const r of gameState()?.home || []) { const f = FURNITURE[r.item]; if (f) dyn.push({ img: "TilesetElement", s: f.s, x: r.x * T, y: r.y * T, base: f.walk ? r.y - 0.5 : r.y + f.s[3] / 16 - 1 }); }
+  for (const o of [...B.objects, ...dyn]) if (o.x < vx1 && o.x + o.s[2] > vx0 && o.y < vy1 && o.y + o.s[3] > vy0) list.push({ base: o.base, obj: o });
   const walkFrame = Math.floor(now / 110) % 4;
   for (const n of cur.npcs) list.push({ base: n.y + .01, x: n.x, y: n.y, sprite: n.sprite, dir: n.dir, name: n.name, npc: n, frame: 0 });
   for (const o of others.values()) {
@@ -448,6 +474,12 @@ function render(now) {
   }
   list.push({ base: mfy + .02, x: mfx, y: mfy, sprite: me.sprite || lookOf(me.look), dir: me.dir, name: me.name, mine: true,
               frame: myAnim ? walkFrame : 0, bubble: myBubble?.until > now ? myBubble.text : null });
+  for (const c of customers) {
+    const st = custPos(c, now);
+    if (!st) continue;
+    list.push({ base: st.y + .01, x: st.x, y: st.y, sprite: c.sprite, dir: st.dir, name: "", cust: true, frame: st.moving ? walkFrame : 0, bubble: st.bubble });
+  }
+  customers = customers.filter(c => now - c.t0 < c.total);
   list.sort((p, q) => p.base - q.base);
 
   const tags = [];
@@ -465,6 +497,14 @@ function render(now) {
   // feliratok mindig felül
   const fs = Math.round(5 * S);
   ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = "center";
+  for (const sp of cur.spots || []) {
+    const cx = (sp.x + .5) * T * S - camX, y = sp.y * T * S - camY + Math.sin(now / 300) * S;
+    const w = ctx.measureText(sp.label).width + fs;
+    ctx.fillStyle = "rgba(124,58,237,.85)"; ctx.fillRect(cx - w / 2, y - fs * .2, w, fs * 1.4);
+    ctx.fillStyle = "#fff"; ctx.fillText(sp.label, cx, y + fs * .9);
+    ctx.strokeStyle = "rgba(250,204,21,.7)"; ctx.lineWidth = S; ctx.strokeRect(sp.x * T * S - camX + S, sp.y * T * S - camY + fs * 1.4, (T - 2) * S, (T - 2) * S - fs * 1.4);
+  }
+  if (placing) { ctx.fillStyle = "rgba(0,0,0,.6)"; const msg = "🛋️ Koppints a padlóra, ahová a bútor kerüljön"; const w = ctx.measureText(msg).width + fs * 2; ctx.fillRect(W / 2 - w / 2, fs * 8, w, fs * 2); ctx.fillStyle = "#fde68a"; ctx.fillText(msg, W / 2, fs * 9.4); }
   for (const t of tags) {
     if (t.house) {
       const w = ctx.measureText(t.text).width + fs;
@@ -472,7 +512,9 @@ function render(now) {
       ctx.fillStyle = "#fde68a"; ctx.fillText(t.text, t.cx, t.y - fs * .45);
       continue;
     }
-    const c = t.c, label = c.npc ? `💬 ${c.name}` : c.name;
+    const c = t.c;
+    if (c.cust) { if (c.bubble) drawBubble(t.cx, t.y - fs * .5, c.bubble, fs); continue; }
+    const label = c.npc ? `💬 ${c.name}` : c.name;
     const tw = ctx.measureText(label).width + fs;
     ctx.fillStyle = c.mine ? "rgba(124,58,237,.85)" : c.npc ? "rgba(180,83,9,.85)" : "rgba(0,0,0,.55)";
     ctx.fillRect(t.cx - tw / 2, t.y - fs * 1.6, tw, fs * 1.4);
@@ -490,6 +532,23 @@ function drawBubble(cx, bottom, text, fs) {
   ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.fillRect(x, y, w, h);
   ctx.beginPath(); ctx.moveTo(cx - fs * .4, y + h); ctx.lineTo(cx, y + h + fs * .4); ctx.lineTo(cx + fs * .4, y + h); ctx.fill();
   ctx.fillStyle = "#111"; lines.forEach((l, i) => ctx.fillText(l, cx, y + fs * .3 + lh * (i + .8)));
+}
+
+/* Vevő a saját boltban: be az ajtón, a pult elé, jelzés (💰 / 😞 / 💸), ki */
+const CUST_PATH = [[6, 8], [6, 6], [5, 5]];
+function spawnCustomer(e) {
+  if (customers.length > 4) return;
+  const bubble = e.kind === "vett" ? "💰 Megveszem!" : e.kind === "draga" ? "💸 Ez drága…" : "😞 Nincs, amit keresek";
+  customers.push({ sprite: e.who || "Villager", bubble, t0: performance.now() + customers.length * 900, total: 1600 + 1800 + 1600 + customers.length * 900 });
+}
+function custPos(c, now) {
+  const t = now - c.t0; if (t < 0) return null;
+  const seg = (a, b, k) => ({ x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k });
+  const walk = (pts, k) => { const n = pts.length - 1, i = Math.min(n - 1, Math.floor(k * n)), kk = k * n - i; return seg(pts[i], pts[i + 1], Math.min(1, kk)); };
+  if (t < 1600) { const p = walk(CUST_PATH, t / 1600); return { ...p, dir: "up", moving: true }; }
+  if (t < 3400) return { x: 5, y: 5, dir: "up", bubble: c.bubble };
+  if (t < 5000) { const p = walk([...CUST_PATH].reverse(), (t - 3400) / 1600); return { ...p, dir: "down", moving: true }; }
+  return null;
 }
 
 function loop(now) { update(now); render(now); requestAnimationFrame(loop); }

@@ -4,7 +4,7 @@
               b hordó, l cserép, x szikla, c szobor (a szökőkút közepén)
    A házak, fák stb. képeit a town.js rajzolja; itt csak az elrendezés és a járhatóság van. */
 
-const W = 48, H = 36;
+const W = 66, H = 36;   // 12-05: keleti negyed (x 46–63): Üzletsor, Lakóház, Asztalosműhely, Piac
 const grid = Array.from({ length: H }, () => Array(W).fill("g"));
 const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) grid[y][x] = c; };
 const rect = (x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) set(x, y, c); };
@@ -38,6 +38,10 @@ const HOUSES = [
   { x: 35, y: 24, sprite: [0, 0, 64, 48],   door: 1, name: "Céhház", id: "cehhaz" },
   { x: 10, y: 23, sprite: [64, 0, 64, 48],  door: 1, name: "Bájitalbolt", id: "bajitalbolt" },
   { x: 19, y: 5,  sprite: [416, 0, 48, 48], door: 1, name: "Borbély", id: "borbely" },
+  // keleti negyed — a Lakóház és az Üzletsor ajtaja mindenkinek a SAJÁT, privát szobájába visz
+  { x: 49, y: 6,  sprite: [128, 0, 64, 48], door: 1, name: "Üzletsor", id: "shop", private: true },
+  { x: 57, y: 4,  sprite: [400, 112, 64, 112], door: 2, name: "Lakóház", id: "home", private: true },
+  { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
 ];
 for (const hs of HOUSES) {
   hs.w = hs.sprite[2] / 16; hs.h = hs.sprite[3] / 16;
@@ -61,6 +65,13 @@ for (let y = 27; y <= 32; y++) { set(26, y, "n"); set(31, y, "n"); }
 set(28, 27, "g"); set(29, 27, "g");
 rect(27, 28, 4, 4, "f");
 
+// piac a keleti negyedben: standok hordókkal és ládákkal, előtte kövezett tér
+rect(55, 21, 7, 5, "p");
+rect(58, 19, 1, 2, "p");   // út a piachoz
+for (const [x, y] of [[55, 21], [61, 21], [55, 25], [61, 25]]) set(x, y, "b");
+for (const [x, y] of [[57, 21], [59, 21]]) set(x, y, "l");
+for (const [x, y] of [[48, 12], [62, 13], [53, 29], [60, 30], [47, 22]]) set(x, y, "t");
+
 // néhány fa a városban
 for (const [x, y] of [[12, 10], [35, 12], [42, 15], [8, 14], [12, 21], [41, 21], [21, 26], [7, 31], [39, 31], [44, 28], [18, 9], [27, 9]]) set(x, y, "t");
 
@@ -68,6 +79,7 @@ for (const [x, y] of [[12, 10], [35, 12], [42, 15], [8, 14], [12, 21], [41, 21],
    IDEIGLENES szereplők, amíg a valódiak elkészülnek; a párbeszédek a dialogs.js-ben. */
 const NPCS = [
   { id: "padli", name: "Padli", x: 24, y: 21, dir: "down", sprite: "MaskFrog", color: "#7c3aed", talk: "padli" },
+  { id: "arus", name: "Piaci árus", x: 58, y: 22, dir: "down", sprite: "Villager4", color: "#16a34a", talk: "arus" },
 ];
 
 // játékos-kinézetek (a szerver: felhasználó-azonosító % 8)
@@ -83,7 +95,7 @@ export const TOWN = {
   w: W, h: H, grid, houses: HOUSES, npcs: NPCS, looks: LOOKS,
   spawn: [24, 23],
   blocked: (x, y) => x < 0 || y < 0 || x >= W || y >= H || BLOCK.has(grid[y][x]) || npcAt.has(`${x},${y}`),
-  portal: (x, y) => { const hs = DOORS.get(`${x},${y}`); return hs ? { map: hs.id, x: 6, y: 7, dir: "up" } : null; },
+  portal: (x, y) => { const hs = DOORS.get(`${x},${y}`); return hs ? { map: hs.id, private: !!hs.private, ...(ROOM_SPAWN[hs.id] || { x: 6, y: 7 }), dir: "up" } : null; },
 };
 
 /* ── Belső terek (13×9 mező; fal körben, kijárat az alsó fal közepén) ──
@@ -99,6 +111,7 @@ const E = {
 const WALLS = { light: [0, 0], orange: [5, 0], brown: [0, 6], green: [5, 6] };
 const FLOORS = { brick: [1, 1], tan: [12, 1], green: [12, 7] };
 const RW = 13, RH = 9, EXIT = [6, 8];
+const ROOM_SPAWN = { home: { x: 7, y: 8 }, shop: { x: 6, y: 7 } };
 
 const ROOM_DEFS = {
   konyvtar: { wall: "brown", floor: "tan", items: [
@@ -128,6 +141,10 @@ const ROOM_DEFS = {
       [1, 1, E.WIDESHELF], [3, 1, E.WIDESHELF], [9, 1, E.BIGSHELF], [11, 1, E.PLANT], [5, 4, E.LONGTABLE],
       [3, 4, E.POT], [9, 4, E.POT], [1, 6, E.PLANT], [11, 6, E.CHEST]],
     npc: { id: "bajitalos", name: "Bájitalos", x: 6, y: 3, sprite: "SorcererOrange", color: "#c026d3" } },
+  asztalos: { wall: "brown", floor: "tan", items: [
+      [1, 1, E.WIDESHELF], [3, 1, E.CRATE], [4, 1, E.CRATE], [9, 1, E.CAB], [10, 1, E.DRAWERS], [5, 4, E.LONGTABLE],
+      [1, 6, E.CRATE], [11, 5, E.CHEST], [11, 1, E.PLANT]],
+    npc: { id: "asztalos", name: "Asztalos", x: 6, y: 3, sprite: "Hunter", color: "#a16207" } },
   cehhaz: { wall: "green", floor: "green", items: [
       [1, 1, E.DRESSER], [10, 1, E.BIGSHELF], [5, 4, E.LONGTABLE], [5, 5, E.CHAIR], [7, 5, E.CHAIR], [1, 6, E.PLANT], [11, 6, E.PLANT]],
     npc: { id: "cehmester", name: "Céhmester", x: 6, y: 3, sprite: "Inspector", color: "#0f766e" } },
@@ -155,4 +172,31 @@ function makeRoom(hs, def) {
 }
 
 export const MAPS = { town: TOWN };
-for (const hs of HOUSES) MAPS[hs.id] = makeRoom(hs, ROOM_DEFS[hs.id]);
+for (const hs of HOUSES) if (ROOM_DEFS[hs.id]) MAPS[hs.id] = makeRoom(hs, ROOM_DEFS[hs.id]);
+
+/* Privát szobák: minden játékosnak saját példánya van („home:<id>”, „shop:<id>”), mások nem látják.
+   Az otthonba a saját bútorok kerülnek (a szerver és a kliens a blocked() mellé a bútorokat is nézi). */
+function makePrivate(id, { w, h, wall, floor, items, spots, npcs = [] }) {
+  const hs = HOUSES.find(x => x.id === id);
+  const exit = [Math.floor(w / 2), h - 1];
+  const blockedSet = new Set();
+  for (let x = 0; x < w; x++) { blockedSet.add(`${x},0`); blockedSet.add(`${x},${h - 1}`); }
+  for (let y = 0; y < h; y++) { blockedSet.add(`0,${y}`); blockedSet.add(`${w - 1},${y}`); }
+  blockedSet.delete(`${exit[0]},${exit[1]}`);
+  for (const [x, y, s] of items) for (let dy = 0; dy < s[3] / 16; dy++) for (let dx = 0; dx < s[2] / 16; dx++) blockedSet.add(`${x + dx},${y + dy}`);
+  const outside = [hs.x + hs.door, hs.y + hs.h];
+  return {
+    id, kind: "room", private: true, name: hs.name, w, h, npcs, looks: LOOKS, wall: WALLS[wall], floor: FLOORS[floor], items, exit, spots,
+    spawn: [exit[0], exit[1] - 1],
+    blocked: (x, y) => x < 0 || y < 0 || x >= w || y >= h || blockedSet.has(`${x},${y}`),
+    portal: (x, y) => (x === exit[0] && y === exit[1]) ? { map: "town", x: outside[0], y: outside[1], dir: "down" } : null,
+  };
+}
+MAPS.home = makePrivate("home", { w: 15, h: 10, wall: "orange", floor: "tan",
+  items: [[1, 1, E.COUNTER], [4, 1, E.POT], [5, 1, E.CAB]],
+  spots: [{ x: 2, y: 2, action: "craft:konyha", label: "🍳 Tűzhely" }, { x: 13, y: 2, action: "home:edit", label: "🛋️ Berendezés" }] });
+MAPS.shop = makePrivate("shop", { w: 13, h: 9, wall: "light", floor: "tan",
+  items: [[1, 1, E.WIDESHELF], [3, 1, E.WIDESHELF], [8, 1, E.WIDESHELF], [10, 1, E.WIDESHELF], [4, 4, E.COUNTER], [11, 6, E.PLANT], [1, 6, E.PLANT]],
+  spots: [{ x: 5, y: 3, action: "shop:manage", label: "📋 Pult" }] });
+/* „home:5” → a minta (MAPS.home) */
+export const mapOf = id => MAPS[String(id).split(":")[0]];
