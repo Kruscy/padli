@@ -8,6 +8,7 @@ import { getPresignedUrl, mangaImageToR2Key, objectExists, listFiles, localPathT
 import { isAdultVerified, resolveAdultMode, ADULT_GENRE_EXISTS_SQL } from "../lib/age.js";
 import { denyReason, flagsFromRows, getChapterFlags } from "../lib/chapter-access.js";
 import { createTtlCache } from "../lib/ttl-cache.js";
+import { fillMissingAnilistRelated } from "../lib/manga-duplicates.js";
 
 const router = express.Router();
 
@@ -134,13 +135,27 @@ router.get("/manga/:slug", requireLogin, async (req, res) => {
 /* ================= recommended ================= */
 router.get("/manga/:slug/recommendations", requireLogin, async (req, res) => {
   const { slug } = req.params;
+  fillMissingAnilistRelated();   // háttérben; a következő megnyitásra már él
 
   try {
     const { rows } = await pool.query(
+      /* Nálunk fent lévő mű: azonos AniList-bejegyzés, vagy ugyanannak a műnek másik bejegyzése (regény ↔ manga,
+         anilist_related), vagy – ha a mi művünknek nincs AniList-azonosítója – azonos cím/alternatív név.
+         Csak fejezettel rendelkező mű számít, és maga a mű nem (2026-12-04). */
       `SELECT r.anilist_id, r.title, r.cover_url, lm.slug AS local_slug
        FROM recommendation r
        JOIN manga m ON m.slug = $1
-       LEFT JOIN manga lm ON lm.anilist_id = r.anilist_id
+       LEFT JOIN LATERAL (
+         SELECT x.slug FROM manga x
+         WHERE x.id <> m.id
+           AND (x.anilist_id = r.anilist_id
+                OR r.anilist_id = ANY(x.anilist_related)
+                OR (x.anilist_id IS NULL AND r.title IS NOT NULL
+                    AND (lower(x.title) = lower(r.title)
+                         OR lower(r.title) IN (SELECT lower(a) FROM unnest(x.alt_titles) a))))
+           AND EXISTS (SELECT 1 FROM chapter c WHERE c.manga_id = x.id)
+         ORDER BY (x.anilist_id = r.anilist_id) DESC NULLS LAST, (SELECT count(*) FROM chapter c WHERE c.manga_id = x.id) DESC
+         LIMIT 1) lm ON TRUE
        WHERE r.manga_id = m.id`,
       [slug]
     );

@@ -59,6 +59,39 @@ export async function anilistNames(anilistId) {
   return data?.Media ? mediaNames(data.Media) : [];
 }
 
+/* ── Ugyanannak a műnek más AniList-bejegyzései (regény ↔ manga, ismételt koreai bejegyzés) ──
+   A „hasonló művek” ajánlásai gyakran a regényre vagy egy másik bejegyzésre mutatnak, mint ami
+   nálunk be van állítva; ezért az adaptáció/alternatív kapcsolatokat is eltároljuk (anilist_related). */
+const RELATED_TYPES = new Set(["ADAPTATION", "SOURCE", "ALTERNATIVE"]);
+export async function fillAnilistRelated(anilistIds) {
+  const ids = [...new Set(anilistIds.filter(Boolean))];
+  for (let i = 0; i < ids.length; i += 25) {
+    const chunk = ids.slice(i, i + 25);
+    const data = await anilistQuery(
+      `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id relations { edges { relationType node { id type } } } } } }`,
+      { ids: chunk }
+    );
+    const found = new Map((data?.Page?.media || []).map(m => [m.id,
+      (m.relations?.edges || []).filter(e => RELATED_TYPES.has(e.relationType) && e.node?.type === "MANGA").map(e => e.node.id)]));
+    for (const id of chunk) {
+      await pool.query(`UPDATE manga SET anilist_related = $1 WHERE anilist_id = $2`, [found.get(id) || [], id]);
+    }
+  }
+}
+let relatedPromise = null, relatedCheckedAt = 0;
+// Új vagy átállított művek kapcsolatainak pótlása (legfeljebb 10 percenként néz rá)
+export function fillMissingAnilistRelated() {
+  if (relatedPromise || Date.now() - relatedCheckedAt < 10 * 60 * 1000) return relatedPromise;
+  relatedCheckedAt = Date.now();
+  relatedPromise = (async () => {
+    const { rows } = await pool.query(
+      `SELECT DISTINCT anilist_id FROM manga WHERE anilist_id IS NOT NULL AND anilist_related IS NULL LIMIT 500`);
+    if (rows.length) await fillAnilistRelated(rows.map(r => r.anilist_id));
+  })().catch(err => console.warn("[anilist-kapcsolatok] pótlás hiba:", err.message))
+    .finally(() => { relatedPromise = null; });
+  return relatedPromise;
+}
+
 // AniList-nevek lekérése és mentése (max. 50 azonosító / kérés).
 export async function fillAltTitles(anilistIds) {
   const ids = [...new Set(anilistIds.filter(Boolean))];

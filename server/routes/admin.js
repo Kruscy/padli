@@ -303,6 +303,7 @@ if (anilist_id) {
       await pool.query(
         `UPDATE manga SET
           alt_titles     = CASE WHEN anilist_id IS DISTINCT FROM $1 THEN NULL ELSE alt_titles END,
+          anilist_related = CASE WHEN anilist_id IS DISTINCT FROM $1 THEN NULL ELSE anilist_related END,
           anilist_id     = $1,
           anilist_failed = FALSE,
           cover_url      = NULL,
