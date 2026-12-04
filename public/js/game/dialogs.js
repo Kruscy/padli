@@ -17,8 +17,8 @@ export const DIALOGS = {
         { label: "Kik laknak itt?", next: "kik" },
         { label: "Semmi, csak köszöntem.", next: "pa" },
       ] },
-      mit: { text: "Minden házba be tudsz menni: csak koppints rá, vagy állj az ajtó elé, és lépj be. Minden házban van munka: sütés, fordítás, kovácsolás, felszolgálás... és a Céhházban küldetések!", next: "b" },
-      kik: { text: "A Könyvtáros, a Pék néni, a Fordítómester, a Fogadós, a Kovács és a Céhmester. Mindenki a saját házában dolgozik, menj be hozzájuk nyugodtan!", next: "b" },
+      mit: { text: "Minden házba be tudsz menni: koppints rá, vagy állj az ajtó elé, és lépj be. A Céhházban megbízásokat vállalhatsz, a Kovácsműhelyben kovácsolhatsz, a Bájitalboltban főzhetsz. A virágokról kamillát, a bokrokról csipkebogyót szedhetsz: koppints rájuk!", next: "b" },
+      kik: { text: "A Könyvtáros, a Pék néni, a Fordítómester, a Fogadós, a Kovács, a Bájitalos és a Céhmester. Mindenki a saját házában dolgozik, menj be hozzájuk nyugodtan!", next: "b" },
       pa: { text: "Akkor jó szaladgálást! Itt leszek a szökőkútnál.", mood: "vidam", next: null },
     },
   },
@@ -78,13 +78,30 @@ export const DIALOGS = {
     start: "a",
     nodes: {
       a: { text: "*kling-klang* ...Hé! Vigyázz, forró a vas!", next: "b" },
-      b: { text: "Kovácsműhely. Itt készülnek a kardok, a patkók, meg minden, ami kemény.", choices: [
-        { label: "Segíthetek?", next: "munka" },
+      b: { text: "Kovácsműhely. Itt készülnek a vödrök, a patkók, a szerszámok, meg minden, ami kemény. Na, mi lesz?", choices: [
+        { label: "⚒️ Kovácsolok", action: "craft:kovacsmuhely" },
+        { label: "🛒 Vásárolok / eladok", action: "shop:kovacsmuhely" },
+        { label: "Hogyan kell?", next: "munka" },
         { label: "Csak bekukkantottam.", next: "pa" },
       ] },
-      munka: { text: "Kalapálás! Ütemre kell ütni, ahogy a vas izzik. Ha eltalálod a ritmust, jó penge lesz belőle. Később a kazamatában hasznát is veszed!", next: "hamar" },
-      hamar: { text: soon, next: null },
+      munka: { text: "Ércet és szenet veszel tőlem, az olvasztóban rudat csinálsz belőle. A rúdból kovácsolsz: hevíted a fújtatóval, kalapálod ütemre, aztán jókor vízbe mártod. Minél ügyesebb vagy, annál több csillagot ér a darab!", next: "munka2" },
+      munka2: { text: "Hogy mit csinálj? Nézz be a Céhházba: ott a megbízási tábla, a népek mindenfélét kérnek. Vödröt, patkót, szöget, kardot...", next: "b" },
       pa: { text: "Kukkants csak! De a tűzhöz ne nyúlj.", next: null },
+    },
+  },
+  bajitalos: {
+    start: "a",
+    nodes: {
+      a: { text: "Óóó, egy vásárló! Vagy... egy tanonc? Mindkettőnek örülök. Vigyázz, a lila üveg harap.", mood: "vidam", next: "b" },
+      b: { text: "Mit szeretnél?", choices: [
+        { label: "⚗️ Főzök", action: "craft:bajitalbolt" },
+        { label: "🛒 Vásárolok / eladok", action: "shop:bajitalbolt" },
+        { label: "Hogyan kell?", next: "munka" },
+        { label: "Csak nézelődöm.", next: "pa" },
+      ] },
+      munka: { text: "Először előkészíted a hozzávalókat: a kamillát szárítod, a csipkebogyót mozsárban őrlöd, a levendulát lepárlod. A kamillát a város virágairól, a csipkebogyót a bokrokról szedheted.", next: "munka2" },
+      munka2: { text: "Aztán jön a főzet: a recept arányában kell adagolni, és szépen elkeverni. Ha elrontod az arányt, az ital is gyengébb lesz.", next: "b" },
+      pa: { text: "Nézelődj csak! A lila üveget ne simogasd.", next: null },
     },
   },
   cehmester: {
@@ -92,11 +109,12 @@ export const DIALOGS = {
     nodes: {
       a: { text: "Üdv a Céhházban, {nev}. Itt gyűlnek a város kalandorai.", next: "b" },
       b: { text: "Küldetést keresel?", choices: [
-        { label: "Milyen küldetések lesznek?", next: "munka" },
+        { label: "📜 Megbízási tábla", action: "orders" },
+        { label: "Hogyan működik?", next: "munka" },
         { label: "Mi van a Céhház mögött?", next: "titok" },
         { label: "Majd visszajövök.", next: "pa" },
       ] },
-      munka: { text: "Napi feladatok a városban: segíts a Péknek, vigyél üzenetet a Könyvtárosnak, gyűjts valamit a tónál. Aki teljesíti, a céh jutalmat ad.", next: "hamar" },
+      munka: { text: "A város népe ide hozza a kéréseit: vödör a Pék néninek, patkó Gyuri gazdának, gyógyital a városőrnek. Elvállalod, elkészíted a Kovácsműhelyben vagy a Bájitalboltban, és itt leadod. A jutalom tallér és tapasztalat.", next: "b" },
       titok: { text: "...Egy lejárat. A kazamatába. De még le van zárva. Ha eljön az ideje, innen indulnak az expedíciók.", mood: "titokzatos", next: "b" },
       hamar: { text: soon, next: null },
       pa: { text: "A céh ajtaja nyitva áll.", next: null },

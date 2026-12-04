@@ -34,6 +34,75 @@
   #vnChoices button:hover { background: rgba(124,58,237,.5); }
   #vnMore { position: absolute; right: 16px; bottom: 10px; color: #c4b5fd; animation: blink 1s infinite; }
   @keyframes blink { 50% { opacity: .2; } }
+  /* pénz, táska, panel */
+  .hud { position: fixed; top: 10px; right: 10px; z-index: 5; display: flex; gap: 8px; }
+  .hud .chip, .hud button { background: rgba(10,10,20,.8); color: #fde68a; border: 1px solid rgba(255,255,255,.15); border-radius: 999px; padding: 6px 12px; font-size: 15px; font-weight: 700; }
+  .hud button { color: #fff; cursor: pointer; }
+  #gToast { position: fixed; top: 58px; left: 50%; transform: translateX(-50%) translateY(-20px); opacity: 0; transition: .25s; z-index: 30; background: #166534; color: #fff; padding: 8px 16px; border-radius: 10px; font-weight: 600; pointer-events: none; }
+  #gToast.show { opacity: 1; transform: translateX(-50%); }
+  #gToast.bad { background: #991b1b; }
+  #gPanel { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+  #gPanel[hidden] { display: none; }
+  .gp { width: min(620px, calc(100vw - 16px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column; background: #1c1410; border: 3px solid #a16207; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+  .gp header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 2px solid #3f2a14; font-weight: 800; font-size: 18px; color: #fde68a; }
+  .gp header button { background: none; border: 0; color: #fff; font-size: 22px; cursor: pointer; }
+  #gpBody { padding: 12px 14px; overflow-y: auto; }
+  .gi { image-rendering: pixelated; object-fit: contain; vertical-align: middle; }
+  .gmuted { color: #a8a29e; font-size: 14px; }
+  .dim { opacity: .25; }
+  .ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 10px; }
+  .gitem { position: relative; background: #2a1f17; border: 1px solid #4a3520; border-radius: 10px; padding: 8px 4px 6px; text-align: center; }
+  .gitem .n { position: absolute; top: 4px; right: 6px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
+  .gitem .q { display: block; color: #fbbf24; font-size: 12px; min-height: 14px; }
+  .gitem small { display: block; font-size: 11px; color: #d6d3d1; line-height: 1.2; }
+  .grow, .gorder { display: flex; align-items: center; gap: 10px; background: #2a1f17; border: 1px solid #4a3520; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+  .grow.locked { opacity: .5; }
+  .gorder.accepted { border-color: #ca8a04; }
+  .gname { flex: 1; min-width: 0; font-weight: 700; }
+  .gname small { display: block; font-weight: 400; color: #d6d3d1; font-size: 13px; margin-top: 2px; }
+  .gname small span { margin-right: 6px; white-space: nowrap; }
+  .gname .miss, .miss { color: #f87171; }
+  .okc { color: #4ade80 !important; }
+  .gstages { color: #a8a29e !important; }
+  .gprice { color: #fde68a; font-weight: 700; white-space: nowrap; }
+  .grow button, .gorder button, .gbtns button, .gtabs button { background: #7c3aed; color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .grow button:disabled, .gorder button:disabled { background: #44403c; color: #78716c; cursor: default; }
+  .gorder button.ghost { background: transparent; color: #a8a29e; padding: 8px 6px; }
+  .gface { width: 44px; height: 44px; image-rendering: pixelated; border-radius: 8px; border: 2px solid #4a3520; }
+  .gtabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .gtabs button { background: #3f2a14; }
+  .gtabs button.on { background: #7c3aed; }
+  .gskill { margin: 4px 0 8px; font-size: 14px; }
+  .gxp { height: 8px; background: #3f2a14; border-radius: 6px; overflow: hidden; margin: 4px 0 2px; }
+  .gxp span { display: block; height: 100%; background: linear-gradient(90deg, #a855f7, #f59e0b); }
+  .gskill small { color: #a8a29e; }
+  .gresult { text-align: center; padding: 10px 0; }
+  .gresult h3 { margin: 8px 0 4px; }
+  .gstars { color: #fbbf24; font-size: 28px; letter-spacing: 4px; }
+  .gbtns { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+  #gpBody h4 { margin: 10px 0 6px; color: #fde68a; }
+  /* mini-játékok */
+  .mg-title { font-weight: 800; color: #fde68a; font-size: 18px; }
+  .mg-help { color: #d6d3d1; margin: 6px 0 14px; }
+  .mg-area { min-height: 90px; transition: background .1s; border-radius: 10px; }
+  .mg-area.mg-flash { animation: mgflash .25s; }
+  @keyframes mgflash { 0% { background: rgba(253,224,71,.35); } 100% { background: transparent; } }
+  .mg-bar { position: relative; height: 34px; background: #0c0a09; border: 2px solid #57534e; border-radius: 10px; overflow: hidden; }
+  .mg-zone { position: absolute; top: 0; bottom: 0; background: rgba(74,222,128,.35); border-left: 2px solid #4ade80; border-right: 2px solid #4ade80; }
+  .mg-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #f97316; opacity: .9; }
+  .mg-mark { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 8px #fff; border-radius: 3px; }
+  .mg-hits { text-align: center; font-size: 22px; min-height: 32px; margin-top: 10px; }
+  .mg-score { text-align: center; font-size: 18px; margin-top: 12px; color: #fde68a; }
+  .mg-ctl { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .mg-big, .mg-start { width: 100%; padding: 18px; font-size: 20px; font-weight: 800; border: 0; border-radius: 12px; background: #ea580c; color: #fff; cursor: pointer; touch-action: manipulation; user-select: none; }
+  .mg-start { background: #7c3aed; }
+  .mg-big:active { transform: scale(.97); }
+  .mg-adds { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mg-adds .mg-big { flex: 1; }
+  .mg-add { flex: 1 1 40%; padding: 12px; font-size: 15px; border: 1px solid #57534e; border-radius: 10px; background: #292524; color: #fff; cursor: pointer; }
+  .mg-ratio { text-align: center; }
+  .mg-comp { display: flex; height: 26px; border-radius: 8px; overflow: hidden; background: #0c0a09; border: 2px solid #57534e; }
+  .mg-comp span { display: block; height: 100%; }
   .help { position: fixed; right: 10px; bottom: 10px; z-index: 5; font-size: 12px; color: #cbd5e1; background: rgba(10,10,20,.6); padding: 6px 10px; border-radius: 8px; }
   @media (max-width: 700px) { .help { display: none; } }
 </style>
@@ -45,13 +114,16 @@
   <span class="chip title" id="gPlace">🍆 Padlizsán-város</span>
   <span class="chip" id="gCount">…</span>
 </div>
+<div class="hud"><span class="chip">🪙 <span id="gCoins">–</span></span><button type="button" id="gBagBtn">🎒 Táska</button></div>
+<div id="gToast"></div>
+<div id="gPanel" hidden><div class="gp"><header><span id="gpTitle"></span><button type="button" id="gpClose" aria-label="Bezárás">✕</button></header><div id="gpBody"></div></div></div>
 <div id="gStatus" hidden></div>
 <div id="gLog"></div>
 <form id="gSayForm" autocomplete="off">
   <input id="gSay" maxlength="120" placeholder="Írj valamit a többieknek… (Enter)">
   <button type="submit">➤</button>
 </form>
-<div class="help">Mozgás: nyilak / WASD vagy koppintás · Házba: koppints a házra · Beszélgetés: 💬 szereplő vagy szóköz</div>
+<div class="help">Mozgás: nyilak / WASD vagy koppintás · Házba: koppints a házra · Beszélgetés: 💬 vagy szóköz · Táska: I</div>
 <div id="vn" hidden>
   <div class="vn-portrait"><img id="vnImg" alt="" hidden></div>
   <div class="vn-box">
@@ -61,6 +133,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261204d"></script>
+<script type="module" src="/js/game/town.js?v=20261205a"></script>
 </body>
 </html>

@@ -36,6 +36,7 @@ const HOUSES = [
   { x: 37, y: 6,  sprite: [304, 0, 64, 48], door: 2, name: "Fogadó", id: "fogado" },
   { x: 5,  y: 24, sprite: [368, 0, 48, 48], door: 1, name: "Kovácsműhely", id: "kovacsmuhely" },
   { x: 35, y: 24, sprite: [0, 0, 64, 48],   door: 1, name: "Céhház", id: "cehhaz" },
+  { x: 10, y: 23, sprite: [64, 0, 64, 48],  door: 1, name: "Bájitalbolt", id: "bajitalbolt" },
 ];
 for (const hs of HOUSES) {
   hs.w = hs.sprite[2] / 16; hs.h = hs.sprite[3] / 16;
@@ -118,6 +119,10 @@ const ROOM_DEFS = {
       [1, 1, E.CRATE], [2, 1, E.CRATE], [1, 2, E.CRATE], [10, 1, E.CRATE], [11, 1, E.CRATE], [11, 2, E.CRATE],
       [11, 5, E.CHEST], [1, 6, E.POT], [5, 4, E.TABLE], [7, 4, E.TABLE]],
     npc: { id: "kovacs", name: "Kovács", x: 6, y: 3, sprite: "Villager2", color: "#78716c" } },
+  bajitalbolt: { wall: "light", floor: "tan", items: [
+      [1, 1, E.WIDESHELF], [3, 1, E.WIDESHELF], [9, 1, E.BIGSHELF], [11, 1, E.PLANT], [5, 4, E.LONGTABLE],
+      [3, 4, E.POT], [9, 4, E.POT], [1, 6, E.PLANT], [11, 6, E.CHEST]],
+    npc: { id: "bajitalos", name: "Bájitalos", x: 6, y: 3, sprite: "SorcererOrange", color: "#c026d3" } },
   cehhaz: { wall: "green", floor: "green", items: [
       [1, 1, E.DRESSER], [10, 1, E.BIGSHELF], [5, 4, E.LONGTABLE], [5, 5, E.CHAIR], [7, 5, E.CHAIR], [1, 6, E.PLANT], [11, 6, E.PLANT]],
     npc: { id: "cehmester", name: "Céhmester", x: 6, y: 3, sprite: "Inspector", color: "#0f766e" } },

@@ -1,8 +1,9 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS } from "./town-map.js?v=20261204d";
-import { DIALOGS } from "./dialogs.js?v=20261204d";
+import { TOWN, MAPS } from "./town-map.js?v=20261205a";
+import { DIALOGS } from "./dialogs.js?v=20261205a";
+import { runAction, panelOpen, gather, loadState } from "./ui.js?v=20261205a";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -126,7 +127,7 @@ let path = [], talkAfter = null;
 const keys = [];
 let dialogOpen = false, ws = null, stopReconnect = false;
 let scale = 3, camX = 0, camY = 0, myBubble = null, mapReady = false;
-let cur = TOWN, portalAfter = null, waitPortal = 0;
+let cur = TOWN, portalAfter = null, waitPortal = 0, gatherAfter = null;
 ready.then(() => { mapReady = true; });
 
 /* ── Méretezés ── */
@@ -155,6 +156,7 @@ function connect() {
       me = { ...m.you }; myAnim = null; path = []; talkAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
       $("gPlace").textContent = cur.kind === "town" ? "🍆 Padlizsán-város" : `🏠 ${cur.name}`;
+      if (m.t === "g:welcome") loadState();
       updateCount();
     }
     else if (m.t === "g:join") { addOther(m.p); updateCount(); log(`${m.p.name} ${cur.kind === "town" ? "megérkezett" : "bejött"}.`, true); }
@@ -242,7 +244,7 @@ function portalFor(tx, ty) {
 }
 
 function update(now) {
-  if (!me || dialogOpen) return;
+  if (!me || dialogOpen || panelOpen()) { keys.length = 0; return; }
   if (myAnim && now - myAnim.t0 < STEP_MS) return;
   myAnim = null;
   const k = keys[keys.length - 1];
@@ -257,6 +259,10 @@ function update(now) {
     const n = talkAfter; talkAfter = null;
     if (canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); }
   }
+  if (gatherAfter) {
+    const [gx, gy] = gatherAfter; gatherAfter = null;
+    if (Math.abs(gx - me.x) + Math.abs(gy - me.y) <= 1) gather(gx, gy);
+  }
   if (portalAfter) {
     const [px, py] = portalAfter; portalAfter = null;
     if (Math.abs(px - me.x) + Math.abs(py - me.y) === 1) tryStep(dirTo(px, py));
@@ -266,7 +272,7 @@ function update(now) {
 /* ── Bevitel ── */
 const KEYMAP = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
 addEventListener("keydown", e => {
-  if (document.activeElement === $("gSay")) return;
+  if (document.activeElement === $("gSay") || panelOpen()) return;
   if (dialogOpen) { if (e.code === "Space" || e.code === "Enter" || e.code === "KeyE") { e.preventDefault(); advance(); } return; }
   const d = KEYMAP[e.code];
   if (d) { e.preventDefault(); if (!keys.includes(d)) keys.push(d); return; }
@@ -287,6 +293,14 @@ cv.addEventListener("pointerdown", e => {
   const tx = Math.floor((e.clientX * dpr + camX) / (T * scale)), ty = Math.floor((e.clientY * dpr + camY) / (T * scale));
   const n = npcAtTile(tx, ty);
   if (n && canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); return; }
+  // virág / bokor a városban: szedés (mellette állva azonnal, különben odamegy)
+  const gc = cur.kind === "town" && cur.grid[ty]?.[tx];
+  if (gc === "f" || gc === "n") {
+    gatherAfter = [tx, ty]; talkAfter = null; portalAfter = null;
+    if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 1) { gatherAfter = null; me.dir = tx === me.x && ty === me.y ? me.dir : dirTo(tx, ty); gather(tx, ty); path = []; return; }
+    path = gc === "f" ? findPath(tx, ty) : findPath(tx, ty);
+    return;
+  }
   const pt = !n && portalFor(tx, ty);
   if (pt) {
     path = findPath(pt[0], pt[1]);
@@ -346,7 +360,7 @@ function finishTyping() {
   if (ch) {
     for (const c of ch) {
       const b = document.createElement("button"); b.type = "button"; b.textContent = c.label;
-      b.addEventListener("click", ev => { ev.stopPropagation(); showNode(c.next); });
+      b.addEventListener("click", ev => { ev.stopPropagation(); if (c.action) { closeDialog(); runAction(c.action); } else showNode(c.next); });
       $("vnChoices").appendChild(b);
     }
   } else $("vnMore").hidden = false;

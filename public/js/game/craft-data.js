@@ -1,0 +1,123 @@
+/* ── Padlizsán-város: tárgyak, receptek, boltok, megrendelők (a szerver és a böngésző is ezt használja) ──
+   Pénz: tallér (csak a játékon belül; az oldal pontjaihoz nem kapcsolódik).
+   Minőség (q): 0 = nyersanyag, 1–3 = elkészített tárgy csillagai.
+   Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
+   A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
+
+export const ITEMS = {
+  // ── kovács nyersanyagok
+  vaserc:   { name: "Vasérc",   icon: "rock.png", value: 4 },
+  rezerc:   { name: "Rézérc",   icon: "rock.png", filter: "sepia(1) saturate(4) hue-rotate(-20deg)", value: 5 },
+  szen:     { name: "Szén",     icon: "rock.png", filter: "brightness(.35)", value: 2 },
+  fa:       { name: "Fa",       icon: "log.png", value: 3 },
+  vasrud:   { name: "Vasrúd",   icon: "bar-iron.png", value: 12 },
+  rezrud:   { name: "Rézrúd",   icon: "bar-copper.png", value: 14 },
+  // ── kovács termékek
+  szog:     { name: "Szög",     icon: "nail.png", value: 3 },
+  patko:    { name: "Patkó",    icon: "horseshoe.png", value: 18 },
+  kulcs:    { name: "Kulcs",    icon: "key.png", value: 16 },
+  kes:      { name: "Kés",      icon: "knife.png", value: 24 },
+  vodor:    { name: "Vödör",    icon: "bucket.png", value: 30 },
+  kapa:     { name: "Kapa",     icon: "hoe.png", value: 28 },
+  aso:      { name: "Ásó",      icon: "shovel.png", value: 30 },
+  sarlo:    { name: "Sarló",    icon: "sickle.png", value: 26 },
+  balta:    { name: "Balta",    icon: "axe.png", value: 34 },
+  kalapacs: { name: "Kalapács", icon: "hammer.png", value: 32 },
+  csakany:  { name: "Csákány",  icon: "pickaxe.png", value: 38 },
+  kard:     { name: "Kard",     icon: "sword.png", value: 55 },
+  pajzs:    { name: "Pajzs",    icon: "shield.png", value: 60 },
+  ust:      { name: "Rézüst",   icon: "cauldron.png", filter: "sepia(1) saturate(3) hue-rotate(-25deg)", value: 50 },
+  locsolo:  { name: "Locsolókanna", icon: "wateringcan.png", filter: "sepia(1) saturate(3) hue-rotate(-25deg)", value: 42 },
+  // ── bájital-alapanyagok
+  kamilla:     { name: "Kamilla",     icon: "clover.png", value: 2, gather: true },
+  csipkebogyo: { name: "Csipkebogyó", icon: "berry.png", value: 2, gather: true },
+  levendula:   { name: "Levendula",   icon: "grass.png", filter: "hue-rotate(160deg) saturate(1.4)", value: 4 },
+  csalan:      { name: "Csalán",      icon: "leaf.png", value: 2 },
+  mez:         { name: "Méz",         icon: "honey.png", value: 6 },
+  forrasviz:   { name: "Forrásvíz",   icon: "pot-water.png", value: 2 },
+  uvegcse:     { name: "Üvegcse",     icon: "pot-empty.png", value: 3 },
+  // ── feldolgozott alapanyagok
+  szaritott_kamilla: { name: "Szárított kamilla", icon: "clover.png", filter: "sepia(.9) saturate(1.6)", value: 6 },
+  szaritott_csalan:  { name: "Szárított csalán",  icon: "leaf.png", filter: "sepia(.9) saturate(1.4)", value: 5 },
+  orolt_csipke:      { name: "Őrölt csipkebogyó", icon: "berry.png", filter: "brightness(.75) saturate(1.5)", value: 6 },
+  levendulaparlat:   { name: "Levendulapárlat",   icon: "pot-water.png", filter: "hue-rotate(60deg) saturate(2)", value: 14 },
+  // ── bájitalok
+  gyogyital:    { name: "Gyógyital",            icon: "pot-life.png", value: 26 },
+  energiaital:  { name: "Energiaital",          icon: "pot-milk.png", filter: "sepia(1) saturate(5) hue-rotate(5deg)", value: 28 },
+  erosito:      { name: "Erősítő főzet",        icon: "pot-life.png", filter: "hue-rotate(100deg)", value: 32 },
+  tisztanlatas: { name: "Tisztánlátás főzete",  icon: "pot-water.png", filter: "hue-rotate(200deg) saturate(2)", value: 45 },
+  szerencse:    { name: "Szerencsefőzet",       icon: "pot-milk.png", filter: "sepia(1) saturate(6) hue-rotate(30deg)", value: 70 },
+};
+
+/* Receptek. station: hol készül (a szoba azonosítója); stages: a mini-játékok sorrendje;
+   mix: keveréskor a célarány (az összetevők sorrendjében); lvl: szükséges szakmai szint; xp: tapasztalat. */
+export const RECIPES = {
+  // ── Kovácsműhely
+  vasrud:   { station: "kovacsmuhely", in: { vaserc: 2, szen: 1 }, out: 1, stages: ["heat"], lvl: 1, xp: 4, title: "Vas olvasztása" },
+  rezrud:   { station: "kovacsmuhely", in: { rezerc: 2, szen: 1 }, out: 1, stages: ["heat"], lvl: 1, xp: 4, title: "Réz olvasztása" },
+  szog:     { station: "kovacsmuhely", in: { vasrud: 1 }, out: 8, stages: ["heat", "hammer"], lvl: 1, xp: 6 },
+  patko:    { station: "kovacsmuhely", in: { vasrud: 1 }, out: 1, stages: ["heat", "hammer", "quench"], lvl: 1, xp: 8 },
+  kulcs:    { station: "kovacsmuhely", in: { vasrud: 1 }, out: 1, stages: ["heat", "hammer"], lvl: 1, xp: 7 },
+  kes:      { station: "kovacsmuhely", in: { vasrud: 1, fa: 1 }, out: 1, stages: ["heat", "hammer", "quench"], lvl: 2, xp: 10 },
+  vodor:    { station: "kovacsmuhely", in: { vasrud: 2 }, out: 1, stages: ["heat", "hammer", "hammer"], lvl: 2, xp: 12 },
+  kapa:     { station: "kovacsmuhely", in: { vasrud: 1, fa: 2 }, out: 1, stages: ["heat", "hammer", "quench"], lvl: 2, xp: 11 },
+  sarlo:    { station: "kovacsmuhely", in: { vasrud: 1, fa: 1 }, out: 1, stages: ["heat", "hammer", "quench"], lvl: 2, xp: 11 },
+  aso:      { station: "kovacsmuhely", in: { vasrud: 2, fa: 1 }, out: 1, stages: ["heat", "hammer", "quench"], lvl: 3, xp: 13 },
+  kalapacs: { station: "kovacsmuhely", in: { vasrud: 2, fa: 1 }, out: 1, stages: ["heat", "hammer", "quench"], lvl: 3, xp: 14 },
+  balta:    { station: "kovacsmuhely", in: { vasrud: 2, fa: 1 }, out: 1, stages: ["heat", "hammer", "quench"], lvl: 3, xp: 14 },
+  ust:      { station: "kovacsmuhely", in: { rezrud: 3 }, out: 1, stages: ["heat", "hammer", "hammer"], lvl: 3, xp: 16 },
+  locsolo:  { station: "kovacsmuhely", in: { rezrud: 2, vasrud: 1 }, out: 1, stages: ["heat", "hammer", "hammer"], lvl: 3, xp: 15 },
+  csakany:  { station: "kovacsmuhely", in: { vasrud: 3, fa: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "quench"], lvl: 4, xp: 18 },
+  kard:     { station: "kovacsmuhely", in: { vasrud: 4, fa: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "quench"], lvl: 5, xp: 24 },
+  pajzs:    { station: "kovacsmuhely", in: { vasrud: 3, fa: 2, rezrud: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "quench"], lvl: 5, xp: 26 },
+  // ── Bájitalbolt: feldolgozás
+  szaritott_kamilla: { station: "bajitalbolt", in: { kamilla: 3 }, out: 1, stages: ["dry"], lvl: 1, xp: 3, title: "Kamilla szárítása" },
+  szaritott_csalan:  { station: "bajitalbolt", in: { csalan: 3 }, out: 1, stages: ["dry"], lvl: 1, xp: 3, title: "Csalán szárítása" },
+  orolt_csipke:      { station: "bajitalbolt", in: { csipkebogyo: 3 }, out: 1, stages: ["grind"], lvl: 1, xp: 3, title: "Csipkebogyó őrlése" },
+  levendulaparlat:   { station: "bajitalbolt", in: { levendula: 3, forrasviz: 1 }, out: 1, stages: ["distill"], lvl: 2, xp: 7, title: "Levendula lepárlása" },
+  // ── Bájitalbolt: főzetek (keverés célaránnyal)
+  gyogyital:    { station: "bajitalbolt", in: { szaritott_kamilla: 2, forrasviz: 1, uvegcse: 1 }, out: 1, stages: ["mix"],
+                  mix: { szaritott_kamilla: 2, forrasviz: 1 }, lvl: 1, xp: 8 },
+  energiaital:  { station: "bajitalbolt", in: { orolt_csipke: 2, mez: 1, uvegcse: 1 }, out: 1, stages: ["mix"],
+                  mix: { orolt_csipke: 3, mez: 1 }, lvl: 2, xp: 9 },
+  erosito:      { station: "bajitalbolt", in: { szaritott_csalan: 2, orolt_csipke: 1, forrasviz: 1, uvegcse: 1 }, out: 1, stages: ["grind", "mix"],
+                  mix: { szaritott_csalan: 2, orolt_csipke: 1, forrasviz: 2 }, lvl: 2, xp: 11 },
+  tisztanlatas: { station: "bajitalbolt", in: { levendulaparlat: 1, szaritott_kamilla: 1, uvegcse: 1 }, out: 1, stages: ["mix", "distill"],
+                  mix: { levendulaparlat: 3, szaritott_kamilla: 2 }, lvl: 3, xp: 15 },
+  szerencse:    { station: "bajitalbolt", in: { levendulaparlat: 1, orolt_csipke: 1, mez: 1, uvegcse: 1 }, out: 1, stages: ["grind", "mix", "distill"],
+                  mix: { levendulaparlat: 2, orolt_csipke: 1, mez: 1 }, lvl: 4, xp: 22 },
+};
+
+/* Boltok: mit lehet venni (ár = érték × felár) és eladni (érték × 0,5–0,9 a minőségtől függően) */
+export const SHOPS = {
+  kovacsmuhely: { npc: "kovacs", buy: ["vaserc", "rezerc", "szen", "fa"], markup: 1 },
+  bajitalbolt:  { npc: "bajitalos", buy: ["levendula", "csalan", "mez", "forrasviz", "uvegcse", "kamilla", "csipkebogyo", "gyogyital", "energiaital"], markup: 1.6 },
+};
+export const buyPrice = (shopId, item) => Math.max(1, Math.round(ITEMS[item].value * (ITEMS[item].gather || RECIPES[item] ? SHOPS[shopId].markup : 1)));
+export const sellPrice = (item, q) => Math.max(1, Math.floor(ITEMS[item].value * (q ? 0.5 + 0.13 * q : 0.5)));
+
+/* Megbízók a Céhházban: kinek mi kell */
+export const GIVERS = {
+  pek:           { name: "Pék néni",      sprite: "OldWoman",  wants: ["vodor", "szog", "kes", "energiaital", "gyogyital"] },
+  fogados:       { name: "Fogadós",       sprite: "Monk",      wants: ["ust", "kes", "vodor", "gyogyital", "energiaital"] },
+  konyvtaros:    { name: "Könyvtáros",    sprite: "Master",    wants: ["kulcs", "szog", "tisztanlatas", "locsolo"] },
+  forditomester: { name: "Fordítómester", sprite: "OldMan2",   wants: ["energiaital", "kulcs", "tisztanlatas", "kes"] },
+  gazda:         { name: "Gyuri gazda",   sprite: "Villager",  wants: ["patko", "kapa", "vodor", "sarlo", "aso", "locsolo"] },
+  orseg:         { name: "Bence, a városőr", sprite: "Villager3", wants: ["kard", "pajzs", "gyogyital", "erosito"] },
+  banyasz:       { name: "Misi, a bányász", sprite: "Villager5", wants: ["csakany", "kalapacs", "gyogyital", "energiaital", "erosito"] },
+  kertesz:       { name: "Rozi, a kertész", sprite: "Woman",   wants: ["locsolo", "kapa", "sarlo", "szaritott_kamilla", "erosito"] },
+  favago:        { name: "Laci, a favágó", sprite: "Boy",      wants: ["balta", "kes", "erosito", "energiaital"] },
+  kalandor:      { name: "Vándor kalandor", sprite: "Princess", wants: ["kard", "pajzs", "szerencse", "tisztanlatas", "gyogyital"] },
+};
+
+/* Szint a tapasztalatból: 1. szint 0 XP, 2. → 40, 3. → 120, 4. → 240, 5. → 400 … */
+export const levelOf = xp => Math.floor((1 + Math.sqrt(1 + xp / 5)) / 2);
+export const xpForLevel = l => 20 * (l - 1) * l;
+export const skillOf = item => RECIPES[item]?.station === "bajitalbolt" ? "alch" : "smith";
+
+/* Mini-játék eredmények (0–100) → minőség: 85+ → 3★, 60+ → 2★, 25+ → 1★, alatta elrontva */
+export function qualityOf(scores) {
+  const avg = scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length);
+  return avg >= 85 ? 3 : avg >= 60 ? 2 : avg >= 25 ? 1 : 0;
+}
+export const STAGE_NAMES = { heat: "Hevítés", hammer: "Kalapálás", quench: "Edzés", grind: "Őrlés", dry: "Szárítás", mix: "Keverés", distill: "Lepárlás" };

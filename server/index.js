@@ -12,6 +12,7 @@ import { securityMonitor } from "./middleware/security-monitor.js";
 import { getClientIp, isInternalIp } from "./lib/client-ip.js";
 import { logSecurityEvent } from "./lib/security-log.js";
 import userRoutes from "./routes/user.js";
+import gameRoutes from "./routes/game.js";
 import { activityTracker } from "./middleware/activity.js";
 import { sessionRefresh } from "./middleware/session-refresh.js";
 import { billingAddressGate } from "./middleware/billingAddressGate.js";
@@ -265,6 +266,7 @@ app.use(activityTracker);
 /* ===== API ROUTES ===== */
 app.use("/api", sessionRefresh);
 app.use("/api", billingAddressGate);
+app.use("/api/game", gameRoutes);   // Padlizsán-város (2026-12-04)
 app.use("/api", routes);
 app.use("/api/user", userRoutes);
 app.use("/uploads", express.static("uploads"));

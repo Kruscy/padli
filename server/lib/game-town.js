@@ -102,3 +102,8 @@ setInterval(() => {
 }, 100).unref();
 
 export const gameStats = () => ({ players: players.size });
+/* A REST-műveletek (bolt, készítés, gyűjtés) ehhez ellenőrzik, hol áll a játékos */
+export function wherePlayer(userId) {
+  for (const p of players.values()) if (p.id === userId) return { map: p.map, x: p.x, y: p.y };
+  return null;
+}
