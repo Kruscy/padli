@@ -1,6 +1,7 @@
 /* ── Padlizsán-város felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, STAGE_NAMES } from "./craft-data.js?v=20261205a";
 import { runStages } from "./minigames.js?v=20261205a";
+import { GENDERS, RACES, CLASSES } from "./avatar-data.js?v=20261205d";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -30,17 +31,23 @@ function hud() {
   $("gCoins").textContent = S.coins;
 }
 export async function loadState() { try { await api("state"); } catch (e) { /* nem engedélyezett vagy nincs kapcsolat */ } }
+export const myAvatar = () => S?.avatar || null;
+/* Első belépéskor: karakterkészítő */
+export async function ensureCharacter() {
+  await loadState();
+  if (S && !S.avatar) openCreator({ first: true });
+}
 
 /* ── Panel ── */
 function panel(title, body) {
   $("gpTitle").innerHTML = title;
-  $("gpBody").innerHTML = ""; $("gpBody").onclick = null;
+  $("gpBody").innerHTML = ""; $("gpBody").onclick = null; $("gpClose").hidden = false;
   if (typeof body === "string") $("gpBody").innerHTML = body; else if (body) $("gpBody").appendChild(body);
   $("gPanel").hidden = false;
   return $("gpBody");
 }
 export const panelOpen = () => !$("gPanel").hidden;
-export function closePanel() { if (busy) return; $("gPanel").hidden = true; }
+export function closePanel() { if (busy || $("gpClose").hidden) return; $("gPanel").hidden = true; }
 $("gpClose").addEventListener("click", closePanel);
 $("gBagBtn").addEventListener("click", () => openBag());
 
@@ -114,8 +121,9 @@ export async function openCraft(station) {
     const id = b.dataset.craft;
     try {
       const { token, stages } = await api("craft/start", { recipe: id });
-      busy = true; $("gpClose").hidden = true;
+      busy = true;
       const box = panel(`${icon(id, 24)} ${esc(RECIPES[id].title || ITEMS[id].name)}`, "");
+      $("gpClose").hidden = true;
       box.classList.add("mg");
       const scores = await runStages(box, RECIPES[id], stages);
       const j = await api("craft/finish", { token, scores });
@@ -178,6 +186,90 @@ export async function gather(x, y) {
   catch (err) { toast(err.message, true); }
 }
 
+/* ── Karakterkészítő és Borbély ──
+   Lépések: nem → faj → kaszt → portré. Az első választás ingyenes, később a Borbélynál 25 tallér. */
+export async function openCreator({ first = false, barber = false } = {}) {
+  await loadState(); if (!S) return;
+  const cur = S.avatar || {};
+  const sel = { gender: cur.gender || null, race: cur.race || null, cls: cur.class || null };
+  let step = barber && cur.gender ? "pick" : "gender";
+  const cards = (obj, key) => Object.entries(obj).map(([k, v]) => `<button type="button" class="gcard ${sel[key] === k ? "on" : ""}" data-k="${k}"><b>${esc(v.name)}</b>${v.desc ? `<small>${esc(v.desc)}</small>` : ""}</button>`).join("");
+  const crumbs = () => `<div class="gcrumbs">${[["gender", GENDERS[sel.gender]?.name || "Nem"], ["race", RACES[sel.race]?.name || "Faj"], ["cls", CLASSES[sel.cls]?.name || "Kaszt"], ["pick", "Megjelenés"]]
+    .map(([k, l]) => `<button type="button" data-step="${k}" class="${k === step ? "on" : ""}" ${k !== "gender" && !sel[k === "pick" ? "cls" : k === "cls" ? "race" : "gender"] ? "disabled" : ""}>${esc(l)}</button>`).join("<span>›</span>")}</div>`;
+  const render = async () => {
+    const title = first ? "✨ Ki vagy te, vándor?" : barber ? "💇 Borbély" : "✨ Karakter";
+    let html = crumbs();
+    if (step === "gender") html += `<p class="gmuted">Válaszd ki a karaktered nemét.</p><div class="gcards">${cards(GENDERS, "gender")}</div>`;
+    else if (step === "race") html += `<p class="gmuted">Melyik népből származol?</p><div class="gcards">${cards(RACES, "race")}</div>`;
+    else if (step === "cls") html += `<p class="gmuted">Mihez értesz a legjobban?</p><div class="gcards">${cards(CLASSES, "cls")}</div>`;
+    else html += `<div id="gPick"><p class="gmuted">Képek betöltése…</p></div>`;
+    if (barber && !first) html += `<p class="gmuted">A megjelenés váltása 25 tallér. 🪙 ${S.coins}</p>`;
+    panel(title, html);
+    const body = $("gpBody");
+    if (first) $("gpClose").hidden = true;
+    body.onclick = async e => {
+      const st = e.target.closest("[data-step]"); if (st && !st.disabled) { step = st.dataset.step; return render(); }
+      const c = e.target.closest(".gcard"); if (c) {
+        const key = step === "cls" ? "cls" : step;
+        sel[key] = c.dataset.k;
+        if (step === "gender") step = "race"; else if (step === "race") step = "cls"; else step = "pick";
+        return render();
+      }
+      const p = e.target.closest("[data-art]"); if (p) {
+        try {
+          const j = await api("avatar/choose", { art_id: +p.dataset.art });
+          $("gpClose").hidden = false;
+          toast(j.msg || "Kész!");
+          closePanel(); onAvatarChange?.();
+        } catch (err) { toast(err.message, true); }
+      }
+    };
+    if (step === "pick") {
+      try {
+        const r = await fetch(`/api/game/avatar/options?race=${sel.race}&class=${sel.cls}&gender=${sel.gender}`).then(x => x.json());
+        const box = $("gPick"); if (!box) return;
+        box.innerHTML = r.options.length
+          ? `<p class="gmuted">Válassz megjelenést! ${r.done < r.total ? `(Még készülnek újak: ${r.done}/${r.total})` : ""}</p>
+             <div class="gportraits">${r.options.map(o => `<button type="button" class="gport ${o.id === cur.art_id ? "on" : ""}" data-art="${o.id}"><img src="/assets/game/${o.file}" alt="" loading="lazy">${o.kind === "custom" ? "<span>saját</span>" : ""}</button>`).join("")}</div>`
+          : `<p class="gmuted">Ehhez a párosításhoz még készülnek a képek (${r.done}/${r.total}). Válassz egy másikat, vagy nézz vissza kicsit később!</p>`;
+      } catch { $("gPick").innerHTML = '<p class="gmuted">Nem sikerült betölteni.</p>'; }
+    }
+  };
+  render();
+}
+let onAvatarChange = null;
+export const setAvatarChangeHandler = fn => { onAvatarChange = fn; };
+
+/* Saját fotóból avatar: feltöltés → a képkészítő gépen készül el, Ascyra értesítést kap */
+export async function openPhotoRequest() {
+  await loadState(); if (!S) return;
+  if (S.avatarRequestPending) return panel("📷 Saját avatar", `<p>Már készül egy avatarod a feltöltött képedből. Ha elkészül, értesítést kapsz, és itt a Borbélynál választhatsz közülük.</p>`);
+  const opt = o => Object.entries(o).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("");
+  const a = S.avatar || {};
+  panel("📷 Saját avatar fotóból", `<p class="gmuted">Tölts fel egy képet magadról (vagy egy figuráról), és rajzolunk belőle egy anime-portrét a választott fajjal és kaszttal. Nem azonnal készül el: amint lehet, megcsináljuk, és értesítünk.</p>
+    <form id="gPhotoForm" class="gform">
+      <label>Kép <input type="file" name="photo" accept="image/*" required></label>
+      <label>Nem <select name="gender">${opt(GENDERS)}</select></label>
+      <label>Faj <select name="race">${opt(RACES)}</select></label>
+      <label>Kaszt <select name="class">${opt(CLASSES)}</select></label>
+      <label>Megjegyzés (nem kötelező) <input type="text" name="note" maxlength="200" placeholder="pl. legyen hosszú a hajam"></label>
+      <label class="gcheck"><input type="checkbox" name="consent" value="1" required> A kép rólam készült, vagy van engedélyem a használatára, és elmúltam 18 éves.</label>
+      <button type="submit">Feltöltöm</button>
+    </form>`);
+  const f = $("gPhotoForm");
+  for (const k of ["gender", "race", "class"]) if (a[k]) f.elements[k].value = a[k];
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(f);
+    const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = "Feltöltés…";
+    try {
+      const r = await fetch("/api/game/avatar/request", { method: "POST", body: fd });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || "Hiba történt.");
+      S = j; hud(); toast(j.msg || "Elküldve!"); closePanel();
+    } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "Feltöltöm"; }
+  };
+}
+
 /* A párbeszéd-választások műveletei */
 export function runAction(action) {
   const [kind, arg] = action.split(":");
@@ -185,5 +277,7 @@ export function runAction(action) {
   else if (kind === "craft") openCraft(arg);
   else if (kind === "orders") openOrders();
   else if (kind === "bag") openBag();
+  else if (kind === "look") openCreator({ barber: true });
+  else if (kind === "photo") openPhotoRequest();
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); });

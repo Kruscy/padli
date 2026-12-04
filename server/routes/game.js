@@ -5,9 +5,14 @@
    időt is nézi (nem lehet azonnal „kész” jelentést küldeni). Csak játékbeli pénz, az oldal pontjait nem érinti. */
 import express from "express";
 import crypto from "crypto";
+import fs from "fs";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
-import { gameAllowed, wherePlayer } from "../lib/game-town.js";
+import { gameAllowed, wherePlayer, setLook } from "../lib/game-town.js";
+import multer from "multer";
+import sharp from "sharp";
+import { makeSprite } from "../lib/pixel-avatar.js";
+import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG } from "../../public/js/game/avatar-data.js";
 import { MAPS } from "../../public/js/game/town-map.js";
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf } from "../../public/js/game/craft-data.js";
 
@@ -89,7 +94,13 @@ async function state(c, pl) {
                                           WHERE user_id = $1 AND status IN ('offer','accepted') ORDER BY status DESC, id`, [pl.user_id]);
   const { rows: cool } = await c.query(`SELECT spot FROM game_gather WHERE user_id = $1 AND at > now() - make_interval(mins => $2)`, [pl.user_id, GATHER_COOLDOWN_MIN]);
   const { rows: [{ done }] } = await c.query(`SELECT count(*)::int done FROM game_orders WHERE user_id = $1 AND status = 'done'`, [pl.user_id]);
-  return { coins: pl.coins, smith: { xp: pl.smith_xp, lvl: levelOf(pl.smith_xp) }, alch: { xp: pl.alch_xp, lvl: levelOf(pl.alch_xp) },
+  let avatar = null;
+  if (pl.avatar_art_id) {
+    const { rows: [a] } = await c.query(`SELECT id, file FROM game_art WHERE id = $1`, [pl.avatar_art_id]);
+    avatar = { race: pl.race, class: pl.class, gender: pl.gender, art_id: pl.avatar_art_id, file: a?.file || null, sprite: pl.sprite_file, changes: pl.looks_changed };
+  }
+  const { rows: [{ pend }] } = await c.query(`SELECT count(*)::int pend FROM avatar_requests WHERE user_id = $1 AND status = 'pending'`, [pl.user_id]);
+  return { coins: pl.coins, avatar, avatarRequestPending: pend > 0, smith: { xp: pl.smith_xp, lvl: levelOf(pl.smith_xp) }, alch: { xp: pl.alch_xp, lvl: levelOf(pl.alch_xp) },
            items, orders, ordersDone: done, gathered: cool.map(r => r.spot) };
 }
 
@@ -229,6 +240,80 @@ router.post("/orders/deliver", handle((req, uid) => {
     pl.coins += o.reward; pl[col] += o.xp;
     return { ...(await state(c, pl)), msg: `${GIVERS[o.giver]?.name || "A megbízó"} hálás! +${o.reward} tallér, +${o.xp} XP` };
   });
+}));
+
+/* ── Karakterkészítő, Borbély ── */
+const LOOK_PRICE = 25;
+const validCombo = (r, c, g) => RACES[r] && CLASSES[c] && GENDERS[g];
+
+// választható portrék egy kombinációhoz (+ a saját fotóból készültek), és hogy mennyi készült el összesen
+router.get("/avatar/options", handle(async (req, uid) => {
+  const { race, class: cls, gender } = req.query;
+  if (!validCombo(race, cls, gender)) throw err(400, "Érvénytelen választás.");
+  const { rows } = await pool.query(
+    `SELECT id, file, variant, kind FROM game_art WHERE status = 'done' AND (
+       (kind = 'avatar' AND race = $1 AND class = $2 AND gender = $3) OR (kind = 'custom' AND owner_user_id = $4))
+     ORDER BY kind DESC, variant, id`, [race, cls, gender, uid]);
+  const { rows: [st] } = await pool.query(
+    `SELECT count(*) FILTER (WHERE status = 'done')::int done, count(*)::int total FROM game_art WHERE kind = 'avatar' AND race = $1 AND class = $2 AND gender = $3`,
+    [race, cls, gender]);
+  return { options: rows, done: st.done, total: st.total };
+}));
+
+router.post("/avatar/choose", handle(async (req, uid) => {
+  const artId = parseInt(req.body.art_id);
+  const { rows: [art] } = await pool.query(`SELECT * FROM game_art WHERE id = $1 AND status = 'done'`, [artId]);
+  if (!art) throw err(400, "Ez a kép nem választható.");
+  let race = art.race, cls = art.class, gender = art.gender;
+  if (art.kind === "custom") {
+    if (art.owner_user_id !== uid) throw err(403, "Ez nem a te képed.");
+  } else if (art.kind !== "avatar") throw err(400, "Ez a kép nem választható.");
+  return tx(uid, async (c, pl) => {
+    const first = !pl.avatar_art_id;
+    if (!first) {
+      at(uid, "borbely");
+      if (pl.coins < LOOK_PRICE) throw err(400, `A megjelenés váltása ${LOOK_PRICE} tallér.`);
+    }
+    const sprite = await makeSprite(gender, cls, art.attrs);
+    await c.query(`UPDATE game_players SET race = $2, class = $3, gender = $4, avatar_art_id = $5, sprite_file = $6,
+                   coins = coins - $7, looks_changed = looks_changed + $8 WHERE user_id = $1`,
+      [uid, race, cls, gender, art.id, sprite, first ? 0 : LOOK_PRICE, first ? 0 : 1]);
+    await c.query(`INSERT INTO avatar_history (user_id, art_id, race, class, gender) VALUES ($1, $2, $3, $4, $5)`, [uid, art.id, race, cls, gender]);
+    Object.assign(pl, { race, class: cls, gender, avatar_art_id: art.id, sprite_file: sprite, coins: pl.coins - (first ? 0 : LOOK_PRICE) });
+    setLook(uid, sprite);
+    return { ...(await state(c, pl)), msg: first ? "Üdv Padlizsán-városban!" : "Új külső, új élet!" };
+  });
+}));
+
+// saját fotó → avatar (a képkészítő gépen, amikor be van kapcsolva); Ascyra értesítést kap
+const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+router.post("/avatar/request", photoUpload.single("photo"), handle(async (req, uid) => {
+  at(uid, "borbely");
+  const { race, class: cls, gender } = req.body;
+  if (!validCombo(race, cls, gender)) throw err(400, "Válassz fajt, kasztot és nemet.");
+  if (req.body.consent !== "1") throw err(400, "Erősítsd meg, hogy a képet használhatjuk.");
+  if (!req.file) throw err(400, "Nincs kép kiválasztva.");
+  const { rows: [{ n }] } = await pool.query(`SELECT count(*)::int n FROM avatar_requests WHERE user_id = $1 AND status = 'pending'`, [uid]);
+  if (n) throw err(400, "Már van egy készülő kérésed. Ha elkészült, kérhetsz újat.");
+  let jpg;
+  try {   // újrakódolás: csak valódi kép mehet át, metaadatok (pl. GPS) nélkül
+    jpg = await sharp(req.file.buffer, { limitInputPixels: 50e6 }).rotate().resize({ width: 1216, height: 1216, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
+  } catch { throw err(400, "Ez nem értelmezhető kép."); }
+  const photo = `/srv/padli-avatar/uploads/${uid}-${Date.now()}.jpg`;
+  fs.writeFileSync(photo, jpg, { mode: 0o600 });
+  const note = String(req.body.note || "").slice(0, 200);
+  const { rows: [r] } = await pool.query(`INSERT INTO avatar_requests (user_id, photo, race, class, gender, note) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+    [uid, photo, race, cls, gender, note]);
+  const prompt = [GENDERS[gender].tag, RACES[race].tag, CLASSES[cls].tag, "anime style portrait", BG].join(", ");
+  for (let i = 0; i < 4; i++) {
+    await pool.query(`INSERT INTO game_art (kind, race, class, gender, prompt, negative, seed, init_image, owner_user_id, request_id, priority, attrs)
+                      VALUES ('custom',$1,$2,$3,$4,$5,-1,$6,$7,$8,5,'{}')`, [race, cls, gender, prompt, ART_NEG, photo, uid, r.id]);
+  }
+  const who = req.session.user.username;
+  await pool.query(`INSERT INTO notifications (user_id, type, message, link) VALUES (5, 'avatar_request', $1, '/jatek.html')`,
+    [`Új avatar vár elkészítésre: ${who} feltöltött egy képet (${RACES[race].name}, ${CLASSES[cls].name}, ${GENDERS[gender].name}). Kapcsold be a képkészítő gépet!`]);
+  console.log(`[avatar] új fotós kérés #${r.id}: ${who}`);
+  return tx(uid, async (c, pl) => ({ ...(await state(c, pl)), msg: "Megkaptuk! Amint elkészül, értesítünk." }));
 }));
 
 export default router;

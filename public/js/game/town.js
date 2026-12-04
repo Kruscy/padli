@@ -1,9 +1,9 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS } from "./town-map.js?v=20261205b";
-import { DIALOGS } from "./dialogs.js?v=20261205a";
-import { runAction, panelOpen, gather, loadState } from "./ui.js?v=20261205c";
+import { TOWN, MAPS } from "./town-map.js?v=20261205d";
+import { DIALOGS } from "./dialogs.js?v=20261205d";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler } from "./ui.js?v=20261205d";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -112,8 +112,10 @@ function buildRoom(g, OBJECTS, room) {
 /* ── Alak: 16×16-os kockák a karakterlapon; oszlop = irány, sor = járás-fázis (0–3) ── */
 const DIR_COL = { down: 0, up: 1, left: 2, right: 3 };
 function drawChar(g, X, Y, k, sprite, dir, frame) {
-  const im = IMG["c:" + sprite];
-  if (!im) return;
+  // sprite: a csomag figurájának neve, vagy a karakterkészítőben készült figura útvonala ("/assets/game/pchars/…")
+  const key = sprite.startsWith("/") ? "u:" + sprite : "c:" + sprite;
+  const im = IMG[key];
+  if (!im) { if (key.startsWith("u:") && !(key in IMG)) { IMG[key] = null; loadImg(key, sprite); } return; }
   g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(X + 8 * k, Y + 15 * k, 5 * k, 2 * k, 0, 0, 7); g.fill();
   g.drawImage(im, DIR_COL[dir] * 16, (frame % 4) * 16, 16, 16, X, Y, 16 * k, 16 * k);
 }
@@ -129,6 +131,7 @@ let dialogOpen = false, ws = null, stopReconnect = false;
 let scale = 3, camX = 0, camY = 0, myBubble = null, mapReady = false;
 let cur = TOWN, portalAfter = null, waitPortal = 0, gatherAfter = null;
 ready.then(() => { mapReady = true; });
+setAvatarChangeHandler(() => { const f = myAvatar()?.file; if (f) $("vnMe").src = `${A}${f}`; });
 
 /* ── Méretezés ── */
 function resize() {
@@ -156,11 +159,15 @@ function connect() {
       me = { ...m.you }; myAnim = null; path = []; talkAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
       $("gPlace").textContent = cur.kind === "town" ? "🍆 Padlizsán-város" : `🏠 ${cur.name}`;
-      if (m.t === "g:welcome") loadState();
+      if (m.t === "g:welcome") ensureCharacter();
       updateCount();
     }
     else if (m.t === "g:join") { addOther(m.p); updateCount(); log(`${m.p.name} ${cur.kind === "town" ? "megérkezett" : "bejött"}.`, true); }
     else if (m.t === "g:leave") { const o = others.get(m.id); if (o) log(`${o.name} elment.`, true); others.delete(m.id); updateCount(); }
+    else if (m.t === "g:look") {
+      if (me && m.id === me.id) me.sprite = m.sprite;
+      else { const o = others.get(m.id); if (o) o.sprite = m.sprite; }
+    }
     else if (m.t === "g:pos" && me) { me.x = m.x; me.y = m.y; myAnim = null; path = []; waitPortal = 0; }
     else if (m.t === "g:upd") {
       for (const u of m.ups) {
@@ -333,17 +340,22 @@ function openDialog(npc) {
   const tree = DIALOGS[npc.talk]; if (!tree) return;
   dialogOpen = true; path = []; keys.length = 0;
   dlg = { npc, tree };
-  $("vnName").textContent = npc.name;
-  $("vnName").style.background = npc.color;
+  const mine = myAvatar()?.file;
+  $("vnMe").hidden = !mine;
+  if (mine && !$("vnMe").src.endsWith(mine)) $("vnMe").src = `${A}${mine}`;
   $("vn").hidden = false;
   showNode(tree.start);
 }
-function showNode(id) {
-  const node = dlg.tree.nodes[id];
-  if (!node) return closeDialog();
-  dlg.node = node;
-  setPortrait(dlg.npc, node.mood);
-  dlg.full = node.text.replace(/\{nev\}/g, me?.name || "vándor");
+/* Ki beszél: a beszélő éles és elöl, a másik halványabb; a névtábla is az övé */
+function speaker(who) {
+  const meSpeaks = who === "me";
+  $("vn").classList.toggle("me-speaks", meSpeaks);
+  $("vnName").textContent = meSpeaks ? (me?.name || "Te") : dlg.npc.name;
+  $("vnName").style.background = meSpeaks ? "#7c3aed" : dlg.npc.color;
+  $("vnName").classList.toggle("right", !meSpeaks);
+}
+function typeText(text) {
+  dlg.full = text.replace(/\{nev\}/g, me?.name || "vándor");
   dlg.shown = 0; dlg.typing = true;
   $("vnChoices").innerHTML = ""; $("vnMore").hidden = true;
   clearInterval(dlg.timer);
@@ -353,6 +365,19 @@ function showNode(id) {
     if (dlg.shown >= dlg.full.length) finishTyping();
   }, 30);
 }
+function showNode(id) {
+  const node = dlg.tree.nodes[id];
+  if (!node) return closeDialog();
+  dlg.node = node; dlg.mine = null;
+  if (node.who === "me") speaker("me"); else { speaker("npc"); setPortrait(dlg.npc, node.mood); }
+  typeText(node.text);
+}
+/* a választott válaszunkat a mi figuránk mondja ki, aztán jön a felelet */
+function sayMine(label, next) {
+  dlg.node = { next }; dlg.mine = true;
+  speaker("me");
+  typeText(label.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ""));
+}
 function finishTyping() {
   clearInterval(dlg.timer); dlg.typing = false;
   $("vnText").textContent = dlg.full;
@@ -360,7 +385,7 @@ function finishTyping() {
   if (ch) {
     for (const c of ch) {
       const b = document.createElement("button"); b.type = "button"; b.textContent = c.label;
-      b.addEventListener("click", ev => { ev.stopPropagation(); if (c.action) { closeDialog(); runAction(c.action); } else showNode(c.next); });
+      b.addEventListener("click", ev => { ev.stopPropagation(); if (c.action) { closeDialog(); runAction(c.action); } else sayMine(c.label, c.next); });
       $("vnChoices").appendChild(b);
     }
   } else $("vnMore").hidden = false;
@@ -418,10 +443,10 @@ function render(now) {
   for (const o of others.values()) {
     const t = Math.min(1, (now - o.t0) / STEP_MS);
     o.fx = o.from[0] + (o.to[0] - o.from[0]) * t; o.fy = o.from[1] + (o.to[1] - o.from[1]) * t;
-    list.push({ base: o.fy + .01, x: o.fx, y: o.fy, sprite: lookOf(o.look), dir: o.dir, name: o.name, frame: t < 1 ? walkFrame : 0,
+    list.push({ base: o.fy + .01, x: o.fx, y: o.fy, sprite: o.sprite || lookOf(o.look), dir: o.dir, name: o.name, frame: t < 1 ? walkFrame : 0,
                 bubble: o.bubbleUntil > now ? o.bubble : null });
   }
-  list.push({ base: mfy + .02, x: mfx, y: mfy, sprite: lookOf(me.look), dir: me.dir, name: me.name, mine: true,
+  list.push({ base: mfy + .02, x: mfx, y: mfy, sprite: me.sprite || lookOf(me.look), dir: me.dir, name: me.name, mine: true,
               frame: myAnim ? walkFrame : 0, bubble: myBubble?.until > now ? myBubble.text : null });
   list.sort((p, q) => p.base - q.base);
 

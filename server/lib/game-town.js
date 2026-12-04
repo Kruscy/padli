@@ -6,12 +6,13 @@
    ajtóra (átjáróra) lépve másik helyszínre kerül. 10-szer másodpercenként küldi szét a változásokat.
    Amíg készül: csak adminok (GAME_OPEN=1 a .env-ben → minden belépett felhasználó). */
 import { MAPS } from "../../public/js/game/town-map.js";
+import { pool } from "../db.js";
 
 const players = new Map();          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
 const dirty = new Set();
 const MAX_PLAYERS = 60;
 
-const pub = p => ({ id: p.id, name: p.name, x: p.x, y: p.y, dir: p.dir, look: p.look });
+const pub = p => ({ id: p.id, name: p.name, x: p.x, y: p.y, dir: p.dir, look: p.look, sprite: p.sprite || null });
 const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
 function toMap(mapId, o, except) {
   const msg = JSON.stringify(o);
@@ -40,6 +41,9 @@ export function attachGame(ws, getUser) {
       const [sx, sy] = MAPS.town.spawn;
       const p = { id: user.id, name: String(user.username || "?").slice(0, 24), role: user.role, map: "town",
                   x: sx, y: sy, dir: "down", look: user.id % 8, lastSay: 0, moves: [] };
+      // a karakterkészítőben választott pixeles figura (ha van)
+      p.sprite = (await pool.query(`SELECT sprite_file FROM game_players WHERE user_id = $1`, [user.id]).catch(() => ({ rows: [] }))).rows[0]?.sprite_file || null;
+      if (players.has(ws)) return;
       players.set(ws, p);
       send(ws, { t: "g:welcome", map: p.map, you: pub(p), players: inMap(p.map, p), online: players.size });
       toMap(p.map, { t: "g:join", p: pub(p) }, ws);
@@ -102,6 +106,10 @@ setInterval(() => {
 }, 100).unref();
 
 export const gameStats = () => ({ players: players.size });
+/* Új megjelenés (karakterkészítő, Borbély): a figura azonnal frissül mindenkinél, aki ugyanott van */
+export function setLook(userId, sprite) {
+  for (const [ws, p] of players) if (p.id === userId) { p.sprite = sprite; toMap(p.map, { t: "g:look", id: p.id, sprite }); }
+}
 /* A REST-műveletek (bolt, készítés, gyűjtés) ehhez ellenőrzik, hol áll a játékos */
 export function wherePlayer(userId) {
   for (const p of players.values()) if (p.id === userId) return { map: p.map, x: p.x, y: p.y };

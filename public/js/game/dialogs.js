@@ -18,7 +18,7 @@ export const DIALOGS = {
         { label: "Semmi, csak köszöntem.", next: "pa" },
       ] },
       mit: { text: "Minden házba be tudsz menni: koppints rá, vagy állj az ajtó elé, és lépj be. A Céhházban megbízásokat vállalhatsz, a Kovácsműhelyben kovácsolhatsz, a Bájitalboltban főzhetsz. A virágokról kamillát, a bokrokról csipkebogyót szedhetsz: koppints rájuk!", next: "b" },
-      kik: { text: "A Könyvtáros, a Pék néni, a Fordítómester, a Fogadós, a Kovács, a Bájitalos és a Céhmester. Mindenki a saját házában dolgozik, menj be hozzájuk nyugodtan!", next: "b" },
+      kik: { text: "A Könyvtáros, a Pék néni, a Fordítómester, a Fogadós, a Kovács, a Bájitalos, a Borbély és a Céhmester. Mindenki a saját házában dolgozik, menj be hozzájuk nyugodtan!", next: "b" },
       pa: { text: "Akkor jó szaladgálást! Itt leszek a szökőkútnál.", mood: "vidam", next: null },
     },
   },
@@ -87,6 +87,21 @@ export const DIALOGS = {
       munka: { text: "Ércet és szenet veszel tőlem, az olvasztóban rudat csinálsz belőle. A rúdból kovácsolsz: hevíted a fújtatóval, kalapálod ütemre, aztán jókor vízbe mártod. Minél ügyesebb vagy, annál több csillagot ér a darab!", next: "munka2" },
       munka2: { text: "Hogy mit csinálj? Nézz be a Céhházba: ott a megbízási tábla, a népek mindenfélét kérnek. Vödröt, patkót, szöget, kardot...", next: "b" },
       pa: { text: "Kukkants csak! De a tűzhöz ne nyúlj.", next: null },
+    },
+  },
+  borbely: {
+    start: "a",
+    nodes: {
+      a: { text: "Á, {nev}! Ülj csak le! Ezekkel az ollókkal még a sárkányok is szépek lettek. Na jó, egy sárkány.", mood: "vidam", next: "b" },
+      b: { text: "Mit csináljunk ma?", choices: [
+        { label: "💇 Új külsőt szeretnék", action: "look" },
+        { label: "📷 Rajzolj meg egy fényképem alapján!", action: "photo" },
+        { label: "Hogyan működik?", next: "munka" },
+        { label: "Csak néztem a tükröt.", next: "pa" },
+      ] },
+      munka: { text: "Nálam bármikor új külsőt választhatsz: más hajat, arcot, akár más népet vagy kasztot is. Egy alakítás 25 tallér.", next: "munka2" },
+      munka2: { text: "Ha hozol egy képet magadról, a város festője megrajzol belőle. Az idő kell neki, de amint kész, szólunk!", next: "b" },
+      pa: { text: "A tükör szerint jól nézel ki. A tükör sosem hazudik. Szinte sosem.", next: null },
     },
   },
   bajitalos: {

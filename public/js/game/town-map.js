@@ -37,6 +37,7 @@ const HOUSES = [
   { x: 5,  y: 24, sprite: [368, 0, 48, 48], door: 1, name: "Kovácsműhely", id: "kovacsmuhely" },
   { x: 35, y: 24, sprite: [0, 0, 64, 48],   door: 1, name: "Céhház", id: "cehhaz" },
   { x: 10, y: 23, sprite: [64, 0, 64, 48],  door: 1, name: "Bájitalbolt", id: "bajitalbolt" },
+  { x: 19, y: 5,  sprite: [416, 0, 48, 48], door: 1, name: "Borbély", id: "borbely" },
 ];
 for (const hs of HOUSES) {
   hs.w = hs.sprite[2] / 16; hs.h = hs.sprite[3] / 16;
@@ -61,7 +62,7 @@ set(28, 27, "g"); set(29, 27, "g");
 rect(27, 28, 4, 4, "f");
 
 // néhány fa a városban
-for (const [x, y] of [[12, 10], [35, 12], [42, 15], [8, 14], [12, 21], [41, 21], [21, 26], [7, 31], [39, 31], [44, 28], [20, 8], [27, 9]]) set(x, y, "t");
+for (const [x, y] of [[12, 10], [35, 12], [42, 15], [8, 14], [12, 21], [41, 21], [21, 26], [7, 31], [39, 31], [44, 28], [18, 9], [27, 9]]) set(x, y, "t");
 
 /* Szereplők (NPC) — sprite: /assets/game/chars/<sprite>.png és faces/<sprite>.png.
    IDEIGLENES szereplők, amíg a valódiak elkészülnek; a párbeszédek a dialogs.js-ben. */
@@ -119,6 +120,10 @@ const ROOM_DEFS = {
       [1, 1, E.CRATE], [2, 1, E.CRATE], [1, 2, E.CRATE], [10, 1, E.CRATE], [11, 1, E.CRATE], [11, 2, E.CRATE],
       [11, 5, E.CHEST], [1, 6, E.POT], [5, 4, E.TABLE], [7, 4, E.TABLE]],
     npc: { id: "kovacs", name: "Kovács", x: 6, y: 3, sprite: "Villager2", color: "#78716c" } },
+  borbely: { wall: "light", floor: "brick", items: [
+      [1, 1, E.DRESSER], [4, 1, E.CAB], [8, 1, E.WIDESHELF], [11, 1, E.PLANT],
+      [3, 4, E.CHAIR], [5, 4, E.CHAIR], [9, 4, E.CHAIR], [1, 6, E.PLANT], [11, 6, E.POT]],
+    npc: { id: "borbely", name: "Borbély", x: 6, y: 3, sprite: "Noble", color: "#db2777" } },
   bajitalbolt: { wall: "light", floor: "tan", items: [
       [1, 1, E.WIDESHELF], [3, 1, E.WIDESHELF], [9, 1, E.BIGSHELF], [11, 1, E.PLANT], [5, 4, E.LONGTABLE],
       [3, 4, E.POT], [9, 4, E.POT], [1, 6, E.PLANT], [11, 6, E.CHEST]],
