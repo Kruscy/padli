@@ -44,20 +44,36 @@ function startCutter() {
   };
 }
 
+/* Saját fotó: a képkészítő „leolvassa” a külső jegyeket (deepdanbooru címkék), és csak a megjelenésre vonatkozókat tartjuk
+   meg. Ezekkel egy új, a katalógussal azonos beállítású (derékig érő, fehér hátterű) képet rajzolunk — így egy arckép
+   is egész alakos lesz, és minden saját avatar illeszkedik a többihez (2026-12-05). */
+const LOOK_TAG = /(hair|bangs|ponytail|braid|bun|twintails|bob cut|sidelocks|ahoge|eyes|glasses|eyewear|beard|mustache|stubble|sideburns|freckles|mole|earrings|piercing|scar|eyepatch|headband|hairband|hair ornament|dark skin|\btan\b|pale skin|makeup|lipstick|eyelashes|eyebrows)/i;
+const BAD_TAG = /(nude|nsfw|breast|nipple|cleavage|underwear|bikini|panties|sex|loli|shota|child|young|teen|blood|gore|background|blurry|signature|watermark|text|photo|realistic|lips$)/i;
+const tagCache = new Map();
+async function lookTags(file) {
+  if (tagCache.has(file)) return tagCache.get(file);
+  let tags = [];
+  try {
+    const r = await fetch(`${URL}/sdapi/v1/interrogate`, { method: "POST", headers: { Authorization: AUTH, "Content-Type": "application/json" },
+      body: JSON.stringify({ image: fs.readFileSync(file).toString("base64"), model: "deepdanbooru" }), signal: AbortSignal.timeout(5 * 60e3) });
+    if (r.ok) tags = String((await r.json()).caption || "").split(",").map(t => t.trim()).filter(t => t && LOOK_TAG.test(t) && !BAD_TAG.test(t)).slice(0, 12);
+  } catch (e) { log("leolvasás hiba:", e.message); }
+  tagCache.set(file, tags);
+  return tags;
+}
 async function generate(job) {
-  const body = {
-    prompt: `${ART_STYLE}, ${job.prompt}`, negative_prompt: job.negative || "", seed: Number(job.seed) || -1,
-    width: 832, height: 1216, steps: 28, cfg_scale: 6, sampler_name: "Euler a", scheduler: "Automatic",
-  };
-  let ep = "txt2img";
-  if (job.init_image) {      // saját fotó → anime-portré
-    ep = "img2img";
-    body.init_images = [fs.readFileSync(job.init_image).toString("base64")];
-    body.denoising_strength = 0.62;
-    body.resize_mode = 1;    // kitöltés vágással
-  } else {
-    Object.assign(body, { enable_hr: true, hr_scale: 1.5, hr_upscaler: "R-ESRGAN 4x+ Anime6B", hr_second_pass_steps: 15, denoising_strength: 0.3 });
+  let prompt = job.prompt;
+  if (job.init_image) {
+    const tags = await lookTags(job.init_image);
+    if (tags.length) prompt = `${prompt}, ${tags.join(", ")}`;
+    await pool.query(`UPDATE game_art SET attrs = attrs || $2 WHERE id = $1`, [job.id, { photoTags: tags }]).catch(() => {});
   }
+  const body = {
+    prompt: `${ART_STYLE}, ${prompt}`, negative_prompt: job.negative || "", seed: Number(job.seed) || -1,
+    width: 832, height: 1216, steps: 28, cfg_scale: 6, sampler_name: "Euler a", scheduler: "Automatic",
+    enable_hr: true, hr_scale: 1.5, hr_upscaler: "R-ESRGAN 4x+ Anime6B", hr_second_pass_steps: 15, denoising_strength: 0.3,
+  };
+  const ep = "txt2img";
   const r = await fetch(`${URL}/sdapi/v1/${ep}`, {
     method: "POST", headers: { Authorization: AUTH, "Content-Type": "application/json" }, body: JSON.stringify(body),
     signal: AbortSignal.timeout(15 * 60e3),
