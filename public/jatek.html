@@ -218,6 +218,11 @@
   .bt-menu button:disabled { opacity: .4; }
   .bt-invite { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 22; background: #7f1d1d; border: 2px solid #fca5a5; color: #fff; padding: 8px 12px; border-radius: 12px; font-size: 14px; }
   .bt-invite button { margin-left: 8px; background: #fbbf24; color: #000; border: 0; border-radius: 8px; padding: 6px 10px; font-weight: 800; cursor: pointer; }
+  .merc { display: flex; gap: 10px; background: #2a1f17; border: 2px solid #4a3520; border-radius: 12px; padding: 8px; margin-bottom: 8px; }
+  .merc.hired { border-color: #16a34a; } .merc.focus { box-shadow: 0 0 0 2px #fbbf24; }
+  .merc-art { width: 84px; height: 110px; object-fit: cover; object-position: 50% 6%; border-radius: 10px; flex-shrink: 0; background: radial-gradient(circle at 50% 40%, #1e3a8a, #1c1410 75%); }
+  .merc-art.pixel { image-rendering: pixelated; object-fit: contain; }
+  .merc .gbtns { margin-top: 6px; }
   /* mini-játékok */
   .mg-title { font-weight: 800; color: #fde68a; font-size: 18px; }
   .mg-help { color: #d6d3d1; margin: 6px 0 14px; }
@@ -282,6 +287,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261205u"></script>
+<script type="module" src="/js/game/town.js?v=20261205v"></script>
 </body>
 </html>

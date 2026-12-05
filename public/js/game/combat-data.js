@@ -132,3 +132,21 @@ export const rankMult = r => 1 + 0.15 * (Math.max(1, r | 0) - 1);
 
 /* harci szint a harci tapasztalatból (a szakmák görbéje) */
 export const combatLevel = xp => Math.floor((1 + Math.sqrt(1 + (xp || 0) / 5)) / 2);
+
+/* ── Felbérelhető társak (Céhház): a csapatodban harcolnak, a te harci szinteden; legfeljebb 3 (egy harcban 4 fő) ── */
+export const MAX_MERCS = 3;
+export const MERCS = {
+  brokk:   { name: "Brokk",   race: "felork",     cls: "harcos",   gender: "ferfi", desc: "Félork harcos. Ahol ő áll, ott a többieknek nem esik bajuk.",
+             px: { tpl: "rovid", hair: "#2b2b33", skin: "#6fa253", o1: "#8a9aae", o2: "#4a5274", extra: "nincs" } },
+  liora:   { name: "Liora",   race: "tunde",      cls: "gyogyito", gender: "no",    desc: "Tünde gyógyító. Csendes, de a csatában mindenkire figyel.",
+             px: { tpl: "hosszu", hair: "#e8c76a", skin: "#f6dcc8", o1: "#eee8d6", o2: "#c9a24a", extra: "tundeful" } },
+  kael:    { name: "Kael",    race: "ember",      cls: "magus",    gender: "ferfi", desc: "Ember mágus. Elemek mestere: mindig a gyenge pontot keresi.",
+             px: { tpl: "frufru", hair: "#6b4226", skin: "#f1c6a0", o1: "#8f63d2", o2: "#4c2f86", extra: "nincs" } },
+  vira:    { name: "Vira",    race: "rokanep",    cls: "vadasz",   gender: "no",    desc: "Rókanép vadász. Fürge, ravasz, és ritkán hibáz.",
+             px: { tpl: "kendos", hair: "#e07a2a", skin: "#f1c6a0", o1: "#6f9a4e", o2: "#3e5f32", extra: "rokaful" } },
+  morgana: { name: "Morgana", race: "demon",      cls: "magus",    gender: "no",    desc: "Démon mágus. Árnyékmágiája félelmetes — a barátainak is.",
+             px: { tpl: "viragos", hair: "#2b2b33", skin: "#a8a4b0", o1: "#7b3fb0", o2: "#2b2b33", extra: "szarv" } },
+  drakos:  { name: "Drakos",  race: "felsarkany", cls: "harcos",   gender: "ferfi", desc: "Félsárkány harcos. Tűzálló, büszke, és sosem hátrál.",
+             px: { tpl: "pancelos", hair: "#b8322a", skin: "#c98e5f", o1: "#c0392b", o2: "#2b2b33", extra: "szarv" } },
+};
+export const mercPrice = lvl => 20 + 6 * lvl;   // bronz / nap

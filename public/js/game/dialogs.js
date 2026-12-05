@@ -184,6 +184,7 @@ export const DIALOGS = {
       b: { text: "Küldetést keresel?", choices: [
         { label: "📜 Megbízási tábla", action: "orders" },
         { label: "🗡️ Szörnyvadász-tábla", action: "bounties" },
+        { label: "🤝 Kalandorokat bérelnék", action: "merc:brokk" },
         { label: "Hogyan működik?", next: "munka" },
         { label: "Mi van a Céhház mögött?", next: "titok" },
         { label: "Majd visszajövök.", next: "pa" },

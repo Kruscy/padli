@@ -8,7 +8,7 @@ import { pool } from "../db.js";
 import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap } from "./game-town.js";
 import { MOBS, FENEVAD } from "../../public/js/game/town-map.js";
 import { ITEMS } from "../../public/js/game/craft-data.js";
-import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel } from "../../public/js/game/combat-data.js";
+import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS } from "../../public/js/game/combat-data.js";
 
 const ROUND_MS = 25e3, MAX_PARTY = 4;
 const battles = new Map();            // id → battle
@@ -48,6 +48,17 @@ async function loadFighter(uid, name) {
     maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, hp), mp, atk: st.atk + Math.round(wpow), mag: st.mag, def: st.def + Math.round(apow), spd: st.spd, crit: st.crit,
     weapon, armor, status: {}, skills: skillsFor(cls, lvl), ranks: pl.skill_ranks || {}, xpNow: pl.combat_xp };
 }
+/* a játékos felbérelt társai: a játékos harci szintjén, saját életerővel (game_mercs) */
+async function loadMercs(owner) {
+  const { rows } = await pool.query(`SELECT merc, hp, mp, hp_at FROM game_mercs WHERE user_id = $1 AND hired_until > now() ORDER BY merc`, [owner.uid]);
+  return rows.filter(r => MERCS[r.merc]).map(r => {
+    const m = MERCS[r.merc], st = statsFor(m.cls, owner.lvl), mins = r.hp_at ? (Date.now() - new Date(r.hp_at)) / 60e3 : 999;
+    const hp = r.hp == null ? st.hp : Math.min(st.hp, Math.round(r.hp + st.hp * 0.03 * mins)), mp = r.mp == null ? st.mp : Math.min(st.mp, Math.round(r.mp + st.mp * 0.03 * mins));
+    return { side: "party", comp: true, merc: r.merc, uid: owner.uid, owner: owner.uid, name: m.name, cls: m.cls, race: m.race, lvl: owner.lvl, el: RACE_ELEMENT[m.race],
+      art: `portraits/merc-${r.merc}-alap.webp`, maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, hp), mp, atk: st.atk, mag: st.mag, def: st.def, spd: st.spd, crit: st.crit,
+      status: {}, skills: skillsFor(m.cls, owner.lvl), ranks: {}, xpNow: 0 };
+  });
+}
 function makeEnemy(kind, i, scale = 1) {
   const e = ENEMIES[kind], sc = v => Math.round(v * scale);   // a mélyebb szinteken erősebbek
   return { side: "enemy", id: `e${i}`, kind, name: e.name, el: e.el, lvl: Math.round(e.lvl * scale), maxhp: sc(e.hp), hp: sc(e.hp), atk: sc(e.atk), mag: sc(e.mag), def: sc(e.def), spd: e.spd, scale,
@@ -55,7 +66,8 @@ function makeEnemy(kind, i, scale = 1) {
 }
 
 /* ── nézet a böngészőnek ── */
-const fighterView = f => ({ side: f.side, id: f.side === "party" ? `p${f.uid}` : f.id, uid: f.uid, kind: f.kind, name: f.name, cls: f.cls, race: f.race, lvl: f.lvl,
+const fid = f => f.side === "party" ? (f.comp ? `c${f.uid}_${f.merc}` : `p${f.uid}`) : f.id;
+const fighterView = f => ({ side: f.side, id: fid(f), uid: f.uid, comp: !!f.comp, kind: f.kind, name: f.name, cls: f.cls, race: f.race, lvl: f.lvl,
   hp: f.hp, maxhp: f.maxhp, mp: f.mp, maxmp: f.maxmp, el: f.el, art: f.art, sprite: f.sprite, status: f.status, skills: f.skills, weapon: f.weapon, armor: f.armor,
   fled: !!f.fled, ready: !!f.pending });
 function view(b, events = []) {
@@ -76,7 +88,7 @@ async function start(p, mobId) {
   if (p.inBattle) return;
   const me = await loadFighter(p.id, p.name);
   const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: !!mob.boss, round: 1, phase: "choose",
-              party: [me], enemies: mob.pack.map((k, i) => makeEnemy(k, i, mob.scale || 1)), deadline: Date.now() + ROUND_MS, log: [] };
+              party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i, mob.scale || 1)), deadline: Date.now() + ROUND_MS, log: [] };
   battles.set(b.id, b);
   mobState.set(mob.id, { battle: b.id });
   p.inBattle = b.id;
@@ -95,7 +107,7 @@ async function startQuest(p, mob) {
   if (q.data?.escapedAt && Date.now() - q.data.escapedAt < mob.cooldown) return sendToUser(p.id, { t: "g:toast", text: "A fenevad elmenekült az erdőbe. Várj egy kicsit, amíg visszatér..." });
   const me = await loadFighter(p.id, p.name);
   const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: true, solo: true, round: 1, phase: "choose",
-              party: [me], enemies: mob.pack.map((k, i) => makeEnemy(k, i)), deadline: Date.now() + ROUND_MS, log: [] };
+              party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i)), deadline: Date.now() + ROUND_MS, log: [] };
   battles.set(b.id, b);
   p.inBattle = b.id;
   schedule(b);
@@ -105,9 +117,10 @@ async function join(p, id) {
   const b = battles.get(id);
   if (!b || b.solo || b.phase !== "choose" || b.round > 1) return sendToUser(p.id, { t: "g:toast", text: "Ehhez a harchoz már nem lehet csatlakozni." });
   if (p.inBattle || p.map !== b.map) return;
-  if (b.party.filter(f => !f.fled).length >= MAX_PARTY) return sendToUser(p.id, { t: "g:toast", text: "Megtelt a csapat." });
+  if (b.party.filter(f => !f.fled).length >= MAX_PARTY) return sendToUser(p.id, { t: "g:toast", text: "Megtelt a csapat (egy harcban legfeljebb 4-en lehettek, a társakkal együtt)." });
   const f = await loadFighter(p.id, p.name);
   b.party.push(f); p.inBattle = b.id;
+  for (const m of await loadMercs(f)) if (b.party.filter(x => !x.fled).length < MAX_PARTY) b.party.push(m);
   broadcast(b, [{ kind: "join", text: `${p.name} csatlakozott a harchoz!` }]);
 }
 
@@ -116,7 +129,7 @@ function schedule(b) { clearTimeout(b.timer); b.timer = setTimeout(() => resolve
 async function act(p, id, a) {
   const b = battles.get(id);
   if (!b || b.phase !== "choose") return;
-  const f = b.party.find(x => x.uid === p.id && !x.fled);
+  const f = b.party.find(x => x.uid === p.id && !x.comp && !x.fled);
   if (!f || f.hp <= 0) return;
   const type = String(a?.type || "");
   if (!["attack", "skill", "item", "defend", "flee"].includes(type)) return;
@@ -129,7 +142,7 @@ async function act(p, id, a) {
   if (type === "flee" && b.boss) return sendToUser(p.id, { t: "g:toast", text: "A főellenség elől nincs menekvés!" });
   f.pending = { type, target: String(a.target || ""), skill: a.skill, item: a.item, score: Math.max(0, Math.min(100, Number(a.score) || 0)) };
   broadcast(b, []);
-  if (b.party.every(x => x.fled || x.hp <= 0 || x.pending)) resolveRound(b).catch(e => console.error("[harc] kör:", e));
+  if (b.party.every(x => x.comp || x.fled || x.hp <= 0 || x.pending)) resolveRound(b).catch(e => console.error("[harc] kör:", e));
 }
 
 /* ── egy kör ── */
@@ -158,13 +171,13 @@ async function resolveRound(b) {
   if (b.phase !== "choose") return;
   b.phase = "resolve"; clearTimeout(b.timer);
   const events = [];
-  for (const f of alive(b.party)) if (!f.pending) f.pending = { type: "defend", auto: true };
+  for (const f of alive(b.party)) if (f.comp) f.pending = mercPlan(b, f); else if (!f.pending) f.pending = { type: "defend", auto: true };
   for (const f of [...b.party, ...b.enemies]) f.defending = false;
   for (const f of alive(b.party)) if (f.pending.type === "defend") f.defending = true;
   const order = [...alive(b.party), ...alive(b.enemies)].map(f => ({ f, s: f.spd + rand(0, 3) })).sort((a, c) => c.s - a.s).map(o => o.f);
   for (const f of order) {
     if (f.hp <= 0 || f.fled || !alive(b.enemies).length || !alive(b.party).length) continue;
-    const who = fighterView(f).id;
+    const who = fid(f);
     if (f.status.fagyott) { events.push({ actor: who, kind: "frozen", text: `${f.name} meg van fagyva!` }); continue; }
     if (f.side === "party") await partyAct(b, f, who, events); else enemyAct(b, f, who, events);
   }
@@ -188,11 +201,11 @@ async function resolveRound(b) {
 async function partyAct(b, f, who, events) {
   const a = f.pending;
   const foe = id => alive(b.enemies).find(e => e.id === id) || alive(b.enemies)[0];
-  const ally = id => b.party.find(x => `p${x.uid}` === id) || f;
+  const ally = id => b.party.find(x => fid(x) === id) || f;
   if (a.type === "defend") { events.push({ actor: who, kind: "defend", text: `${f.name} ${a.auto ? "(nem választott) " : ""}védekezik.` }); return; }
   if (a.type === "flee") {
     const ok = Math.random() < Math.min(0.9, Math.max(0.25, 0.55 + (f.spd - avg(alive(b.enemies), "spd")) * 0.04));
-    if (ok) { f.fled = true; const p = playerObj(f.uid); if (p) p.inBattle = null; }
+    if (ok) { f.fled = true; for (const c of b.party) if (c.comp && c.owner === f.uid) c.fled = true; const p = playerObj(f.uid); if (p) p.inBattle = null; }   // a társai vele mennek
     events.push({ actor: who, kind: "flee", ok, text: ok ? `${f.name} elmenekült!` : `${f.name} nem tudott elmenekülni!` });
     return;
   }
@@ -209,7 +222,7 @@ async function partyAct(b, f, who, events) {
     if (!r) { events.push({ actor: who, kind: "fail", text: `${f.name}: elfogyott a(z) ${ITEMS[a.item].name}.` }); return; }
     await pool.query(`UPDATE game_items SET qty = qty - 1 WHERE user_id = $1 AND item = $2 AND q = $3`, [f.uid, a.item, r.q]);
     await pool.query(`DELETE FROM game_items WHERE user_id = $1 AND qty <= 0`, [f.uid]);
-    const ev = { actor: who, kind: "item", target: `p${t.uid}`, fx: it.fx, item: a.item, text: `${f.name}: ${ITEMS[a.item].name}` };
+    const ev = { actor: who, kind: "item", target: fid(t), fx: it.fx, item: a.item, text: `${f.name}: ${ITEMS[a.item].name}` };
     if (it.heal && t.hp > 0) { const h = Math.round(t.maxhp * it.heal * (1 + 0.15 * (r.q - 1))); t.hp = Math.min(t.maxhp, t.hp + h); ev.heal = h; }
     if (it.mana) { const m = Math.round(t.maxmp * it.mana); t.mp = Math.min(t.maxmp, t.mp + m); ev.mana = m; }
     if (it.status) { t.status[it.status] = it.turns; ev.status = it.status; }
@@ -237,16 +250,36 @@ async function partyAct(b, f, who, events) {
     const t = ally(a.target);
     if (t.hp <= 0) { events.push({ actor: who, kind: "fail", text: `${t.name} elájult — ehhez feltámasztás kell.` }); return; }
     const h = Math.round(f.mag * sk.pow * rankMult(f.ranks[a.skill]) * rand(0.9, 1.1) + 10); t.hp = Math.min(t.maxhp, t.hp + h);
-    events.push({ actor: who, kind: "skill", skill: a.skill, target: `p${t.uid}`, heal: h, fx, text: `${f.name} – ${sk.name}: ${t.name} +${h}` });
+    events.push({ actor: who, kind: "skill", skill: a.skill, target: fid(t), heal: h, fx, text: `${f.name} – ${sk.name}: ${t.name} +${h}` });
   } else if (sk.kind === "buff") {
     for (const t of alive(b.party)) t.status[sk.status.id] = sk.status.turns + Math.floor(((f.ranks[a.skill] || 1) - 1) / 2);
     events.push({ actor: who, kind: "skill", skill: a.skill, target: "party", status: sk.status.id, fx, text: `${f.name} – ${sk.name}!` });
   } else if (sk.kind === "revive") {
-    const t = b.party.find(x => `p${x.uid}` === a.target && x.hp <= 0) || b.party.find(x => x.hp <= 0 && !x.fled);
+    const t = b.party.find(x => fid(x) === a.target && x.hp <= 0) || b.party.find(x => x.hp <= 0 && !x.fled);
     if (!t) { events.push({ actor: who, kind: "fail", text: "Nincs kit feltámasztani." }); f.mp += sk.mp; return; }
     t.hp = Math.round(t.maxhp * 0.4);
-    events.push({ actor: who, kind: "skill", skill: a.skill, target: `p${t.uid}`, heal: t.hp, fx, text: `${f.name} feltámasztotta: ${t.name}!` });
+    events.push({ actor: who, kind: "skill", skill: a.skill, target: fid(t), heal: t.hp, fx, text: `${f.name} feltámasztotta: ${t.name}!` });
   }
+}
+/* Társ: egyszerű, de értelmes döntések. Gyógyító: a legrosszabb állapotú szövetséges, ha 60% alatt van; mágus: az ellenség
+   gyengeségét kereső elem; harcos: erősítés az első körben; mindenki: ha van mana és jó képesség, használja. */
+function mercPlan(b, f) {
+  const foes = alive(b.enemies), allies = b.party.filter(x => !x.fled);
+  const target = foes.reduce((a, e) => (e.hp < a.hp ? e : a), foes[0]);
+  const can = id => f.skills.includes(id) && f.mp >= SKILLS[id].mp;
+  const hurt = allies.filter(x => x.hp > 0).sort((a, c) => a.hp / a.maxhp - c.hp / c.maxhp)[0];
+  const dead = allies.find(x => x.hp <= 0);
+  if (f.cls === "gyogyito") {
+    if (dead && can("feltamasztas")) return { type: "skill", skill: "feltamasztas", target: fid(dead) };
+    if (hurt && hurt.hp / hurt.maxhp < 0.6 && can("gyogyitas")) return { type: "skill", skill: "gyogyitas", target: fid(hurt) };
+    if (b.round === 1 && can("aldas")) return { type: "skill", skill: "aldas" };
+  }
+  if (f.cls === "harcos" && b.round === 1 && can("csatakialtas")) return { type: "skill", skill: "csatakialtas" };
+  const dmg = f.skills.filter(id => ["dmg", "all"].includes(SKILLS[id].kind) && can(id))
+    .map(id => { const sk = SKILLS[id], el = sk.el === "race" ? f.el : sk.el; return { id, v: sk.pow * elemMult(el, target.el) * (sk.kind === "all" ? Math.min(2, foes.length * 0.7) : 1) }; })
+    .sort((a, c) => c.v - a.v)[0];
+  if (dmg && dmg.v >= 1.2 && Math.random() < 0.75) return { type: "skill", skill: dmg.id, target: target.id };
+  return { type: "attack", target: target.id, score: 55 + Math.random() * 35 };
 }
 const avg = (arr, k) => arr.reduce((s, f) => s + f[k], 0) / Math.max(1, arr.length);
 function enemyAct(b, e, who, events) {
@@ -255,11 +288,11 @@ function enemyAct(b, e, who, events) {
   const magic = e.magic && Math.random() < 0.55;
   const r = damage(e, t, magic ? { stat: "mag", pow: 1.2, el: e.el } : { stat: "atk", pow: 1, el: "fizikai" });
   t.hp = Math.max(0, t.hp - r.dmg);
-  const ev = { actor: who, kind: magic ? "skill" : "hit", target: `p${t.uid}`, dmg: r.dmg, crit: r.crit, el: magic ? e.el : "fizikai",
+  const ev = { actor: who, kind: magic ? "skill" : "hit", target: fid(t), dmg: r.dmg, crit: r.crit, el: magic ? e.el : "fizikai",
                fx: magic ? ELEMENT_FX[e.el] : "claw", text: `${e.name} → ${t.name}: ${r.dmg}${t.defending ? " (kivédve felét)" : ""}` };
   if (t.hp > 0 && e.onHit) applyStatus(t, e.onHit, ev);
   events.push(ev);
-  if (t.hp <= 0) events.push({ kind: "ko", target: `p${t.uid}`, text: `${t.name} elájult!` });
+  if (t.hp <= 0) events.push({ kind: "ko", target: fid(t), text: `${t.name} elájult!` });
 }
 
 /* ── vége: jutalom, életerő mentése, a szörny újraéledése ── */
@@ -270,14 +303,14 @@ async function finish(b, result, events) {
   if (result === "win") {
     const xp = b.enemies.reduce((s, e) => s + Math.round(ENEMIES[e.kind].xp * (e.scale || 1)), 0);
     const gold = b.enemies.reduce((s, e) => s + Math.round(ENEMIES[e.kind].gold * (e.scale || 1)), 0);
-    const winners = members.filter(f => !f.fled);
+    const winners = members.filter(f => !f.fled && !f.comp);
     const each = { xp: Math.round(xp / Math.sqrt(winners.length)), gold: Math.ceil(gold / winners.length) };
     for (const f of winners) rewards[f.uid] = { xp: each.xp, gold: each.gold, items: [] };
     for (const e of b.enemies) for (const [it, ch] of Object.entries(ENEMIES[e.kind].drops || {})) if (Math.random() < ch) rewards[pick(winners).uid].items.push(it);
     if (!mob.quest) mobState.set(mob.id, { deadUntil: Date.now() + (mob.respawn || 90) * 1000 });
   } else if (!mob.quest) mobState.delete(mob.id);
   if (mob.quest) {   // küldetés: győzelem → trófea és a következő szakasz; vereség → a fenevad elmenekül egy időre
-    for (const f of members.filter(x => !x.fled)) {
+    for (const f of members.filter(x => !x.fled && !x.comp)) {
       if (result === "win") {
         await pool.query(`INSERT INTO game_quests (user_id, quest, stage, data) VALUES ($1, $2, 3, $3)
           ON CONFLICT (user_id, quest) DO UPDATE SET stage = 3, data = game_quests.data || $3, updated_at = now()`, [f.uid, mob.quest, { huntedAt: Date.now() }]);
@@ -289,7 +322,10 @@ async function finish(b, result, events) {
       }
     }
   }
-  for (const f of members) {
+  for (const f of members.filter(x => x.comp)) {   // társ: csak az életereje mentődik
+    await pool.query(`UPDATE game_mercs SET hp = $3, mp = $4, hp_at = now() WHERE user_id = $1 AND merc = $2`, [f.owner, f.merc, Math.max(1, f.hp), f.mp]).catch(() => {});
+  }
+  for (const f of members.filter(x => !x.comp)) {
     const r = rewards[f.uid];
     let hp = f.hp, coinsLost = 0;
     if (result === "lose" && !f.fled) { hp = Math.round(f.maxhp * 0.25); }
@@ -312,7 +348,7 @@ async function finish(b, result, events) {
     if (coinsLost) rewards[f.uid] = { lost: coinsLost };
     const p = playerObj(f.uid); if (p) p.inBattle = null;
   }
-  if (result === "win") for (const f of members.filter(x => !x.fled)) {
+  if (result === "win") for (const f of members.filter(x => !x.fled && !x.comp)) {
     const kills = {}; for (const e of b.enemies) kills[e.kind] = (kills[e.kind] || 0) + 1;
     for (const [kind, n] of Object.entries(kills))
       await pool.query(`UPDATE game_bounties SET progress = LEAST(need, progress + $3) WHERE user_id = $1 AND status = 'accepted' AND target = $2 AND expires_at > now()`, [f.uid, kind, n]).catch(() => {});

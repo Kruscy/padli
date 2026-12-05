@@ -13,7 +13,7 @@ import multer from "multer";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";   // harcmotor (a városi szerver WebSocketjén fut)
-import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult } from "../../public/js/game/combat-data.js";
+import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice } from "../../public/js/game/combat-data.js";
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
@@ -261,6 +261,37 @@ router.post("/profile/skill", handle((req, uid) => {
     return { profile: await profileView(c, pl), msg: `${CSKILLS[id].name}: ${cur + 1}. fokozat` };
   });
 }));
+
+/* ── Felbérelhető társak (Céhház): napidíj a te harci szinted szerint; legfeljebb 3 egyszerre ── */
+async function mercView(c, pl) {
+  const L = combatLevel(pl.combat_xp);
+  const { rows } = await c.query(`SELECT merc, hired_until, hp FROM game_mercs WHERE user_id = $1 AND hired_until > now()`, [pl.user_id]);
+  const hired = Object.fromEntries(rows.map(r => [r.merc, r]));
+  return { level: L, price: mercPrice(L), max: MAX_MERCS, coins: pl.coins,
+           mercs: Object.entries(MERCS).map(([id, m]) => ({ id, name: m.name, race: m.race, cls: m.cls, desc: m.desc, hired: !!hired[id],
+             until: hired[id]?.hired_until || null, skills: skillsFor(m.cls, L), stats: statsFor(m.cls, L) })) };
+}
+router.get("/mercs", handle((req, uid) => tx(uid, async (c, pl) => mercView(c, pl))));
+router.post("/mercs/hire", handle((req, uid) => {
+  at(uid, "cehhaz");
+  const id = String(req.body.id || ""), days = [1, 3, 7].includes(+req.body.days) ? +req.body.days : 1;
+  if (!MERCS[id]) throw err(400, "Nincs ilyen kalandor.");
+  return tx(uid, async (c, pl) => {
+    const { rows } = await c.query(`SELECT merc FROM game_mercs WHERE user_id = $1 AND hired_until > now()`, [uid]);
+    if (!rows.some(r => r.merc === id) && rows.length >= MAX_MERCS) throw err(400, `Legfeljebb ${MAX_MERCS} társad lehet (egy harcban 4-en vagytok).`);
+    const cost = mercPrice(combatLevel(pl.combat_xp)) * days;
+    if (pl.coins < cost) throw err(400, `${MERCS[id].name} bére ${moneyText(cost)}.`);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]);
+    await c.query(`INSERT INTO game_mercs (user_id, merc, hired_until) VALUES ($1, $2, now() + make_interval(days => $3))
+                   ON CONFLICT (user_id, merc) DO UPDATE SET hired_until = GREATEST(game_mercs.hired_until, now()) + make_interval(days => $3)`, [uid, id, days]);
+    pl.coins -= cost;
+    return { ...(await mercView(c, pl)), msg: `${MERCS[id].name} csatlakozott a csapatodhoz ${days} napra!` };
+  });
+}));
+router.post("/mercs/dismiss", handle((req, uid) => tx(uid, async (c, pl) => {
+  await c.query(`DELETE FROM game_mercs WHERE user_id = $1 AND merc = $2`, [uid, String(req.body.id || "")]);
+  return { ...(await mercView(c, pl)), msg: "Elbocsátottad. (A kifizetett napokat nem adja vissza.)" };
+})));
 
 /* ── Szörnyvadász-tábla (Céhház): „győzz le N szörnyet / egy főellenséget” ── */
 const BOUNTY_KINDS = Object.keys(ENEMIES).filter(k => !ENEMIES[k].quest);

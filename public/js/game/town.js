@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205u";
-import { DIALOGS } from "./dialogs.js?v=20261205u";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205u";
-import { FURNITURE } from "./craft-data.js?v=20261205u";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205u";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205u";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261205u";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205v";
+import { DIALOGS } from "./dialogs.js?v=20261205v";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205v";
+import { FURNITURE } from "./craft-data.js?v=20261205v";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205v";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205v";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261205v";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -419,6 +419,7 @@ $("gSayForm").addEventListener("submit", e => {
 /* ── Visual novel párbeszéd ── */
 let dlg = null;   // { npc, tree, node, shown, full, typing }
 function openDialog(npc) {
+  if (npc.action) return runAction(npc.action);   // pl. felbérelhető kalandor: toborzó panel
   if (npc.guest) return guestTap(npc);                                   // vendég: rendelés / tálalás
   if (npc.innCounter && innShift()?.stage === "taken" && recite()) return;   // Fogadós: a rendelés felmondása
   const tree = DIALOGS[npc.talk]; if (!tree) return;

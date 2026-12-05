@@ -1,9 +1,9 @@
 /* ── Townia harcképernyő (a szerver vezeti a harcot: server/lib/battle.js) ──
    Felül az ellenségek, alul a csapat; minden körben választasz (csapás időzítve / képesség / tárgy / védekezés / menekülés),
    aztán a szerver eseményeit sorban lejátsszuk (effekt, felugró szám, csíkok). */
-import { ITEMS } from "./craft-data.js?v=20261205u";
-import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261205u";
-import { toast, gameState, loadState } from "./ui.js?v=20261205u";
+import { ITEMS } from "./craft-data.js?v=20261205v";
+import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261205v";
+import { toast, gameState, loadState } from "./ui.js?v=20261205v";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -13,7 +13,7 @@ export function initBattle(sender, uid) { send = sender; myId = uid; }
 const img = {};
 const loadImg = src => img[src] || (img[src] = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const me = () => B?.party.find(f => f.uid === myId);
+const me = () => B?.party.find(f => f.uid === myId && !f.comp);
 const statusIcons = st => Object.keys(st || {}).map(k => STATUS[k]?.emoji || "").join("");
 
 /* ── üzenetek ── */
@@ -61,8 +61,8 @@ function render() {
     <canvas width="96" height="96" data-kind="${e.kind}"></canvas><b>${esc(e.name)} ${ELEMENTS[e.el]?.emoji || ""}</b>
     <div class="bt-bar hp"><i style="width:${e.hp / e.maxhp * 100}%"></i></div><small>${statusIcons(e.status)}</small></div>`).join("");
   $("btParty").innerHTML = B.party.map(f => `<div class="bt-ally ${f.hp <= 0 ? "dead" : ""} ${f.fled ? "fled" : ""} ${f.uid === myId ? "me" : ""}" data-id="${f.id}">
-    ${f.art ? `<img src="${A}${f.art}" alt="">` : `<img src="${A}faces/Villager.png" alt="" class="pixel">`}
-    <div class="bt-info"><b>${esc(f.name)}</b> <small>${f.lvl}. szint ${statusIcons(f.status)} ${f.ready ? "✅" : ""}</small>
+    ${f.art ? `<img src="${A}${f.art}${f.comp ? `?h=${Math.floor(Date.now() / 3.6e6)}` : ""}" alt="">` : `<img src="${A}faces/Villager.png" alt="" class="pixel">`}
+    <div class="bt-info"><b>${f.comp ? "🤝 " : ""}${esc(f.name)}</b> <small>${f.lvl}. szint ${statusIcons(f.status)} ${f.ready ? "✅" : ""}</small>
     <div class="bt-bar hp"><i style="width:${f.hp / f.maxhp * 100}%"></i><span>${f.hp}/${f.maxhp}</span></div>
     <div class="bt-bar mp"><i style="width:${(f.mp || 0) / (f.maxmp || 1) * 100}%"></i><span>${f.mp}/${f.maxmp}</span></div></div></div>`).join("");
   drawFoes();

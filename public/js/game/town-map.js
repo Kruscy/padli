@@ -1,4 +1,4 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261205u";
+import { buildDepth } from "./dungeon-gen.js?v=20261205v";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -36,12 +36,12 @@ const HOUSES = [
   { x: 29, y: 6,  sprite: [192, 0, 64, 48], door: 1, name: "Fordítóműhely", id: "forditomuhely" },
   { x: 37, y: 4,  sprite: [400, 224, 64, 80], door: 1, name: "Fogadó", id: "fogado" },   // 12-05: nagyobb, emeletes
   { x: 5,  y: 24, sprite: [368, 0, 48, 48], door: 1, name: "Kovácsműhely", id: "kovacsmuhely" },
-  { x: 35, y: 24, sprite: [0, 0, 64, 48],   door: 1, name: "Céhház", id: "cehhaz" },
+  { x: 35, y: 20, sprite: [400, 112, 64, 112], door: 2, name: "Céhház", id: "cehhaz" },   // 12-05: nagy, magas céhcsarnok
   { x: 10, y: 23, sprite: [64, 0, 64, 48],  door: 1, name: "Bájitalbolt", id: "bajitalbolt" },
   { x: 19, y: 5,  sprite: [416, 0, 48, 48], door: 1, name: "Borbély", id: "borbely" },
   // keleti negyed — a Lakóház és az Üzletsor ajtaja mindenkinek a SAJÁT, privát szobájába visz
   { x: 49, y: 6,  sprite: [128, 0, 64, 48], door: 1, name: "Üzletsor", id: "shop", private: true },
-  { x: 57, y: 4,  sprite: [400, 112, 64, 112], door: 2, name: "Lakóház", id: "home", private: true },
+  { x: 57, y: 8,  sprite: [304, 0, 64, 48], door: 2, name: "Lakóház", id: "home", private: true },
   { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
   { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },   // kőboltív: a 8 szintes kazamata bejárata
 ];
@@ -114,7 +114,7 @@ const WALLS = { light: [0, 0], orange: [5, 0], brown: [0, 6], green: [5, 6] };
 const STAIRS_UP = [128, 192, 16, 16], STAIRS_DOWN = [128, 176, 16, 16];   // lépcső fel / le (TilesetElement)
 const FLOORS = { brick: [1, 1], tan: [12, 1], green: [12, 7] };
 const RW = 13, RH = 9, EXIT = [6, 8];
-const ROOM_SPAWN = { home: { x: 7, y: 8 }, shop: { x: 6, y: 7 }, fogado: { x: 9, y: 9 } };
+const ROOM_SPAWN = { home: { x: 7, y: 8 }, shop: { x: 6, y: 7 }, fogado: { x: 9, y: 9 }, cehhaz: { x: 10, y: 11 } };
 
 const ROOM_DEFS = {
   konyvtar: { wall: "brown", floor: "tan", items: [
@@ -144,9 +144,6 @@ const ROOM_DEFS = {
       [1, 1, E.WIDESHELF], [3, 1, E.CRATE], [4, 1, E.CRATE], [9, 1, E.CAB], [10, 1, E.DRAWERS], [5, 4, E.LONGTABLE],
       [1, 6, E.CRATE], [11, 5, E.CHEST], [11, 1, E.PLANT]],
     npc: { id: "asztalos", name: "Asztalos", x: 6, y: 3, sprite: "Hunter", color: "#a16207" } },
-  cehhaz: { wall: "green", floor: "green", items: [[11, 3, STAIRS_DOWN, true],
-      [1, 1, E.DRESSER], [10, 1, E.BIGSHELF], [5, 4, E.LONGTABLE], [5, 5, E.CHAIR], [7, 5, E.CHAIR], [1, 6, E.PLANT], [11, 6, E.PLANT]],
-    npc: { id: "cehmester", name: "Céhmester", x: 6, y: 3, sprite: "Inspector", color: "#0f766e" } },
 };
 
 function makeRoom(hs, def) {
@@ -198,8 +195,8 @@ MAPS.shop = makePrivate("shop", { w: 13, h: 9, wall: "light", floor: "tan",
   items: [[1, 1, E.WIDESHELF], [3, 1, E.WIDESHELF], [8, 1, E.WIDESHELF], [10, 1, E.WIDESHELF], [4, 4, E.COUNTER], [11, 6, E.PLANT], [1, 6, E.PLANT]],
   spots: [{ x: 5, y: 3, action: "shop:manage", label: "📋 Pult" }] });
 /* ── Nagy fogadó: földszint + emelet (létrával), vendégekkel — a felszolgálós memóriajáték helyszíne ── */
-function makeHall(id, { w, h, wall, floor, items, npcs, spots = [], portals = [], door = true, exitTo = null }) {
-  const hs = HOUSES.find(x => x.id === "fogado");
+function makeHall(id, { w, h, wall, floor, items, npcs, spots = [], portals = [], door = true, exitTo = null, house = "fogado" }) {
+  const hs = HOUSES.find(x => x.id === house);
   const exit = [Math.floor(w / 2), h - 1];
   const bl = new Set();
   for (let x = 0; x < w; x++) { bl.add(`${x},0`); bl.add(`${x},${h - 1}`); }
@@ -253,10 +250,23 @@ MAPS.fogado2.name = "Fogadó – emelet";
 /* a titkos szörny: csak a küldetésen lévő játékosnak látszik, a keleti erdő szélén */
 export const FENEVAD = { x: 61, y: 32 };
 
+/* ── Céhcsarnok: Céhmester, hirdetőtáblák, a kazamata lépcsője, felbérelhető kalandorok ── */
+const merc = (id, name, x, y, dir) => ({ id: `merc-${id}`, name, x, y, dir, sprite: `merc-${id}`, color: "#1d4ed8", action: `merc:${id}` });
+MAPS.cehhaz = makeHall("cehhaz", { w: 21, h: 13, wall: "green", floor: "green", house: "cehhaz",
+  items: [[1, 1, E.BIGSHELF], [6, 1, E.DRESSER], [13, 1, E.WIDESHELF], [9, 3, E.LONGTABLE], [16, 1, E.PLANT], [19, 1, STAIRS_DOWN, true],
+          [4, 7, E.LONGTABLE], [13, 7, E.LONGTABLE], [4, 6, E.STOOL], [6, 6, E.STOOL], [13, 6, E.STOOL], [15, 6, E.STOOL],
+          [1, 10, E.CHEST], [19, 10, E.PLANT], [1, 6, E.PLANT], [8, 10, E.RUG, true], [12, 10, E.RUG, true]],
+  npcs: [{ id: "cehmester", name: "Céhmester", x: 10, y: 2, dir: "down", sprite: "Inspector", color: "#0f766e", talk: "cehmester" },
+         merc("brokk", "Brokk", 3, 5, "down"), merc("liora", "Liora", 7, 5, "down"), merc("kael", "Kael", 12, 5, "down"),
+         merc("vira", "Vira", 17, 5, "down"), merc("morgana", "Morgana", 4, 9, "right"), merc("drakos", "Drakos", 16, 9, "left")],
+  spots: [{ x: 4, y: 2, action: "bounties", label: "🗡️ Szörnytábla" }, { x: 15, y: 3, action: "orders", label: "📜 Megbízások" }],
+  portals: [{ x: 19, y: 1, to: { map: "kazamata1", x: 13, y: 14, dir: "up" } }] });
+MAPS.cehhaz.name = "Céhház";
+
 /* ── Kazamata (a Céhház lejáratán át): szörnyek, a végén főellenség ──
    MOBS: a harcmotor (server/lib/battle.js) kezeli, ki él és mikor éled újra; a pack a harcba kerülő ellenségek. */
 MAPS.kazamata1 = makeHall("kazamata1", { w: 26, h: 16, wall: "brown", floor: "green", door: true,
-  exitTo: { map: "cehhaz", x: 10, y: 3, dir: "left" },
+  exitTo: { map: "cehhaz", x: 18, y: 1, dir: "left" },
   items: [[2, 2, E.CRATE], [3, 2, E.CRATE], [22, 2, E.CRATE], [23, 13, E.CHEST], [8, 7, E.POT], [17, 7, E.POT], [12, 4, E.POT], [13, 4, E.POT],
           [5, 8, E.CRATE], [20, 8, E.CRATE], [1, 13, E.POT]],
   npcs: [] });
@@ -282,6 +292,3 @@ export const MOBS = {
 
 /* „home:5” → a minta (MAPS.home) */
 export const mapOf = id => MAPS[String(id).split(":")[0]];
-MAPS.cehhaz.spots = [{ x: 9, y: 2, action: "bounties", label: "🗡️ Szörnytábla" }];
-{ const base = MAPS.cehhaz.portal;
-  MAPS.cehhaz.portal = (x, y) => (x === 11 && y === 3) ? { map: "kazamata1", x: 13, y: 14, dir: "up" } : base(x, y); }
