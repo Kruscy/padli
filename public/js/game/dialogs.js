@@ -55,7 +55,7 @@ export const DIALOGS = {
       // szakmák
       szak1: { text: "Öt szakma van: Kovácsolás, Alkímia (bájitalok), Főzés, Asztalosság és Gazdálkodás. Mindegyiknek saját szintje van, a táskádban látod őket.", next: "szak2" },
       szak2: { text: "Készítéskor mini-játékokat játszol: hevítés, kalapálás, keverés, fűrészelés... Minél jobban megy, annál több csillagot ér a tárgy, és annál többet fizetnek érte.", next: "szak3" },
-      szak3: { text: "Főzni a saját lakásod tűzhelyén vagy a kazamata tábortüzénél lehet. 3. szinttől pedig gyártási rendet is beállíthatsz: a műhely magától gyárt, amíg máshol jársz — akár estére időzítve!", next: "b" },
+      szak3: { text: "Főzni a saját lakásod tűzhelyén vagy a kazamata tábortüzénél lehet. És ha sok kell valamiből, a recept melletti „Segéd” gombbal megkérheted a kicsi segédet: elkészíti helyetted, csak kétszer annyi anyagot szór el!", next: "b" },
       // harc
       harc1: { text: "A Mélykazamata a város északi szélén van. A szörnyek felett látod, hányas szinttől ajánlott megküzdeni velük. Az első szint egyedül is jól megy, lejjebb már társak kellenek!", next: "harc2" },
       harc2: { text: "Harcban támadhatsz (jókor nyomd a gombot!), varázsolhatsz (manába kerül), ihatsz gyógyitalt vagy manaitalt, védekezhetsz vagy elfuthatsz. A Céhházban kalandor-társakat bérelhetsz, és más játékosok is beszállhatnak melléd.", next: "harc3" },

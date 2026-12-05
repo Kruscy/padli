@@ -1,5 +1,5 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261206y";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261206y";
+import { buildDepth } from "./dungeon-gen.js?v=20261206z";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261206z";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -139,7 +139,7 @@ const ROOM_DEFS = {
     npc: { id: "forditomester", name: "Fordítómester", x: 6, y: 2, sprite: "OldMan2", color: "#16a34a" } },
   kovacsmuhely: { wall: "brown", floor: "brick", items: [
       [1, 1, E.CRATE], [2, 1, E.CRATE], [1, 2, E.CRATE], [10, 1, E.CRATE], [11, 1, E.CRATE], [11, 2, E.CRATE],
-      [11, 5, E.CHEST], [1, 6, E.POT], [5, 4, E.TABLE], [7, 4, E.TABLE]],
+      [11, 5, E.CHEST], [1, 6, E.POT], [5, 4, E.TABLE], [7, 4, E.TABLE], [2, 4, [464, 208, 32, 24], false, "h"]],   // 12-05: kőkohó
     npc: { id: "kovacs", name: "Kovács", x: 6, y: 3, sprite: "Villager2", color: "#78716c" } },
   borbely: { wall: "light", floor: "brick", items: [
       [1, 1, E.DRESSER], [4, 1, E.CAB], [8, 1, E.WIDESHELF], [11, 1, E.PLANT],
@@ -358,6 +358,15 @@ export const MOBS = {
     npcs: [{ id: "marika", name: "Marika néni", x: 3, y: 3, dir: "down", sprite: "OldWoman", color: "#be185d", talk: "marika" }] });
   MAPS.gazdahaz.name = "Gyuri gazda háza";
 }
+
+/* A kicsi segéd munkahelyei (12-05): ládától a munkahelyig szaladgál, amíg dolgozik (csak a gazdája látja) */
+export const WORKSITES = {
+  kovacsmuhely: { map: "kovacsmuhely", chest: [10, 5], work: [4, 5], tool: "🔨" },
+  bajitalbolt:  { map: "bajitalbolt",  chest: [10, 6], work: [6, 5], tool: "⚗️" },
+  asztalos:     { map: "asztalos",     chest: [10, 5], work: [6, 5], tool: "🪚" },
+  konyha:       { map: "home",         chest: [5, 3],  work: [2, 2], tool: "🍳" },
+  tanya:        { map: "tanya",        chest: [32, 10], work: [29, 10], tool: "🌾" },
+};
 
 /* „home:5” → a minta (MAPS.home) */
 export const mapOf = id => MAPS[String(id).split(":")[0]];

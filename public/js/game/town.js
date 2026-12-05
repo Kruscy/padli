@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206y";
-import { DIALOGS } from "./dialogs.js?v=20261206y";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261206y";
-import { FURNITURE, ITEMS } from "./craft-data.js?v=20261206y";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206y";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206y";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP } from "./combat-data.js?v=20261206y";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261206z";
+import { DIALOGS } from "./dialogs.js?v=20261206z";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261206z";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261206z";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206z";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206z";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP } from "./combat-data.js?v=20261206z";
 /* a Rejtélyes kalandor vadászatai: amelyik szörnyre épp vadászol (1. szakasz), az ott lapul a búvóhelyén */
 const activeHunts = () => HUNTS.filter(h => gameState()?.quests?.[h.id]?.stage === 1).map(h => ({ h, lair: MAPS[HUNT_MAP]?.lairs?.[h.lair] })).filter(x => x.lair);
 
@@ -233,7 +233,7 @@ function connect() {
       clearInterval(shopPoll); shopPoll = null;
       if (curId === "fogado" || curId === "fogado2") loadShift().then(() => innHud(true)); else innHud(false);
       clearInterval(farmPoll); farmPoll = null;
-      if (curId === "tanya") { loadState(); farmPoll = setInterval(loadState, 20000); }
+      if (curId === "tanya" || Object.values(WORKSITES).some(w => w.map === curId.split(":")[0])) { loadState(); farmPoll = setInterval(loadState, 15000); }
       if (curId.startsWith("shop:")) { resetShopEvents(); pollShop(); shopPoll = setInterval(async () => { for (const e of await pollShop()) spawnCustomer(e); }, 4000); }
       if (m.t === "g:welcome") { ensureCharacter(); initBattle(o => ws?.readyState === 1 && ws.send(JSON.stringify(o)), m.you.id); }
       updateCount();
@@ -772,6 +772,20 @@ function render(now) {
       else dyn.push({ img: "TilesetNature", s: prog < 0.4 ? [208, 176, 16, 16] : prog < 0.75 ? [48, 160, 16, 16] : [128, 176, 16, 16], x: bd.x * T, y: bd.y * T, base: bd.y });
     });
 
+  }
+  // a kicsi segéd: a ládától a munkahelyig szaladgál, amíg dolgozik (csak a gazdája látja)
+  const kj = (gameState()?.jobs || []).find(j => j.status === "run" && new Date(j.start_at) <= Date.now());
+  const ks = kj && WORKSITES[RECIPES[kj.recipe]?.station];
+  if (ks && ks.map === curId.split(":")[0] && (ks.map !== "home" || curId === `home:${me.id}`)) {
+    const t = now % 8000, [cx, cy] = ks.chest, [wx, wy] = ks.work;
+    const lerp = k => [cx + (wx - cx) * k, cy + (wy - cy) * k];
+    let pos, dir, moving = false, bubble = null;
+    if (t < 1500) { pos = lerp(t / 1500); dir = wx < cx ? "left" : "right"; moving = true; }
+    else if (t < 5000) { pos = [wx, wy]; dir = "up"; bubble = t < 3600 ? `${ks.tool} ${kj.done}/${kj.total}` : null; }
+    else if (t < 6500) { pos = lerp(1 - (t - 5000) / 1500); dir = wx < cx ? "right" : "left"; moving = true; }
+    else { pos = [cx, cy]; dir = "right"; bubble = "📦"; }
+    list.push({ base: pos[1] + .01, x: pos[0], y: pos[1], sprite: "Child", dir, name: "🧒 Kicsi segéd", npc: { name: "Kicsi segéd" },
+                frame: moving ? Math.floor(now / 140) % 2 : (t >= 1500 && t < 5000 ? Math.floor(now / 250) % 2 : 0), bubble });
   }
   // a segéd (pl. Zsófi) a saját boltodban: ott áll a polcok előtt, és mutatja, min dolgozik
   const hp = curId.startsWith("shop:") && gameState()?.helper;

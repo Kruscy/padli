@@ -141,7 +141,7 @@ async function state(c, pl) {
   const { rows: gear } = await c.query(`SELECT item, q, wear FROM game_gear WHERE user_id = $1 AND wear > 0`, [pl.user_id]);
   const { rows: helperShelf } = await c.query(`SELECT autoshelf FROM game_helpers WHERE user_id = $1`, [pl.user_id]);
   if (helper) helper.autoshelf = helperShelf[0]?.autoshelf !== false;
-  const { rows: jobs } = await c.query(`SELECT id, recipe, total, done, start_at, next_at, dest, status, note, made, earned, updated_at FROM game_jobs
+  const { rows: jobs } = await c.query(`SELECT id, recipe, total, done, start_at, next_at, dest, status, note, made, earned, cost_mult, updated_at FROM game_jobs
     WHERE user_id = $1 AND (status = 'run' OR updated_at > now() - interval '24 hours') ORDER BY (status = 'run') DESC, id DESC LIMIT 12`, [pl.user_id]);
   return { coins: pl.coins, quests, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until,
            home, shop: shop || null, helper: helper || null, homeBought: !!pl.home_bought, energy: energyNow(pl), gear, innKeyUntil: pl.inn_key_until, vit: vitals(pl),
@@ -1755,12 +1755,13 @@ async function jobTick(c, pl) {
         const start = Math.max(+new Date(j.start_at), j.last_end || 0);
         if (start > now) break;
         let ok = true;
+        const cm = j.cost_mult || 1;   // a kicsi segéd kétszer annyi anyagot használ el
         for (const [it, n] of Object.entries(r.in)) {
           const { rows: [{ s }] } = await c.query(`SELECT COALESCE(sum(qty), 0)::int s FROM game_items WHERE user_id = $1 AND item = $2`, [pl.user_id, it]);
-          if (s < n) { ok = false; note = `Elfogyott: ${ITEMS[it].name}`; break; }
+          if (s < n * cm) { ok = false; note = `Elfogyott: ${ITEMS[it].name}`; break; }
         }
         if (!ok) { status = "stopped"; break; }
-        for (const [it, n] of Object.entries(r.in)) await takeItem(c, pl.user_id, it, n);
+        for (const [it, n] of Object.entries(r.in)) await takeItem(c, pl.user_id, it, n * cm);
         t = start + dur;
       }
       if (t > now) break;
@@ -1797,20 +1798,19 @@ router.post("/jobs/add", handle((req, uid) => {
   if (dest === "sell" && !sellShopFor(recipe)) throw err(400, "Ezt egyik városi bolt sem veszi át.");
   return tx(uid, async (c, pl) => {
     const skill = skillOf(recipe), L = lvl(pl, skill);
-    if (L < JOB_MIN_LVL) throw err(400, `Gyártási rendet ${JOB_MIN_LVL}. szinttől állíthatsz be (most ${L}.).`);
     if (r.lvl > L) throw err(400, `Ehhez ${r.lvl}. szint kell.`);
     const count = Math.max(1, Math.min(jobMax(L), parseInt(req.body.count) || 1));
-    const { rows: [{ n }] } = await c.query(`SELECT count(*)::int n FROM game_jobs WHERE user_id = $1 AND status = 'run'`, [uid]);
-    if (n >= 3) throw err(400, "Egyszerre legfeljebb 3 gyártási rend futhat.");
-    await c.query(`INSERT INTO game_jobs (user_id, recipe, total, start_at, dest) VALUES ($1,$2,$3,$4,$5)`, [uid, recipe, count, start, dest]);
+    const { rows: [busyJob] } = await c.query(`SELECT recipe FROM game_jobs WHERE user_id = $1 AND status = 'run' LIMIT 1`, [uid]);
+    if (busyJob) throw err(400, `A kicsi segéd már dolgozik: ${ITEMS[busyJob.recipe]?.name || busyJob.recipe}. Egyszerre csak egy dologra kérheted meg.`);
+    await c.query(`INSERT INTO game_jobs (user_id, recipe, total, start_at, dest, cost_mult) VALUES ($1,$2,$3,$4,$5,2)`, [uid, recipe, count, start, dest]);
     const mins = Math.round(jobMins(recipe, L) * count);
-    return { ...(await state(c, pl)), msg: `📋 Beállítva: ${count} adag ${ITEMS[recipe].name} (${start - Date.now() > 60e3 ? `kezdés ${start.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Budapest" })}` : "már indul"}, kb. ${mins >= 60 ? `${Math.floor(mins / 60)} óra ${mins % 60} perc` : `${mins} perc`}).` };
+    return { ...(await state(c, pl)), msg: `🧒 A kicsi segéd munkába állt: ${count} adag ${ITEMS[recipe].name} (${start - Date.now() > 60e3 ? `kezdés ${start.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Budapest" })}` : "már indul"}, kb. ${mins >= 60 ? `${Math.floor(mins / 60)} óra ${mins % 60} perc` : `${mins} perc`}).` };
   });
 }));
 router.post("/jobs/cancel", handle((req, uid) => tx(uid, async (c, pl) => {
   const { rows: [j] } = await c.query(`SELECT * FROM game_jobs WHERE id = $1 AND user_id = $2 AND status = 'run' FOR UPDATE`, [parseInt(req.body.id), uid]);
   if (!j) throw err(400, "Ez a gyártás már nem fut.");
-  if (j.next_at && new Date(j.next_at) > new Date()) for (const [it, n] of Object.entries(RECIPES[j.recipe]?.in || {})) await addItem(c, uid, it, 0, n);   // a félkész adag anyaga visszajár
+  if (j.next_at && new Date(j.next_at) > new Date()) for (const [it, n] of Object.entries(RECIPES[j.recipe]?.in || {})) await addItem(c, uid, it, 0, n * (j.cost_mult || 1));   // a félkész adag anyaga visszajár
   await c.query(`UPDATE game_jobs SET status = 'stopped', note = 'Leállítottad', next_at = NULL, updated_at = now() WHERE id = $1`, [j.id]);
   return { ...(await state(c, pl)), msg: "Leállítva; a félkész adag hozzávalóit visszakaptad." };
 })));

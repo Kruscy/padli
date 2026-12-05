@@ -28,7 +28,7 @@ export const GAME_GUIDE = `
 - ⚒️ Kovácsolás (Kovácsműhely), ⚗️ Alkímia (Bájitalbolt), 🍳 Főzés (a saját lakásod tűzhelye, vagy a kazamata tábortüze), 🪚 Asztalosság (Asztalosműhely), 🌾 Gazdálkodás (Gyuri tanyája).
 - Készítéskor mini-játékok jönnek (hevítés, kalapálás, keverés, fűrészelés…); minél jobban megy, annál több csillag: ★ zöld (jó), ★★ kék (ritka), ★★★ lila (epikus), fejlesztve ★★★+1…+3 narancs (legendás).
 - Ha nincs anyagod, a Kovács, a Bájitalos és az Asztalos bérmunkában elkészíti díjért (★1).
-- 3. szinttől „Gyártási rend”: a munkahelyen beállíthatod, hogy amíg máshol vagy (akár estére időzítve), a műhely magától gyártson nagyobb mennyiséget; a kész áru a táskádba megy, vagy egyből eladja a városi boltnak.
+- Kicsi segéd: a készítés-ablakban minden recept mellett „🧒 Segéd” gomb. Megadod, hány adagot készítsen, és ő elkészíti helyetted (akkor is, ha elmész), a kész áru a táskádba kerül. Látod is, ahogy a műhelyben a ládától a munkahelyig szaladgál. Egyszerre csak egy dologra kérheted meg, és ügyetlenke: kétszer annyi anyagot használ el, mint te.
 - Ételek: megenni a táskából lehet; jóllakottan +20% tapasztalat jár, a gyógyító étel életerőt is ad.
 
 ## Italok

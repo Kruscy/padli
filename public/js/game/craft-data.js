@@ -377,7 +377,8 @@ export const INN_ROOM_PRICE = 15;
 /* ── Gyártási rend (12-05): a munkahelyeden beállított, időzíthető tömeggyártás (pl. „estére 30 gyógyital”) ──
    3. szinttől; egy sorban legfeljebb 10 × szint adag; adagonként (lépések × 3 perc) × (1 − 6%/szint, legalább 40%).
    Minőség: a mini-játékaid átlaga szerint (nem fele, mint a segédé); a tapasztalat a kézi készítés fele. */
-export const JOB_MIN_LVL = 3;
+export const JOB_MIN_LVL = 1;   // 12-05: a „kicsi segéd” bárkinek dolgozik, de kétszeres anyagköltséggel
+export const JOB_COST_MULT = 2;
 export const jobMax = L => 10 * L;
 export const jobMinutes = (recipe, L) => RECIPES[recipe].stages.length * 3 * Math.max(0.4, 1 - 0.06 * (L - 1));
 /* melyik városi bolt veszi át (a készletébe): ahol árulják, különben ahol a kategóriáját felvásárolják */
