@@ -11,7 +11,7 @@ import { pool } from "../db.js";
 const players = new Map();
 /* Privát szobák bútorai (mapId → foglalt mezők) — a game.js tölti be belépéskor és frissíti elhelyezéskor */
 export const extraBlocked = new Map();
-export const roomHooks = { onEnter: null, onLeave: null, canEnter: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
+export const roomHooks = { onEnter: null, onLeave: null, canEnter: null, roomInfo: null, onBattle: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
 const dirty = new Set();
 const MAX_PLAYERS = 60;
 
@@ -56,12 +56,13 @@ export function attachGame(ws, getUser) {
 
     const p = players.get(ws);
     if (!p) return;
+    if (m.t.startsWith("g:b_")) { if (roomHooks.onBattle) roomHooks.onBattle(p, m).catch(e => console.error("[harc]", e)); return; }
 
     if (m.t === "g:move") {
       const x = m.x | 0, y = m.y | 0, now = Date.now(), map = mapOf(p.map);
       // legfeljebb 8 lépés / mp (a kliens ~6,6-ot tesz), csak szomszédos mező
       p.moves = p.moves.filter(t => now - t < 1000);
-      if (p.moves.length >= 8 || Math.abs(x - p.x) + Math.abs(y - p.y) !== 1) return send(ws, { t: "g:pos", x: p.x, y: p.y });
+      if (p.inBattle || p.moves.length >= 8 || Math.abs(x - p.x) + Math.abs(y - p.y) !== 1) return send(ws, { t: "g:pos", x: p.x, y: p.y });
       p.moves.push(now);
       const portal = map.portal(x, y);
       if (portal && MAPS[portal.map]) {           // ajtó: át a másik helyszínre
@@ -77,7 +78,7 @@ export function attachGame(ws, getUser) {
         dirty.delete(p);
         const fromMap = p.map;
         Object.assign(p, { map: target, x: portal.x, y: portal.y, dir: portal.dir });
-        send(ws, { t: "g:room", map: p.map, you: pub(p), players: inMap(p.map, p), online: players.size });
+        send(ws, { t: "g:room", map: p.map, you: pub(p), players: inMap(p.map, p), online: players.size, ...(roomHooks.roomInfo?.(p.map) || {}) });
         toMap(p.map, { t: "g:join", p: pub(p) }, ws);
         // kilépés egy helyről (pl. a fogadóból műszak közben → a Fogadós utánad dobja az erszényt)
         if (roomHooks.onLeave) {
@@ -128,6 +129,11 @@ export function setLook(userId, sprite) {
   for (const [ws, p] of players) if (p.id === userId) { p.sprite = sprite; toMap(p.map, { t: "g:look", id: p.id, sprite }); }
 }
 /* A REST-műveletek (bolt, készítés, gyűjtés) ehhez ellenőrzik, hol áll a játékos */
+/* a harcmotornak: üzenet egy játékosnak / egy helyszínen állóknak, harci állapot */
+export function sendToUser(userId, o) { for (const [ws, p] of players) if (p.id === userId) send(ws, o); }
+export function sendToMap(mapId, o) { toMap(mapId, o); }
+export function playerObj(userId) { for (const p of players.values()) if (p.id === userId) return p; return null; }
+export function playersInMap(mapId) { return [...players.values()].filter(p => p.map === mapId); }
 export function wherePlayer(userId) {
   for (const p of players.values()) if (p.id === userId) return { map: p.map, x: p.x, y: p.y };
   return null;

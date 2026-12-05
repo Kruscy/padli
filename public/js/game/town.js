@@ -1,11 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205n";
-import { DIALOGS } from "./dialogs.js?v=20261205p";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205p";
-import { FURNITURE } from "./craft-data.js?v=20261205n";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205p";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205q";
+import { DIALOGS } from "./dialogs.js?v=20261205q";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205q";
+import { FURNITURE } from "./craft-data.js?v=20261205q";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205q";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205q";
+import { ENEMIES } from "./combat-data.js?v=20261205q";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -132,7 +134,7 @@ const keys = [];
 let dialogOpen = false, ws = null, stopReconnect = false;
 let scale = 3, camX = 0, camY = 0, myBubble = null, mapReady = false;
 let cur = TOWN, curId = "town", portalAfter = null, waitPortal = 0, gatherAfter = null, spotAfter = null, placing = null;
-let customers = [], shopPoll = null, purse = null;   // purse: a Fogadós utánunk dobja az erszényt
+let customers = [], shopPoll = null, purse = null, mobs = [], mobAfter = null;   // purse: a Fogadós utánunk dobja az erszényt
 setPlaceHandler(item => { placing = item; });
 ready.then(() => { mapReady = true; });
 setAvatarChangeHandler(() => { const f = myAvatar()?.file; if (f) $("vnMe").src = `${A}${f}`; });
@@ -159,18 +161,20 @@ function connect() {
     else if (m.t === "g:full") { stopReconnect = true; status("Most tele van a város, próbáld újra kicsit később."); }
     else if (m.t === "g:kicked") { stopReconnect = true; status("Egy másik ablakban beléptél a városba."); }
     else if (m.t === "g:welcome" || m.t === "g:room") {
-      cur = mapOf(m.map) || TOWN; curId = m.map; placing = null; customers = [];
+      cur = mapOf(m.map) || TOWN; curId = m.map; placing = null; customers = []; mobs = m.mobs || []; mobAfter = null;
       me = { ...m.you }; myAnim = null; path = []; talkAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
       $("gPlace").textContent = cur.kind === "town" ? "🏘️ Townia" : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
       clearInterval(shopPoll); shopPoll = null;
       if (curId === "fogado" || curId === "fogado2") loadShift().then(() => innHud(true)); else innHud(false);
       if (curId.startsWith("shop:")) { resetShopEvents(); pollShop(); shopPoll = setInterval(async () => { for (const e of await pollShop()) spawnCustomer(e); }, 4000); }
-      if (m.t === "g:welcome") ensureCharacter();
+      if (m.t === "g:welcome") { ensureCharacter(); initBattle(o => ws?.readyState === 1 && ws.send(JSON.stringify(o)), m.you.id); }
       updateCount();
     }
     else if (m.t === "g:join") { addOther(m.p); updateCount(); log(`${m.p.name} ${cur.kind === "town" ? "megérkezett" : "bejött"}.`, true); }
     else if (m.t === "g:leave") { const o = others.get(m.id); if (o) log(`${o.name} elment.`, true); others.delete(m.id); updateCount(); }
+    else if (m.t.startsWith("g:b_")) handleBattleMsg(m);
+    else if (m.t === "g:mobs") { if (m.map === curId) mobs = m.mobs; }
     else if (m.t === "g:toast") { toast(m.text, true); waitPortal = 0; }
     else if (m.t === "g:purse") { purse = { x: m.x, y: m.y, amount: m.amount, t0: performance.now() + 250 }; }
     else if (m.t === "g:look") {
@@ -267,7 +271,7 @@ function portalFor(tx, ty) {
 }
 
 function update(now) {
-  if (!me || dialogOpen || panelOpen()) { keys.length = 0; return; }
+  if (!me || dialogOpen || panelOpen() || battleOpen()) { keys.length = 0; return; }
   if (myAnim && now - myAnim.t0 < STEP_MS) return;
   myAnim = null;
   const k = keys[keys.length - 1];
@@ -281,6 +285,10 @@ function update(now) {
   if (talkAfter) {
     const n = talkAfter; talkAfter = null;
     if (canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); }
+  }
+  if (mobAfter) {
+    const mb = mobAfter; mobAfter = null;
+    if (Math.abs(mb.x - me.x) + Math.abs(mb.y - me.y) <= 2) ws?.readyState === 1 && ws.send(JSON.stringify({ t: "g:b_start", mob: mb.id }));
   }
   if (spotAfter) {
     const sp = spotAfter; spotAfter = null;
@@ -318,6 +326,12 @@ cv.addEventListener("pointerdown", e => {
   if (!me || dialogOpen) return;
   const dpr = window.devicePixelRatio || 1;
   const tx = Math.floor((e.clientX * dpr + camX) / (T * scale)), ty = Math.floor((e.clientY * dpr + camY) / (T * scale));
+  // szörny a kazamatában: harc (ha nem állsz mellette, előbb odamegy)
+  const mb = mobs.find(q => q.x === tx && q.y === ty);
+  if (mb && !battleOpen()) {
+    if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 2) { ws?.readyState === 1 && ws.send(JSON.stringify({ t: "g:b_start", mob: mb.id })); return; }
+    path = findPath(tx, ty); mobAfter = mb; talkAfter = null; portalAfter = null; spotAfter = null; return;
+  }
   // berendezés: a kiválasztott bútor lerakása
   if (placing && curId.startsWith("home:")) { const it = placing; placing = null; placeFurniture(it, tx, ty); return; }
   // munkahely (tűzhely, pult, berendezés)
@@ -492,6 +506,11 @@ function render(now) {
   }
   list.push({ base: mfy + .02, x: mfx, y: mfy, sprite: me.sprite || lookOf(me.look), dir: me.dir, name: me.name, mine: true,
               frame: myAnim ? walkFrame : 0, bubble: myBubble?.until > now ? myBubble.text : null });
+  for (const q of mobs) {
+    const e = ENEMIES[q.kind]; if (!e) continue;
+    list.push({ base: q.y + .01, x: q.x, y: q.y, mob: q, sprite: e.boss ? null : `${A}mobs/${e.sheet}`, dir: "down", name: `${q.boss ? "👹 " : ""}${e.name}${q.busy ? " ⚔️" : ""}`,
+                npc: { name: e.name }, frame: Math.floor(now / 250) % 4 });
+  }
   for (const c of customers) {
     const st = custPos(c, now);
     if (!st) continue;
@@ -515,7 +534,11 @@ function render(now) {
       continue;
     }
     const X = Math.round(c.x * T * S - camX), Y = Math.round(c.y * T * S - camY);
-    drawChar(ctx, X, Y, S, c.sprite, c.dir, c.frame);
+    if (c.mob && ENEMIES[c.mob.kind].boss) {        // főellenség: nagyobb, animált csík
+      const bo = ENEMIES[c.mob.kind].boss, key = "u:boss:" + bo.file;
+      if (!(key in IMG)) { IMG[key] = null; loadImg(key, `${A}mobs/${bo.file}`); }
+      if (IMG[key]) ctx.drawImage(IMG[key], (Math.floor(now / 160) % bo.frames) * bo.size, 0, bo.size, bo.size, X - 8 * S, Y - 16 * S, 32 * S, 32 * S);
+    } else drawChar(ctx, X, Y, S, c.sprite, c.dir, c.frame);
     tags.push({ c, cx: X + T * S / 2, y: Y });
   }
   // feliratok mindig felül

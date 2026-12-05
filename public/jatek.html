@@ -172,6 +172,43 @@
   .bk-prods button { background: #3f2a14; color: #fff; border: 2px solid transparent; border-radius: 10px; padding: 8px 12px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
   .bk-prods button.on { border-color: #fbbf24; background: #7c2d12; }
   .bk-shelf span { background: #292524; border-radius: 8px; padding: 4px 10px; font-weight: 700; }
+  /* harc */
+  #gBattle { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto;
+    background: radial-gradient(ellipse at 50% 30%, #3b1d2e 0%, #160f1a 60%, #0a070c 100%); color: #fff; }
+  #gBattle[hidden] { display: none; }
+  .bt-top { display: flex; justify-content: space-between; font-weight: 800; color: #fca5a5; font-size: 16px; }
+  .bt-enemies { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; min-height: 150px; align-items: flex-end; }
+  .bt-foe { position: relative; text-align: center; width: 120px; transition: transform .15s, opacity .4s; }
+  .bt-foe canvas { width: 112px; height: 112px; image-rendering: pixelated; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+  .bt-foe b { display: block; font-size: 13px; }
+  .bt-foe.dead { opacity: .25; filter: grayscale(1); }
+  .bt-bar { position: relative; height: 10px; background: #1f1f2b; border-radius: 6px; overflow: hidden; margin-top: 3px; border: 1px solid #3f3f52; }
+  .bt-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #dc2626, #f97316); transition: width .4s; }
+  .bt-bar.mp i { background: linear-gradient(90deg, #2563eb, #7c3aed); }
+  .bt-bar span { position: absolute; inset: 0; font-size: 9px; line-height: 10px; text-align: center; font-weight: 800; text-shadow: 0 1px 2px #000; }
+  .bt-ally .bt-bar { height: 13px; } .bt-ally .bt-bar span { font-size: 10px; line-height: 13px; }
+  .bt-log { text-align: center; min-height: 24px; font-weight: 700; color: #fde68a; }
+  .bt-party { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .bt-ally { position: relative; display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.06); border: 2px solid #3f3f52; border-radius: 12px; padding: 6px; transition: transform .15s; }
+  .bt-ally.me { border-color: #a855f7; }
+  .bt-ally img { width: 48px; height: 48px; object-fit: cover; object-position: 50% 10%; border-radius: 8px; flex-shrink: 0; }
+  .bt-ally img.pixel { image-rendering: pixelated; object-fit: contain; }
+  .bt-ally .bt-info { flex: 1; min-width: 0; } .bt-ally b { font-size: 14px; } .bt-ally small { color: #c4b5fd; }
+  .bt-ally.dead { opacity: .4; filter: grayscale(1); } .bt-ally.fled { opacity: .3; }
+  .acting { transform: translateY(-8px) scale(1.04); }
+  .hurt { animation: btHurt .35s; }
+  @keyframes btHurt { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); filter: brightness(2); } 75% { transform: translateX(6px); } }
+  .bt-float { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); font-weight: 900; font-size: 26px; color: #fff; text-shadow: 0 2px 4px #000, 0 0 10px #dc2626; pointer-events: none; animation: btFloat 1.1s ease-out forwards; z-index: 3; }
+  .bt-float.crit { color: #fde047; font-size: 32px; } .bt-float.heal { color: #4ade80; text-shadow: 0 2px 4px #000; } .bt-float.mana { color: #93c5fd; text-shadow: 0 2px 4px #000; }
+  @keyframes btFloat { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -46px; } }
+  .bt-fx { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); image-rendering: pixelated; pointer-events: none; z-index: 2; }
+  .bt-cmd { margin-top: auto; }
+  .bt-menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+  .bt-menu button { background: #3b0764; border: 2px solid #a855f7; color: #fff; border-radius: 12px; padding: 13px 8px; font-size: 16px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+  .bt-menu button small { display: block; font-size: 11px; color: #c4b5fd; }
+  .bt-menu button:disabled { opacity: .4; }
+  .bt-invite { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 22; background: #7f1d1d; border: 2px solid #fca5a5; color: #fff; padding: 8px 12px; border-radius: 12px; font-size: 14px; }
+  .bt-invite button { margin-left: 8px; background: #fbbf24; color: #000; border: 0; border-radius: 8px; padding: 6px 10px; font-weight: 800; cursor: pointer; }
   /* mini-játékok */
   .mg-title { font-weight: 800; color: #fde68a; font-size: 18px; }
   .mg-help { color: #d6d3d1; margin: 6px 0 14px; }
@@ -209,6 +246,14 @@
 <div id="gToast"></div>
 <div id="gPanel" hidden><div class="gp"><header><span id="gpTitle"></span><button type="button" id="gpClose" aria-label="Bezárás">✕</button></header><div id="gpBody"></div></div></div>
 <div id="gInn" class="inn-hud" hidden></div>
+<div id="btInvite" class="bt-invite" hidden></div>
+<div id="gBattle" hidden>
+  <div class="bt-top"><span id="btRound"></span><span id="btTimer"></span></div>
+  <div class="bt-enemies" id="btEnemies"></div>
+  <div class="bt-log" id="btLog"></div>
+  <div class="bt-party" id="btParty"></div>
+  <div class="bt-cmd" id="btCmd"></div>
+</div>
 <div id="gStatus" hidden></div>
 <div id="gLog"></div>
 <form id="gSayForm" autocomplete="off">
@@ -227,6 +272,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261205p"></script>
+<script type="module" src="/js/game/town.js?v=20261205q"></script>
 </body>
 </html>

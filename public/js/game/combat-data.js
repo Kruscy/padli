@@ -1,0 +1,102 @@
+/* ── Townia harcrendszer: adatok (a szerver harcmotorja és a böngésző is ezt használja) ──
+   Körökre osztott csapatharc (ötletek: Spell-Swing, RPGAtlas — saját kód). Minden körben minden csapattag választ
+   (csapás / képesség / tárgy / védekezés / menekülés), aztán gyorsaság szerint mindenki cselekszik.
+   Elemek kő-papír-olló szerint: víz → tűz → jég → víz · föld → villám → szél → föld · fény ⇄ árnyék. */
+
+export const ELEMENTS = {
+  fizikai: { name: "Fizikai", emoji: "⚔️" },
+  tuz:    { name: "Tűz",    emoji: "🔥" }, jeg:    { name: "Jég",   emoji: "❄️" }, viz:  { name: "Víz",   emoji: "💧" },
+  fold:   { name: "Föld",   emoji: "🪨" }, villam: { name: "Villám", emoji: "⚡" }, szel: { name: "Szél",  emoji: "🌪️" },
+  feny:   { name: "Fény",   emoji: "✨" }, arnyek: { name: "Árnyék", emoji: "🌑" },
+};
+const BEATS = { viz: ["tuz"], tuz: ["jeg"], jeg: ["viz"], fold: ["villam"], villam: ["szel"], szel: ["fold"], feny: ["arnyek"], arnyek: ["feny"] };
+/* támadó elem → védekező elem: 1,5 (erős), 0,67 (gyenge), 1 */
+export function elemMult(atk, def) {
+  if (!atk || atk === "fizikai" || !def) return 1;
+  if (BEATS[atk]?.includes(def)) return 1.5;
+  if (BEATS[def]?.includes(atk)) return 0.67;
+  return 1;
+}
+
+/* faj: elemi kötődés (ilyen elemű képesség +15%, ilyen elemű sebzés −15%) */
+export const RACE_ELEMENT = { ember: "feny", tunde: "szel", felork: "fold", rokanep: "tuz", demon: "arnyek", felsarkany: "tuz" };
+
+/* kaszt: alapértékek + szintenkénti növekedés */
+export const CLASS_STATS = {
+  harcos:   { hp: [62, 12], mp: [10, 2], atk: [9, 2.5], mag: [3, 1],   def: [7, 2],   spd: [5, 1],   crit: 0.08 },
+  magus:    { hp: [40, 7],  mp: [32, 6], atk: [4, 1],   mag: [10, 3],  def: [3, 1],   spd: [6, 1],   crit: 0.06 },
+  vadasz:   { hp: [48, 9],  mp: [16, 3], atk: [8, 2.2], mag: [5, 1.5], def: [4, 1.5], spd: [9, 1.5], crit: 0.18 },
+  gyogyito: { hp: [46, 8],  mp: [28, 5], atk: [5, 1.2], mag: [8, 2.5], def: [5, 1.5], spd: [6, 1],   crit: 0.06 },
+};
+export function statsFor(cls, lvl) {
+  const b = CLASS_STATS[cls] || CLASS_STATS.harcos, s = {};
+  for (const k of ["hp", "mp", "atk", "mag", "def", "spd"]) s[k] = Math.round(b[k][0] + b[k][1] * (lvl - 1));
+  s.crit = b.crit;
+  return s;
+}
+
+/* Képességek. kind: dmg (ellenségre), all (minden ellenségre), heal (csapattagra), buff (csapatra), revive.
+   stat: melyik értékből sebez (atk / mag); pow: szorzó; el: elem ("race" = a faj eleme); status: { id, turns, chance } */
+export const SKILLS = {
+  pajzstores:  { name: "Pajzstörés",      cls: "harcos",   lvl: 1, mp: 4,  kind: "dmg",  stat: "atk", pow: 1.2, el: "fizikai", status: { id: "sebezheto", turns: 3, chance: 1 }, fx: "slash" },
+  csatakialtas:{ name: "Csatakiáltás",    cls: "harcos",   lvl: 3, mp: 6,  kind: "buff", status: { id: "erositett", turns: 3 }, fx: "boost" },
+  orvenycsapas:{ name: "Örvénycsapás",    cls: "harcos",   lvl: 5, mp: 9,  kind: "all",  stat: "atk", pow: 0.9, el: "fizikai", fx: "slash" },
+  tuzgolyo:    { name: "Tűzgolyó",        cls: "magus",    lvl: 1, mp: 5,  kind: "dmg",  stat: "mag", pow: 1.5, el: "tuz", status: { id: "eges", turns: 2, chance: 0.3 }, fx: "fire" },
+  jegszilank:  { name: "Jégszilánk",      cls: "magus",    lvl: 1, mp: 5,  kind: "dmg",  stat: "mag", pow: 1.4, el: "jeg", status: { id: "fagyott", turns: 1, chance: 0.25 }, fx: "ice" },
+  villamcsapas:{ name: "Villámcsapás",    cls: "magus",    lvl: 3, mp: 8,  kind: "dmg",  stat: "mag", pow: 1.9, el: "villam", fx: "thunder" },
+  meteor:      { name: "Meteor",          cls: "magus",    lvl: 6, mp: 16, kind: "all",  stat: "mag", pow: 1.3, el: "tuz", fx: "explosion" },
+  celzottloves:{ name: "Célzott lövés",   cls: "vadasz",   lvl: 1, mp: 4,  kind: "dmg",  stat: "atk", pow: 1.3, el: "fizikai", crit: 0.5, fx: "cut" },
+  meregnyil:   { name: "Méregnyíl",       cls: "vadasz",   lvl: 2, mp: 5,  kind: "dmg",  stat: "atk", pow: 0.9, el: "fold", status: { id: "mergezett", turns: 3, chance: 0.9 }, fx: "plant" },
+  nyilzapor:   { name: "Nyílzápor",       cls: "vadasz",   lvl: 4, mp: 9,  kind: "all",  stat: "atk", pow: 0.8, el: "szel", fx: "cut" },
+  gyogyitas:   { name: "Gyógyítás",       cls: "gyogyito", lvl: 1, mp: 5,  kind: "heal", stat: "mag", pow: 2.0, fx: "aura" },
+  fenyvillanas:{ name: "Fényvillanás",    cls: "gyogyito", lvl: 1, mp: 5,  kind: "dmg",  stat: "mag", pow: 1.3, el: "feny", fx: "spark" },
+  aldas:       { name: "Áldás",           cls: "gyogyito", lvl: 3, mp: 8,  kind: "buff", status: { id: "aldott", turns: 3 }, fx: "shield" },
+  feltamasztas:{ name: "Feltámasztás",    cls: "gyogyito", lvl: 6, mp: 14, kind: "revive", fx: "spirit" },
+  fajvarazs:   { name: "Ősi erő",         cls: "*",        lvl: 2, mp: 6,  kind: "dmg",  stat: "mag", pow: 1.4, el: "race", fx: "spark" },
+};
+export const skillsFor = (cls, lvl) => Object.entries(SKILLS).filter(([, s]) => (s.cls === cls || s.cls === "*") && s.lvl <= lvl).map(([id]) => id);
+
+export const STATUS = {
+  mergezett: { name: "Mérgezett", emoji: "☠️" }, eges: { name: "Ég", emoji: "🔥" }, fagyott: { name: "Fagyott", emoji: "🧊" },
+  sebezheto: { name: "Sebezhető", emoji: "💔" }, erositett: { name: "Erősített", emoji: "💪" }, aldott: { name: "Áldott", emoji: "😇" },
+};
+
+/* fegyverek és páncél a táskából (a legjobbat használja), a minőség (csillag) szorzóval */
+export const WEAPONS = { kard: 8, balta: 7, kalapacs: 6, csakany: 6, kes: 4, sarlo: 3 };
+export const ARMOR = { pajzs: 6 };
+export const qualityMult = q => [1, 1, 1.25, 1.5][q] || 1;
+
+/* Harci tárgyak a táskából */
+export const BATTLE_ITEMS = {
+  gyogyital:   { heal: 0.45, fx: "aura" },
+  energiaital: { mana: 0.5, fx: "spark" },
+  erosito:     { status: "erositett", turns: 3, fx: "boost" },
+  tisztanlatas:{ status: "aldott", turns: 3, fx: "shield" },
+  gulyas: { heal: 0.3, fx: "aura" }, lecso: { heal: 0.25, fx: "aura" }, kenyer: { heal: 0.15, fx: "aura" }, almaspite: { heal: 0.3, fx: "aura" },
+};
+
+/* Ellenségek. sheet: 64×64-es lap (16×16 kockák, mint a figuráké) vagy boss: idle csík (frames × size) */
+export const ENEMIES = {
+  slime:    { name: "Slime",          sheet: "slime.png",    el: "viz",    lvl: 1, hp: 26,  atk: 6,  mag: 4,  def: 2,  spd: 4,  xp: 8,   gold: 4,  drops: { kamilla: 0.3 } },
+  gomba:    { name: "Mérges gomba",   sheet: "gomba.png",    el: "fold",   lvl: 1, hp: 30,  atk: 7,  mag: 5,  def: 3,  spd: 3,  xp: 9,   gold: 5,  drops: { gomba: 0.5 }, status: { id: "mergezett", turns: 2, chance: 0.25 } },
+  denever:  { name: "Denevér",        sheet: "denever.png",  el: "szel",   lvl: 2, hp: 24,  atk: 9,  mag: 3,  def: 2,  spd: 10, xp: 10,  gold: 5,  drops: {} },
+  kigyo:    { name: "Kígyó",          sheet: "kigyo.png",    el: "fold",   lvl: 2, hp: 34,  atk: 9,  mag: 4,  def: 4,  spd: 7,  xp: 12,  gold: 6,  drops: {}, status: { id: "mergezett", turns: 3, chance: 0.35 } },
+  lang:     { name: "Lánglidérc",     sheet: "lang.png",     el: "tuz",    lvl: 3, hp: 36,  atk: 6,  mag: 11, def: 3,  spd: 8,  xp: 15,  gold: 8,  drops: { szen: 0.5 }, magic: true, status: { id: "eges", turns: 2, chance: 0.3 } },
+  kisertet: { name: "Kísértet",       sheet: "kisertet.png", el: "arnyek", lvl: 3, hp: 40,  atk: 5,  mag: 12, def: 5,  spd: 7,  xp: 16,  gold: 9,  drops: { ametiszt: 0.03 }, magic: true },
+  csontvaz: { name: "Csontváz",       sheet: "csontvaz.png", el: "arnyek", lvl: 4, hp: 52,  atk: 13, mag: 4,  def: 7,  spd: 6,  xp: 20,  gold: 11, drops: { vaserc: 0.5 } },
+  kuklopsz: { name: "Küklopsz",       sheet: "kuklopsz.png", el: "fold",   lvl: 5, hp: 70,  atk: 15, mag: 6,  def: 8,  spd: 5,  xp: 26,  gold: 14, drops: { rezerc: 0.5 } },
+  demonkuklopsz: { name: "Démon-küklopsz", boss: { file: "boss-demonkuklopsz.png", frames: 5, size: 50 }, el: "arnyek", lvl: 7,
+              hp: 260, atk: 18, mag: 16, def: 10, spd: 6, xp: 120, gold: 80, drops: { rubin: 0.5, aranykehely: 0.15 }, magic: true, status: { id: "sebezheto", turns: 2, chance: 0.3 } },
+};
+
+/* Effekt-csíkok (vízszintes képkockák): fájl, képkocka-szélesség, darab */
+export const FX = {
+  explosion: ["explosion.png", 40, 9], fire: ["fire.png", 25, 8], ice: ["ice.png", 32, 10], plant: ["plant.png", 30, 8],
+  rock: ["rock.png", 30, 14], thunder: ["thunder.png", 20, 8], water: ["water.png", 44, 10], aura: ["aura.png", 25, 5],
+  boost: ["boost.png", 53, 8], spark: ["spark.png", 27, 10], shield: ["shield.png", 24, 6], spirit: ["spirit.png", 32, 5],
+  cut: ["cut.png", 32, 4], claw: ["claw.png", 32, 4], slash: ["slash.png", 32, 4],
+};
+export const ELEMENT_FX = { tuz: "fire", jeg: "ice", viz: "water", fold: "rock", villam: "thunder", szel: "cut", feny: "spark", arnyek: "spirit", fizikai: "claw" };
+
+/* harci szint a harci tapasztalatból (a szakmák görbéje) */
+export const combatLevel = xp => Math.floor((1 + Math.sqrt(1 + (xp || 0) / 5)) / 2);

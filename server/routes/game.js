@@ -12,6 +12,7 @@ import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks } from "../l
 import multer from "multer";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
+import "../lib/battle.js";   // harcmotor (a városi szerver WebSocketjén fut)
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS, LOCKED, FENEVAD } from "../../public/js/game/town-map.js";
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD } from "../../public/js/game/craft-data.js";

@@ -1,7 +1,7 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD } from "./craft-data.js?v=20261205n";
-import { runStages } from "./minigames.js?v=20261205n";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205h";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD } from "./craft-data.js?v=20261205q";
+import { runStages } from "./minigames.js?v=20261205q";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205q";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -500,7 +500,7 @@ export function runAction(action) {
   else if (kind === "pixel") openPixelEditor();
   else if (action === "quest:fenevad") openQuestFenevad();
   else if (action === "quest:fenevad:hunt") huntFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261205p").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261205p").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261205q").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261205q").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); });

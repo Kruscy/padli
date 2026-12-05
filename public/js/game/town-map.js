@@ -109,6 +109,7 @@ const E = {
   LONGTABLE: [32, 160, 48, 16], RUG: [96, 160, 16, 16], COUNTER: [32, 176, 48, 16],
 };
 const WALLS = { light: [0, 0], orange: [5, 0], brown: [0, 6], green: [5, 6] };
+const STAIRS_UP = [128, 192, 16, 16], STAIRS_DOWN = [128, 176, 16, 16];   // lépcső fel / le (TilesetElement)
 const FLOORS = { brick: [1, 1], tan: [12, 1], green: [12, 7] };
 const RW = 13, RH = 9, EXIT = [6, 8];
 const ROOM_SPAWN = { home: { x: 7, y: 8 }, shop: { x: 6, y: 7 }, fogado: { x: 9, y: 9 } };
@@ -141,7 +142,7 @@ const ROOM_DEFS = {
       [1, 1, E.WIDESHELF], [3, 1, E.CRATE], [4, 1, E.CRATE], [9, 1, E.CAB], [10, 1, E.DRAWERS], [5, 4, E.LONGTABLE],
       [1, 6, E.CRATE], [11, 5, E.CHEST], [11, 1, E.PLANT]],
     npc: { id: "asztalos", name: "Asztalos", x: 6, y: 3, sprite: "Hunter", color: "#a16207" } },
-  cehhaz: { wall: "green", floor: "green", items: [
+  cehhaz: { wall: "green", floor: "green", items: [[11, 3, STAIRS_DOWN, true],
       [1, 1, E.DRESSER], [10, 1, E.BIGSHELF], [5, 4, E.LONGTABLE], [5, 5, E.CHAIR], [7, 5, E.CHAIR], [1, 6, E.PLANT], [11, 6, E.PLANT]],
     npc: { id: "cehmester", name: "Céhmester", x: 6, y: 3, sprite: "Inspector", color: "#0f766e" } },
 };
@@ -217,7 +218,6 @@ function makeHall(id, { w, h, wall, floor, items, npcs, spots = [], portals = []
     },
   };
 }
-const STAIRS_UP = [128, 192, 16, 16], STAIRS_DOWN = [128, 176, 16, 16];   // lépcső fel / le (TilesetElement)
 const guest = (n, x, y, dir, sprite) => ({ id: `vendeg${n}`, name: "Vendég", x, y, dir, sprite, color: "#b45309", guest: true });
 MAPS.fogado = makeHall("fogado", { w: 19, h: 11, wall: "orange", floor: "tan",
   items: [[1, 1, E.CRATE], [3, 1, E.WIDESHELF], [1, 3, E.COUNTER], [11, 1, E.PLANT], [1, 8, E.CHEST],
@@ -251,5 +251,29 @@ MAPS.fogado2.name = "Fogadó – emelet";
 /* a titkos szörny: csak a küldetésen lévő játékosnak látszik, a keleti erdő szélén */
 export const FENEVAD = { x: 61, y: 32 };
 
+/* ── Kazamata (a Céhház lejáratán át): szörnyek, a végén főellenség ──
+   MOBS: a harcmotor (server/lib/battle.js) kezeli, ki él és mikor éled újra; a pack a harcba kerülő ellenségek. */
+MAPS.kazamata1 = makeHall("kazamata1", { w: 26, h: 16, wall: "brown", floor: "green", door: true,
+  exitTo: { map: "cehhaz", x: 10, y: 3, dir: "left" },
+  items: [[2, 2, E.CRATE], [3, 2, E.CRATE], [22, 2, E.CRATE], [23, 13, E.CHEST], [8, 7, E.POT], [17, 7, E.POT], [12, 4, E.POT], [13, 4, E.POT],
+          [5, 8, E.CRATE], [20, 8, E.CRATE], [1, 13, E.POT]],
+  npcs: [] });
+MAPS.kazamata1.name = "Kazamata – első szint";
+export const MOBS = {
+  kazamata1: [
+    { id: "k1a", kind: "slime", x: 5, y: 4, pack: ["slime", "slime"] },
+    { id: "k1b", kind: "gomba", x: 10, y: 3, pack: ["gomba", "slime"] },
+    { id: "k1c", kind: "denever", x: 17, y: 4, pack: ["denever", "denever"] },
+    { id: "k1d", kind: "kigyo", x: 21, y: 5, pack: ["kigyo"] },
+    { id: "k1e", kind: "lang", x: 6, y: 11, pack: ["lang", "lang"] },
+    { id: "k1f", kind: "kisertet", x: 11, y: 11, pack: ["kisertet", "csontvaz"] },
+    { id: "k1g", kind: "csontvaz", x: 17, y: 11, pack: ["csontvaz", "csontvaz"] },
+    { id: "k1h", kind: "kuklopsz", x: 22, y: 11, pack: ["kuklopsz"] },
+    { id: "k1boss", kind: "demonkuklopsz", x: 12, y: 2, pack: ["demonkuklopsz", "kisertet"], boss: true, respawn: 600 },
+  ],
+};
+
 /* „home:5” → a minta (MAPS.home) */
 export const mapOf = id => MAPS[String(id).split(":")[0]];
+{ const base = MAPS.cehhaz.portal;
+  MAPS.cehhaz.portal = (x, y) => (x === 11 && y === 3) ? { map: "kazamata1", x: 13, y: 14, dir: "up" } : base(x, y); }
