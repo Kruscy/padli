@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PadliQuest Top 10 | PadlizsanFanSub</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favico.png">
+  <link rel="stylesheet" href="/css/main.css?v=20261112">
+  <link rel="stylesheet" href="/css/header.css?v=20260928">
+  <link rel="stylesheet" href="/css/sidebar.css?v=20260119">
+  <link rel="stylesheet" href="/css/footer.css?v=20261112">
+  <style>
+    :root { --bg: #080810; --card: #13131f; --border: rgba(255,255,255,.08); --accent: #7c3aed; --gold: #fbbf24; --silver: #94a3b8; --bronze: #fb923c; --text: #e8e8f5; --muted: #8b8ba7; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    main { flex: 1; padding: 36px 20px 80px; max-width: 980px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+    .qt-head { text-align: center; margin-bottom: 28px; }
+    .qt-head h1 { font-size: 2.2rem; font-weight: 800; color: #fff; margin: 0 0 8px; }
+    .qt-head p { color: var(--muted); margin: 0; }
+    .qt-head a { color: #c4b5fd; }
+    .qt-tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 22px; }
+    .qt-tabs button { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 9px 16px; font-weight: 700; cursor: pointer; font-size: 14px; }
+    .qt-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .qt-tabs .sep { width: 100%; height: 0; }
+    .qt-list { display: flex; flex-direction: column; gap: 10px; }
+    .qt-row { display: flex; align-items: center; gap: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 10px 16px; }
+    .qt-row.r1 { border-color: var(--gold); box-shadow: 0 0 18px rgba(251,191,36,.18); }
+    .qt-row.r2 { border-color: var(--silver); } .qt-row.r3 { border-color: var(--bronze); }
+    .qt-rank { font-size: 1.4rem; font-weight: 800; min-width: 42px; text-align: center; }
+    .qt-art { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; object-position: top; background: #1d1d2e; flex: none; }
+    .qt-name { flex: 1; min-width: 0; }
+    .qt-name b { display: block; font-size: 1.05rem; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qt-name small { color: var(--muted); }
+    .qt-val { font-weight: 800; font-size: 1.15rem; text-align: right; white-space: nowrap; }
+    .qt-val small { display: block; font-weight: 500; font-size: .8rem; color: var(--muted); }
+    .qt-empty { text-align: center; color: var(--muted); padding: 40px 0; }
+    .qt-foot { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 18px; }
+  </style>
+</head>
+<body>
+<div id="header-root"></div>
+<div id="sidebar-root"></div>
+<main>
+  <div class="qt-head">
+    <h1>🏆 PadliQuest Top 10</h1>
+    <p>Townia legjobbjai. <a href="/jatek.html">Irány a játék →</a></p>
+  </div>
+  <div class="qt-tabs" id="qtTabs"></div>
+  <div class="qt-list" id="qtList"><p class="qt-empty">Betöltés…</p></div>
+  <p class="qt-foot" id="qtFoot"></p>
+</main>
+<script src="/js/jatek-top.js?v=20261207a"></script>
+<script type="module" src="/js/layout-loader.js?v=20261205a"></script>
+<script src="/js/sidebar.js?v=20260204"></script>
+<script src="/js/auth-check.js?v=20260323"></script>
+<div id="footer"></div>
+<script src="/js/footer.js?v=20260619"></script>
+</body>
+</html>

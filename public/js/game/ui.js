@@ -1,12 +1,12 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261207h";
-import { runStages } from "./minigames.js?v=20261207h";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261207h";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261207h";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS } from "./combat-data.js?v=20261207h";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261207h";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261207i";
+import { runStages } from "./minigames.js?v=20261207i";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261207i";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261207i";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261207i";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261207i";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -88,10 +88,10 @@ const STATUS_DESC = { erositett: "30%-kal nagyobbat ütsz", aldott: "20%-kal kis
 export function itemInfo(id) {
   const it = ITEMS[id]; if (!it) return [];
   const out = [], b = BATTLE_ITEMS[id];
-  if (WEAPONS[id]) out.push(`⚔️ Fegyver: +${WEAPONS[id]} támadás (★★: +${Math.round(WEAPONS[id] * 1.25)}, ★★★: +${Math.round(WEAPONS[id] * 1.5)}). Harcban a táskádban lévő legjobb fegyvert használod.`);
-  if (ARMOR[id]) out.push(`🛡️ Védőfelszerelés: +${ARMOR[id]} védelem (★★: +${Math.round(ARMOR[id] * 1.25)}, ★★★: +${Math.round(ARMOR[id] * 1.5)}).`);
-  if (b?.heal) out.push(`❤️ Gyógyít: a teljes életerőd ${Math.round(b.heal * 100)}%-át tölti vissza${it.food ? "" : " (csillagonként +15%)"} — harcban és harcon kívül is.`);
-  if (b?.mana) out.push(`🔷 Mana: a teljes manád ${Math.round(b.mana * 100)}%-át tölti vissza — harcban és harcon kívül is.`);
+  if (WEAPONS[id]) out.push(`⚔️ Fegyver: +${WEAPONS[id]}% támadás (★★: +${Math.round(WEAPONS[id] * 1.25)}%, ★★★: +${Math.round(WEAPONS[id] * 1.5)}%, fejlesztve még több). Harcban a táskádban lévő legjobbat használod.`);
+  if (ARMOR[id]) out.push(`🛡️ Páncél: +${ARMOR[id]}% védelem (★★: +${Math.round(ARMOR[id] * 1.25)}%, ★★★: +${Math.round(ARMOR[id] * 1.5)}%). A legjobbat viseled.`);
+  if (b?.heal) out.push(`❤️ Gyógyít: +${b.heal} életerő${it.food ? "" : ` (csillagonként +15%: ★★ ${healOf(id, 2)}, ★★★ ${healOf(id, 3)})`} — harcban és harcon kívül is.`);
+  if (b?.mana) out.push(`🔷 Mana: +${b.mana} mana (★★ ${manaOf(id, 2)}, ★★★ ${manaOf(id, 3)}) — harcban és harcon kívül is.`);
   if (b?.status) out.push(`${STATUS[b.status].emoji} Harcban: ${STATUS[b.status].name} ${b.turns} körig — ${STATUS_DESC[b.status] || ""}.`);
   if (it.food) out.push(`🍽️ Étel: ${it.food} percig jóllakott leszel, addig +20% tapasztalatot kapsz (csillagonként +25% idő).`);
   if (it.energy) out.push(`⚡ +${it.energy} energia Gyuri gazda tanyáján a munkákhoz (nem mana!)${id === "gazdaero" ? " — a kalandozók felesleges erejéből főzik" : ""}.`);
@@ -722,14 +722,17 @@ export async function openHunts() {
   await loadState(); if (!S) return;
   const st = id => S.quests?.[id]?.stage || 0;
   const rw = R => `${money(R.coins)} · ${R.xp} harci XP${Object.entries(R.items || {}).map(([k, n]) => ` · ${n}× ${esc(ITEMS[k]?.name || k)}`).join("")}`;
+  const tier1Done = HUNTS.filter(h => (h.tier || 1) === 1).every(h => st(h.id) >= 3);
   const rows = HUNTS.map((h, i) => {
-    const s = st(h.id), open = i === 0 || st(HUNTS[i - 1].id) >= 3;
-    if (!open) return `<div class="merc locked"><div class="gname"><b>🔒 ${i + 1}. ???</b><small>Előbb intézd el az előzőt.</small></div></div>`;
+    const s = st(h.id), t2first = h.tier === 2 && HUNTS[i - 1]?.tier !== 2;
+    const open = i === 0 || (t2first ? tier1Done : st(HUNTS[i - 1].id) >= 3);
+    const head = t2first ? `<h4>💀💀 2. szintű vadászatok — Mélykazamata 2. szint</h4>` : i === 0 ? `<h4>💀 1. szintű vadászatok — Mélykazamata 1. szint</h4>` : "";
+    if (!open) return head + `<div class="merc locked"><div class="gname"><b>🔒 ???</b><small>${t2first ? "Akkor nyílik, ha az összes 1. szintű vadászatot teljesítetted." : "Előbb intézd el az előzőt."}</small></div></div>`;
     const status = s === 3 ? `<small class="okc">✅ Teljesítve</small>`
       : s === 2 ? `<div class="gbtns" style="justify-content:flex-start"><button type="button" data-hreport="${h.id}">🏆 Jelentem: legyőztem!</button></div>`
-      : s === 1 ? `<small>⏳ Folyamatban — Mélykazamata 1. szint, egy zsákutcában.</small><div class="gbtns" style="justify-content:flex-start"><button type="button" class="ghost" data-huntmap="1">🗺️ Mutasd a térképen</button></div>`
+      : s === 1 ? `<small>⏳ Folyamatban — Mélykazamata ${parseInt((h.map || "melyseg1").slice(7))}. szint, egy zsákutcában.</small><div class="gbtns" style="justify-content:flex-start"><button type="button" class="ghost" data-huntmap="${h.map || "melyseg1"}">🗺️ Mutasd a térképen</button></div>`
       : `<div class="gbtns" style="justify-content:flex-start"><button type="button" data-haccept="${h.id}">Elvállalom</button></div>`;
-    return `<div class="merc ${s === 3 ? "hired" : ""}"><div class="gname"><b>💀 ${esc(h.name)}</b> <small>${esc(ENEMIES[h.foe].name)} · ajánlott ${h.rec}. szint · ${ELEMENTS[ENEMIES[h.foe].el]?.emoji || ""}</small>
+    return head + `<div class="merc ${s === 3 ? "hired" : ""}"><div class="gname"><b>💀 ${esc(h.name)}</b> <small>${esc(ENEMIES[h.foe].name)} · ajánlott ${h.rec}. szint · ${ELEMENTS[ENEMIES[h.foe].el]?.emoji || ""}</small>
       <small>${esc(h.story)}</small>${ENEMIES[h.foe].abil ? `<small class="gabil">⚡ Képességei: ${esc(ENEMIES[h.foe].abil)}</small>` : ""}<small class="gstages">Jutalom: ${rw(h.reward)}</small>${status}</div></div>`;
   }).join("");
   const body = panel("💀 A kalandor vadászatai", `<p class="gmuted">„A kazamata első szintjén vannak, akiknek nem kéne ott lenniük. Mindegyik egy eldugott zsákutcában lapul — megjelölöm neked a térképen.”</p>${rows}`);
@@ -738,7 +741,7 @@ export async function openHunts() {
     try {
       if (b.dataset.haccept) toast((await api("quest/hunt/accept", { id: b.dataset.haccept })).msg);
       if (b.dataset.hreport) toast((await api("quest/hunt/report", { id: b.dataset.hreport })).msg);
-      if (b.dataset.huntmap) return mapHandler?.("melyseg1");
+      if (b.dataset.huntmap) return mapHandler?.(b.dataset.huntmap);
       openHunts();
     } catch (er) { toast(er.message, true); }
   };
@@ -1047,12 +1050,12 @@ export async function openQuestLog() {
   const sec = [];
   if (r.specials.length) sec.push(`<h4>👑 Céhmesteri megbízások</h4>` + r.specials.map(s => `<div class="ql-item ${s.stage === 2 ? "ready" : ""}">
       <b>${esc(s.name)}</b><small>${s.stage === 2 ? "✅ A főellenség legyőzve — vedd át a jutalmat a Céhmesternél (Céhház, emelet)!"
-        : `Győzd le: ${esc(ENEMIES[s.boss]?.name || s.boss)} · Mélykazamata ${s.floor}. szint`}</small>
+        : `Győzd le: ${esc(ENEMIES[s.boss]?.name || s.boss)} · Mélykazamata ${s.floor}. szint (a térképen 👑)`}</small>${s.stage === 1 ? `<button type="button" class="ghost" data-huntmap="melyseg${s.floor}">🗺️ Mutasd a térképen</button>` : ""}
       <small class="gmuted">Jutalom: ${moneyText(s.reward.coins)} · ${s.reward.xp} XP${s.reward.items ? " · " + Object.entries(s.reward.items).map(([k, n]) => `${n} ${esc(ITEMS[k]?.name || k)}`).join(", ") : ""}</small></div>`).join(""));
   if (r.hunts?.length) sec.push(`<h4>💀 A Rejtélyes kalandor vadászatai</h4>` + r.hunts.map(h => `<div class="ql-item ${h.stage === 2 ? "ready" : ""}">
       <b>${esc(h.name)}</b> <small class="gmuted">· ajánlott ${h.rec}. szint</small><small>${h.stage === 2 ? "✅ Legyőzted — számolj be a Rejtélyes kalandornak (Fogadó, emelet)!"
-        : `Győzd le: ${esc(ENEMIES[h.foe]?.name || h.foe)} · Mélykazamata 1. szint, egy zsákutcában — a térképen 💀 jelöli`}</small>
-      ${h.stage === 1 ? `<button type="button" class="ghost" data-huntmap="1">🗺️ Mutasd a térképen</button>` : ""}</div>`).join(""));
+        : `Győzd le: ${esc(ENEMIES[h.foe]?.name || h.foe)} · Mélykazamata ${parseInt((h.map || "melyseg1").slice(7))}. szint, egy zsákutcában — a térképen 💀 jelöli`}</small>
+      ${h.stage === 1 ? `<button type="button" class="ghost" data-huntmap="${h.map || "melyseg1"}">🗺️ Mutasd a térképen</button>` : ""}</div>`).join(""));
   if (r.fenevad) sec.push(`<h4>🌕 Titkos küldetés: a Holdfény-fenevad</h4><div class="ql-item ${r.fenevad === 3 ? "ready" : ""}"><small>${FEN[r.fenevad]}</small></div>`);
   sec.push(`<h4>⚔️ Szörnyvadászat (${r.bounties.length}/3)</h4>` + (r.bounties.map(b => `<div class="ql-item ${b.progress >= b.need ? "ready" : ""}">
       <b>${esc(ENEMIES[b.target]?.name || b.target)} × ${b.need}</b> <small class="gmuted">· ajánlott ${b.rec}. szint</small>
@@ -1063,7 +1066,7 @@ export async function openQuestLog() {
       ${bar(Math.min(o.have, o.qty), o.qty)}<small>${o.have >= o.qty ? "✅ Megvan — add le a Céhházban!" : `Nálad: ${o.have} / ${o.qty}`}</small>
       <small class="gmuted">Jutalom: ${moneyText(o.reward)} · ${o.xp} XP · ${leftText(o.expires_at)}</small></div>`).join("") || `<p class="gmuted">Nincs felvett városi megbízás — a Céhház megbízás-tábláján találsz.</p>`));
   const body = panel("📜 Küldetések", sec.join(""));
-  body.onclick = e => { if (e.target.closest("[data-huntmap]")) mapHandler?.("melyseg1"); };
+  body.onclick = e => { const b = e.target.closest("[data-huntmap]"); if (b) mapHandler?.(b.dataset.huntmap); };
 }
 /* Más játékos karakterlapja (ha odamész hozzá) */
 export async function openPlayerCard(id) {
@@ -1105,8 +1108,8 @@ export async function openProfile(tab = "jellem") {
       ${Object.entries(ATTRS).map(([k, a]) => `<div class="grow"><div class="gname">${esc(a.name)} <b>${P.alloc[k] | 0}</b><small>${esc(a.desc)}</small></div>
         <button type="button" data-stat="${k}" ${P.free.stat > 0 ? "" : "disabled"}>+1</button></div>`).join("")}
       <h4>Felszerelés (a táskád legjobbja)</h4>
-      <div class="glog">🗡️ ${P.weapon ? `${icon(P.weapon.item, 18)} ${iname(P.weapon.item, P.weapon.q)} ${stars(P.weapon.q)} (+${P.weapon.bonus} támadás)` : "nincs fegyvered — kovácsolj egyet!"}</div>
-      <div class="glog">🛡️ ${P.armor ? `${icon(P.armor.item, 18)} ${esc(ITEMS[P.armor.item].name)} ${stars(P.armor.q)} (+${P.armor.bonus} védekezés)` : "nincs pajzsod"}</div>`;
+      <div class="glog">🗡️ ${P.weapon ? `${icon(P.weapon.item, 18)} ${iname(P.weapon.item, P.weapon.q)} ${stars(P.weapon.q)} (+${P.weapon.pct}% támadás = +${P.weapon.bonus})` : "nincs fegyvered — kovácsolj egyet!"}</div>
+      <div class="glog">🛡️ ${P.armor ? `${icon(P.armor.item, 18)} ${iname(P.armor.item, P.armor.q)} ${stars(P.armor.q)} (+${P.armor.pct}% védekezés = +${P.armor.bonus})` : "nincs páncélod — pajzsot vagy vértet a Kovácsnál"}</div>`;
   } else {
     html += `<p class="gmuted">Szabad képességpont: <b>${P.free.skill}</b> — szintlépésenként 1 jár. Fokozatonként +15% erő (legfeljebb ${MAX_SKILL_RANK}.).</p>` +
       P.skills.map(id => {
@@ -1153,20 +1156,23 @@ export async function openSpecial() {
   let r;
   try { r = await fetch("/api/game/special").then(x => x.json()); } catch { return toast("Nem sikerült betölteni.", true); }
   const body = panel("⚔️ Különleges megbízások", `<p class="gmuted">Harci szint: ${r.level} · szörnyvadász-megbízás: ${r.bounties} · városi megbízás: ${r.orders} · nálad: ${money(r.coins)}</p>` +
-    r.list.map(s => {
+    r.list.map((s, i) => {
       const bossName = ENEMIES[s.boss]?.name || s.boss;
+      const head = i === 0 ? `<h4>👑 1. szintű megbízások</h4>` : s.tier === 2 && r.list[i - 1]?.tier !== 2 ? `<h4>👑👑 2. szintű megbízások</h4>` : "";
+      if (s.locked) return head + `<div class="merc locked"><div class="gname"><b>🔒 ???</b><small>Akkor nyílik, ha az összes 1. szintű megbízást teljesítetted.</small></div></div>`;
       const rw = `${money(s.reward.coins)} · ${s.reward.xp} harci XP${Object.entries(s.reward.items || {}).map(([it, n]) => ` · ${n}× ${esc(ITEMS[it]?.name || it)}`).join("")}`;
       const status = s.stage === 3 ? `<small class="okc">✅ Teljesítve</small>`
         : s.stage === 2 ? `<div class="gbtns" style="justify-content:flex-start"><button type="button" data-claim="${s.id}">🏆 Jelentem a győzelmet</button></div>`
-        : s.stage === 1 ? `<small>⏳ Folyamatban: győzd le — ${esc(bossName)}, Mélykazamata ${s.floor}. szint</small>`
+        : s.stage === 1 ? `<small>⏳ Folyamatban: győzd le — ${esc(bossName)}, Mélykazamata ${s.floor}. szint${s.lair != null ? ", egy zsákutcában" : ""} (a térképen 👑 jelöli)</small><div class="gbtns" style="justify-content:flex-start"><button type="button" class="ghost" data-smap="melyseg${s.floor}">🗺️ Mutasd a térképen</button></div>`
         : `<small>${s.checks.map(c => `${c.ok ? "✅" : "❌"} ${esc(c.label)}${c.have != null && !c.ok ? ` (most: ${c.have})` : ""}`).join("<br>")}</small>
            <div class="gbtns" style="justify-content:flex-start"><button type="button" data-accept="${s.id}" ${s.ready ? "" : "disabled"}>Elvállalom</button></div>`;
-      return `<div class="merc ${s.stage === 3 ? "hired" : ""}"><div class="gname"><b>${esc(s.name)}</b> <small>Célpont: ${esc(bossName)} · ${s.floor}. szint</small>
+      return head + `<div class="merc ${s.stage === 3 ? "hired" : ""}"><div class="gname"><b>${esc(s.name)}</b> <small>Célpont: ${esc(bossName)} · ${s.floor}. szint</small>${ENEMIES[s.boss]?.abil ? `<small class="gabil">⚡ ${esc(ENEMIES[s.boss].abil)}</small>` : ""}
         <small>${esc(s.desc)}</small><small class="gstages">Jutalom: ${rw}</small>${status}</div></div>`;
     }).join(""));
   body.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     try {
+      if (b.dataset.smap) return mapHandler?.(b.dataset.smap);
       if (b.dataset.accept) { if (!confirm("Az előleget nem kapod vissza. Elvállalod?")) return; toast((await api("special/accept", { id: b.dataset.accept })).msg); }
       if (b.dataset.claim) toast((await api("special/claim", { id: b.dataset.claim })).msg);
       loadState(); openSpecial();
@@ -1275,7 +1281,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261207h").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261207h").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261207i").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261207i").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });

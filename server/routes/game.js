@@ -17,7 +17,7 @@ import { GAME_GUIDE } from "../lib/game-guide.js";
 import { NPC_INFO } from "../../public/js/game/journal-data.js";
 import { callGemini } from "../lib/gemini-client.js";
 import padliConfig from "../padli-config.js";   // harcmotor (a városi szerver WebSocketjén fut)
-import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL, BATTLE_ITEMS, HUNTS, HUNT_MAP } from "../../public/js/game/combat-data.js";
+import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL, BATTLE_ITEMS, HUNTS, HUNT_MAP, healOf, manaOf } from "../../public/js/game/combat-data.js";
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
@@ -53,6 +53,34 @@ function atStation(uid, station) {
   if ((station === "konyha" || station === "bajitalbolt") && MAPS[w.map]?.nearRest?.(w.x, w.y)) return w;
   throw err(409, "Ezt itt nem lehet.");
 }
+
+/* ── PadliQuest Top 10 (12-05): nyilvános ranglista — leggazdagabb, legmagasabb harci szint, legképzettebb (szakmák összesen) és szakmánként ── */
+let topCache = null, topAt = 0;
+router.get("/top", async (req, res) => {
+  try {
+    if (!topCache || Date.now() - topAt > 60e3) {
+      const { rows } = await pool.query(`SELECT p.user_id, u.username, p.coins, p.combat_xp, p.smith_xp, p.alch_xp, p.cook_xp, p.wood_xp, p.farm_xp, p.class, p.race, a.file AS art
+        FROM game_players p JOIN users u ON u.id = p.user_id LEFT JOIN game_art a ON a.id = p.avatar_art_id`);
+      const sk = ["smith", "alch", "cook", "wood", "farm"];
+      const all = rows.map(r => {
+        const lv = Object.fromEntries(sk.map(k => [k, levelOf(r[XPCOL[k]] || 0)]));
+        return { name: r.username, art: r.art, cls: r.class, race: r.race, coins: r.coins, level: combatLevel(r.combat_xp), combat_xp: r.combat_xp,
+                 skills: lv, skillSum: sk.reduce((a, k) => a + lv[k], 0), skillXp: sk.reduce((a, k) => a + (r[XPCOL[k]] || 0), 0), xp: Object.fromEntries(sk.map(k => [k, r[XPCOL[k]] || 0])) };
+      });
+      const top = (key, val, tie) => [...all].sort((a, b) => val(b) - val(a) || (tie ? tie(b) - tie(a) : 0)).filter(x => val(x) > 0).slice(0, 10)
+        .map(x => ({ name: x.name, art: x.art, cls: x.cls, race: x.race, value: val(x), level: x.level, skills: x.skills, skillSum: x.skillSum }));
+      topCache = {
+        rich: top("rich", x => x.coins),
+        level: top("level", x => x.level, x => x.combat_xp),
+        skilled: top("skilled", x => x.skillSum, x => x.skillXp),
+        skills: Object.fromEntries(sk.map(k => [k, top(k, x => x.skills[k], x => x.xp[k])])),
+        players: all.length, updated: new Date(),
+      };
+      topAt = Date.now();
+    }
+    res.json(topCache);
+  } catch (e) { console.error("[játék] top:", e.message); res.status(500).json({ error: "Hiba történt." }); }
+});
 
 router.use(requireLogin, (req, res, next) => gameAllowed(req.session.user) ? next() : res.status(403).json({ error: "A város még épül." }));
 
@@ -231,7 +259,7 @@ async function npcDaily(c) {
   const { rows } = await c.query(`SELECT shop, item, qty FROM game_npc_stock`);
   const pool_ = {}; for (const r of rows) (pool_[r.item] ||= []).push(r);
   for (const sh of Object.keys(WORKSHOPS)) for (const [id, r] of Object.entries(RECIPES)) {
-    if (r.station !== sh) continue;
+    if (r.station !== sh || r.lvl > 3) continue;   // 12-05: a drágább dolgokat csak a kalandozók készítik (a céh kéri tőlük)
     // mindenből 1 adag naponta: ha van rá anyag a városban, abból; ha nincs, a saját beszerzéséből
     const ok = Object.entries(r.in).every(([it, n]) => (pool_[it] || []).reduce((a, x) => a + x.qty, 0) >= n);
     if (ok) for (const [it, n] of Object.entries(r.in)) {
@@ -577,14 +605,15 @@ async function profileView(c, pl) {
   const { rows: items } = await c.query(`SELECT item, q FROM game_items WHERE user_id = $1 AND qty > 0`, [pl.user_id]);
   let weapon = null, wp = 0, armor = null, ap = 0;
   for (const r of items) {
-    if (WEAPONS[r.item] && WEAPONS[r.item] * qualityMult(r.q) > wp) { wp = WEAPONS[r.item] * qualityMult(r.q); weapon = { item: r.item, q: r.q, bonus: Math.round(wp) }; }
-    if (ARMOR[r.item] && ARMOR[r.item] * qualityMult(r.q) > ap) { ap = ARMOR[r.item] * qualityMult(r.q); armor = { item: r.item, q: r.q, bonus: Math.round(ap) }; }
+    if (WEAPONS[r.item] && WEAPONS[r.item] * qualityMult(r.q) > wp) { wp = WEAPONS[r.item] * qualityMult(r.q); weapon = { item: r.item, q: r.q, pct: Math.round(wp) }; }
+    if (ARMOR[r.item] && ARMOR[r.item] * qualityMult(r.q) > ap) { ap = ARMOR[r.item] * qualityMult(r.q); armor = { item: r.item, q: r.q, pct: Math.round(ap) }; }
   }
   const { rows: [art] } = pl.avatar_art_id ? await c.query(`SELECT file FROM game_art WHERE id = $1`, [pl.avatar_art_id]) : { rows: [] };
   return { level: L, xp: pl.combat_xp, cls, race: pl.race, el: RACE_ELEMENT[pl.race || "ember"], art: art?.file || null,
            hp: vitals(pl).hp, mp: vitals(pl).mp,
            stats: st, alloc: pl.stat_alloc || {}, ranks: pl.skill_ranks || {}, free: pointsFree(L, pl.stat_alloc || {}, pl.skill_ranks || {}),
-           skills: Object.keys(CSKILLS).filter(id => CSKILLS[id].cls === cls || CSKILLS[id].cls === "*"), unlocked: skillsFor(cls, L), weapon, armor };
+           skills: Object.keys(CSKILLS).filter(id => CSKILLS[id].cls === cls || CSKILLS[id].cls === "*"), unlocked: skillsFor(cls, L),
+           weapon: weapon && { ...weapon, bonus: Math.round(st.atk * weapon.pct / 100) }, armor: armor && { ...armor, bonus: Math.round(st.def * armor.pct / 100) } };
 }
 router.get("/profile", handle((req, uid) => tx(uid, async (c, pl) => ({ profile: await profileView(c, pl) }))));
 /* Más játékos karakterlapja: csak ha mellette állsz (ugyanott, legfeljebb 3 kockára) */
@@ -669,8 +698,8 @@ router.post("/party/use", handle((req, uid) => {
     const { rows: [it] } = await c.query(`SELECT q FROM game_items WHERE user_id = $1 AND item = $2 AND qty > 0 ORDER BY q DESC LIMIT 1`, [uid, item]);
     if (!it) throw err(400, `Nincs nálad: ${ITEMS[item].name}`);
     const st = statsFor(MERCS[merc].cls, combatLevel(pl.combat_xp)), v = mercVitals(r, st), qm = 1 + 0.15 * Math.max(0, it.q - 1);
-    const h = bi.heal ? Math.min(st.hp - v.hp, Math.round(st.hp * bi.heal * qm)) : 0;
-    const m = bi.mana ? Math.min(st.mp - v.mp, Math.round(st.mp * bi.mana)) : 0;
+    const h = bi.heal ? Math.min(st.hp - v.hp, healOf(item, it.q)) : 0;
+    const m = bi.mana ? Math.min(st.mp - v.mp, manaOf(item, it.q)) : 0;
     if (h <= 0 && m <= 0) throw err(400, bi.heal ? `${MERCS[merc].name} teljesen ép, kár lenne elpazarolni.` : `${MERCS[merc].name} manája tele van.`);
     await takeItem(c, uid, item, 1, it.q);
     await c.query(`UPDATE game_mercs SET hp = $3, mp = $4, hp_at = now() WHERE user_id = $1 AND merc = $2`, [uid, merc, v.hp + h, v.mp + m]);
@@ -714,7 +743,8 @@ async function specialView(c, pl) {
       ...(s.req.prev ? [{ label: `Előtte: „${SPECIAL.find(x => x.id === s.req.prev).name}”`, ok: (st[s.req.prev] || 0) >= 3 }] : []),
       { label: `Előleg: ${moneyText(s.req.fee)}`, ok: pl.coins >= s.req.fee },
     ];
-    return { id: s.id, name: s.name, desc: s.desc, boss: s.boss, floor: s.floor, reward: s.reward, stage: st[s.id] || 0, checks, ready: checks.every(x => x.ok) };
+    return { id: s.id, tier: s.tier || 1, name: s.name, desc: s.desc, boss: s.boss, floor: s.floor, lair: s.lair ?? null, reward: s.reward, stage: st[s.id] || 0, checks, ready: checks.every(x => x.ok),
+             locked: (s.tier || 1) === 2 && !SPECIAL.filter(x => (x.tier || 1) === 1).every(x => (st[x.id] || 0) >= 3) };
   }) };
 }
 const atMester = uid => { const w = at(uid, "cehhaz2"), n = MAPS.cehhaz2.npcs[0]; if (Math.abs(w.x - n.x) + Math.abs(w.y - n.y) > 3) throw err(400, "Menj közelebb a Céhmesterhez."); };
@@ -771,7 +801,7 @@ router.get("/questlog", handle((req, uid) => tx(uid, async (c, pl) => {
   const st = Object.fromEntries(qs.map(r => [r.quest, r.stage]));
   const specials = SPECIAL.filter(s => st[s.id] === 1 || st[s.id] === 2)
     .map(s => ({ id: s.id, name: s.name, desc: s.desc, boss: s.boss, floor: s.floor, reward: s.reward, stage: st[s.id] }));
-  const hunts = HUNTS.filter(h => st[h.id] === 1 || st[h.id] === 2).map(h => ({ id: h.id, name: h.name, foe: h.foe, rec: h.rec, stage: st[h.id], lair: MAPS[HUNT_MAP].lairs?.[h.lair] || null }));
+  const hunts = HUNTS.filter(h => st[h.id] === 1 || st[h.id] === 2).map(h => ({ id: h.id, name: h.name, foe: h.foe, rec: h.rec, stage: st[h.id], lair: MAPS[h.map || HUNT_MAP].lairs?.[h.lair] || null, map: h.map || HUNT_MAP, tier: h.tier || 1 }));
   return { bounties: bounties.map(r => ({ ...r, rec: recommendedLevel(r.target) })), orders, specials, hunts,
            fenevad: st.fenevad >= 1 && st.fenevad <= 3 ? st.fenevad : 0 };
 })));
@@ -1051,7 +1081,7 @@ router.post("/eat", handle((req, uid) => {
     pl.fed_until = u.fed_until;
     const bi = BATTLE_ITEMS[item]; let extra = "";
     if (bi?.heal && !playerObj(uid)?.inBattle) {
-      const v = vitals(pl), h = Math.min(v.maxhp - v.hp, Math.round(v.maxhp * bi.heal * (1 + 0.15 * Math.max(0, r.q - 1))));
+      const v = vitals(pl), h = Math.min(v.maxhp - v.hp, healOf(item, r.q));
       if (h > 0) { await c.query(`UPDATE game_players SET hp = $2, mp = $3, hp_at = now() WHERE user_id = $1`, [uid, v.hp + h, v.mp]); pl.hp = v.hp + h; pl.mp = v.mp; pl.hp_at = new Date(); extra = ` ❤️ +${h} életerő.`; }
     }
     return { ...(await state(c, pl)), msg: `Finom volt! Jóllakottan +20% tapasztalatot kapsz.${extra}` };
@@ -1373,16 +1403,17 @@ router.post("/quest/fenevad/report", handle((req, uid) => { atKalandor(uid); ret
 }); }));
 
 /* ── A Rejtélyes kalandor vadászatai (sorban nyílnak; a szörny a Mélykazamata 1. szintjének egy zsákutcájában) ── */
-const huntOpen = (st, i) => i === 0 || (st[HUNTS[i - 1].id] || 0) >= 3;
+/* sorban nyílnak; a 2. szint első vadászata akkor, ha az 1. szint mind kész (az előző a listában az 1. szint utolsója) */
+const huntOpen = (st, i) => i === 0 || (HUNTS[i].tier === 2 && HUNTS[i - 1].tier !== 2 ? HUNTS.filter(h => (h.tier || 1) === 1).every(h => (st[h.id] || 0) >= 3) : (st[HUNTS[i - 1].id] || 0) >= 3);
 router.post("/quest/hunt/accept", handle((req, uid) => { atKalandor(uid); return tx(uid, async (c, pl) => {
   const i = HUNTS.findIndex(h => h.id === req.body.id), h = HUNTS[i];
   if (!h) throw err(400, "Nincs ilyen megbízás.");
   const { rows } = await c.query(`SELECT quest, stage FROM game_quests WHERE user_id = $1`, [uid]);
   const st = Object.fromEntries(rows.map(r => [r.quest, r.stage]));
-  if (!huntOpen(st, i)) throw err(400, "Előbb az előzőt intézd el.");
+  if (!huntOpen(st, i)) throw err(400, h.tier === 2 && HUNTS[i - 1]?.tier !== 2 ? "A 2. szintű vadászatok akkor nyílnak, ha az összes 1. szintűt teljesítetted." : "Előbb az előzőt intézd el.");
   if (st[h.id]) throw err(400, "Ezt már elvállaltad.");
   await setQuest(c, uid, h.id, 1, { acceptedAt: Date.now() });
-  return { ...(await state(c, pl)), msg: `🗡️ Elvállaltad: ${h.name}. A térképen (M) a Mélykazamata 1. szintjén 💀 jelöli, hol rejtőzik.` };
+  return { ...(await state(c, pl)), msg: `🗡️ Elvállaltad: ${h.name}. A térképen (M) a Mélykazamata ${parseInt((h.map || HUNT_MAP).slice(7))}. szintjén 💀 jelöli, hol rejtőzik.` };
 }); }));
 router.post("/quest/hunt/report", handle((req, uid) => { atKalandor(uid); return tx(uid, async (c, pl) => {
   const h = HUNTS.find(x => x.id === req.body.id);
@@ -1563,8 +1594,8 @@ router.post("/use", handle((req, uid) => {
     const { rows: [r] } = await c.query(`SELECT q FROM game_items WHERE user_id = $1 AND item = $2 AND qty > 0 ORDER BY q DESC LIMIT 1`, [uid, item]);
     if (!r) throw err(400, "Nincs nálad ilyen.");
     const v = vitals(pl), qm = 1 + 0.15 * Math.max(0, r.q - 1);
-    const h = bi.heal ? Math.min(v.maxhp - v.hp, Math.round(v.maxhp * bi.heal * qm)) : 0;
-    const m = bi.mana ? Math.min(v.maxmp - v.mp, Math.round(v.maxmp * bi.mana)) : 0;
+    const h = bi.heal ? Math.min(v.maxhp - v.hp, healOf(item, r.q)) : 0;
+    const m = bi.mana ? Math.min(v.maxmp - v.mp, manaOf(item, r.q)) : 0;
     if (h <= 0 && m <= 0) throw err(400, bi.heal ? "Teljes az életerőd, kár lenne elpazarolni." : "Tele van a manád.");
     await takeItem(c, uid, item, 1, r.q);
     await c.query(`UPDATE game_players SET hp = $2, mp = $3, hp_at = now() WHERE user_id = $1`, [uid, v.hp + h, v.mp + m]);

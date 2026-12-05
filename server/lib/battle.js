@@ -9,7 +9,7 @@ import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap } from "./gam
 import { MOBS, FENEVAD, MAPS } from "../../public/js/game/town-map.js";
 import { ITEMS } from "../../public/js/game/craft-data.js";
 import { addWear } from "./game-gear.js";
-import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS, SPECIAL, HUNTS, HUNT_MAP } from "../../public/js/game/combat-data.js";
+import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS, SPECIAL, HUNTS, HUNT_MAP, healOf, manaOf } from "../../public/js/game/combat-data.js";
 
 const ROUND_MS = 25e3, MAX_PARTY = 4;
 const battles = new Map();            // id → battle
@@ -20,9 +20,17 @@ const QUEST_MOBS = { "q:fenevad": { id: "q:fenevad", map: "town", x: FENEVAD.x, 
   cooldown: 5 * 60e3, intro: "A Holdfény-fenevad előtör a fák közül! Nincs menekvés!", escaped: "A fenevad elmenekült az erdőbe. Várj egy kicsit, amíg visszatér..." } };
 /* a Rejtélyes kalandor vadászatai: a Mélykazamata 1. szintjének zsákutcáiban */
 for (const h of HUNTS) {
-  const l = MAPS[HUNT_MAP]?.lairs?.[h.lair]; if (!l) continue;
-  QUEST_MOBS[`q:${h.id}`] = { id: `q:${h.id}`, map: HUNT_MAP, x: l.x, y: l.y, pack: h.pack, boss: true, hunt: true, rec: h.rec, quest: h.id, stage: 1, winStage: 2, cooldown: 2 * 60e3,
+  const map = h.map || HUNT_MAP, l = MAPS[map]?.lairs?.[h.lair]; if (!l) continue;
+  QUEST_MOBS[`q:${h.id}`] = { id: `q:${h.id}`, map, x: l.x, y: l.y, pack: h.pack, boss: true, hunt: true, rec: h.rec, quest: h.id, stage: 1, winStage: 2, cooldown: 2 * 60e3,
     intro: `${ENEMIES[h.foe].name} felbőszülten rád támad!`, escaped: `${ENEMIES[h.foe].name} visszahúzódott a sötétbe. Várj egy kicsit, és próbáld újra!` };
+}
+/* a Céhmester 2. szintű megbízásai: a célpont egy zsákutcában lapul (csak a megbízásnak látszik) */
+for (const sp of SPECIAL) {
+  if (sp.lair == null) continue;
+  const map = `melyseg${sp.floor}`, l = MAPS[map]?.lairs?.[sp.lair]; if (!l) continue;
+  const name = ENEMIES[sp.boss].name;
+  QUEST_MOBS[`q:${sp.id}`] = { id: `q:${sp.id}`, map, x: l.x, y: l.y, pack: [sp.boss], boss: true, hunt: true, rec: sp.req.level, quest: sp.id, stage: 1, winStage: 2, cooldown: 3 * 60e3,
+    intro: `👑 ${name} előlép az árnyékból! A céh legnehezebb megbízása vár rád.`, escaped: `${name} visszavonult. Gyűjts erőt, és próbáld újra!` };
 }
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
@@ -91,7 +99,7 @@ async function loadFighter(uid, name) {
   const hp = pl.hp == null ? st.hp : Math.min(st.hp, Math.round(pl.hp + st.hp * 0.03 * mins));
   const mp = pl.mp == null ? st.mp : Math.min(st.mp, Math.round(pl.mp + st.mp * 0.03 * mins));
   return { side: "party", uid, name, cls, race, lvl, el: RACE_ELEMENT[race], art: pl.art, sprite: pl.sprite_file,
-    maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, hp), mp, atk: st.atk + Math.round(wpow), mag: st.mag, def: st.def + Math.round(apow), spd: st.spd, crit: st.crit,
+    maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, hp), mp, atk: Math.round(st.atk * (1 + wpow / 100)), mag: st.mag, def: Math.round(st.def * (1 + apow / 100)), spd: st.spd, crit: st.crit,   // 12-05: a fegyver/páncél %-ot ad
     weapon, armor, status: {}, skills: skillsFor(cls, lvl), ranks: pl.skill_ranks || {}, xpNow: pl.combat_xp };
 }
 /* a játékos felbérelt társai: a játékos harci szintjén, saját életerővel (game_mercs) */
@@ -409,8 +417,8 @@ async function partyAct(b, f, who, events) {
     await pool.query(`UPDATE game_items SET qty = qty - 1 WHERE user_id = $1 AND item = $2 AND q = $3`, [f.uid, a.item, r.q]);
     await pool.query(`DELETE FROM game_items WHERE user_id = $1 AND qty <= 0`, [f.uid]);
     const ev = { actor: who, kind: "item", target: fid(t), fx: it.fx, item: a.item, text: `${f.name}: ${ITEMS[a.item].name}` };
-    if (it.heal && t.hp > 0) { const h = Math.round(t.maxhp * it.heal * (1 + 0.15 * (r.q - 1))); t.hp = Math.min(t.maxhp, t.hp + h); ev.heal = h; }
-    if (it.mana) { const m = Math.round(t.maxmp * it.mana); t.mp = Math.min(t.maxmp, t.mp + m); ev.mana = m; }
+    if (it.heal && t.hp > 0) { const h = Math.min(t.maxhp - t.hp, healOf(a.item, r.q)); t.hp += h; ev.heal = h; }   // 12-05: fix érték
+    if (it.mana) { const m = Math.min(t.maxmp - t.mp, manaOf(a.item, r.q)); t.mp += m; ev.mana = m; }
     if (it.status) { t.status[it.status] = it.turns; ev.status = it.status; }
     events.push(ev);
     return;
@@ -516,7 +524,8 @@ function aoe(b, e, who, events, { pow, el, status, fx }) {
   }
 }
 /* Mire készül a szörny ebben a körben (a harci képernyőn a feje fölött): különleges támadás vagy sima ütés */
-const SPECIAL_NAME = { mocsarkiraly: "🌊 Mocsárhullám", sporaanya: "🍄 Spórafelhő", liderckiraly: "🔥 Lángeső", csontlovag: "⚔️ Halálos csapás" };
+const SPECIAL_NAME = { mocsarkiraly: "🌊 Mocsárhullám", sporaanya: "🍄 Spórafelhő", liderckiraly: "🔥 Lángeső", csontlovag: "⚔️ Halálos csapás",
+  csontkiraly: "⚔️ Halálos csapás", kisertetur: "👻 Jajveszékelés", pokolkuklopsz: "🌋 Földrengés", osbeka: "☠️ Mocsárgőz", viharkiraly: "🌪️ Vihar", arnyakura: "🌑 Árnyhullám" };
 function setIntents(b, round) {
   for (const e of b.enemies) {
     const sp = !e.spawned && WARNINGS[e.kind]?.(round) ? SPECIAL_NAME[e.kind] : null;
@@ -530,9 +539,27 @@ const WARNINGS = {
   sporaanya: r => r % 3 === 0 && "🍄 A Spóraanya felfúvódik… a következő körben mérgező spórafelhő jön!",
   liderckiraly: r => r % 3 === 0 && "🔥 A Lidérckirály lángja feltámad… a következő körben lángeső hull az egész csapatra!",
   csontlovag: r => r % 4 === 0 && "⚔️ A Csontlovag kardja izzani kezd… a következő körben halálos csapás jön a legerősebbre!",
+  csontkiraly: r => r % 4 === 0 && "⚔️ A Csontkirály felemeli a pallosát… a következő körben halálos csapás jön!",
+  kisertetur: r => r % 3 === 0 && "👻 A Kísértetúr levegőt vesz… a következő körben jajveszékelés jön!",
+  pokolkuklopsz: r => r % 3 === 0 && "🌋 A Pokoli küklopsz felemeli a buzogányát… a következő körben földrengés jön!",
+  osbeka: r => r % 3 === 0 && "☠️ Az Ősbéka felfúvódik… a következő körben mérgező gőz jön!",
+  viharkiraly: r => r % 3 === 0 && "🌪️ A Viharkirály szárnyai megfeszülnek… a következő körben vihar jön!",
+  arnyakura: r => r % 3 === 0 && "🌑 Az Árnyak Ura sötétséget gyűjt… a következő körben árnyhullám jön!",
 };
 /* főellenség vagy vadászat-szörny (a csapat fő ellenfele, nem a kísérője) */
 const isBig = (b, e) => (b.mob?.boss || b.mob?.hunt) && e === b.enemies[0];
+/* általános építőkövek: nagy támadás N körönként az egész csapatra; segítséghívás életerő-küszöböknél */
+const aoeEvery = (n, text, el, status, pow = 0.8) => (b, e, who, events) => {
+  if (b.round % n !== 0 || e.aoeRound === b.round) return false;
+  e.aoeRound = b.round; events.push({ actor: who, kind: "ability", text }); aoe(b, e, who, events, { pow, el, status }); return true;
+};
+const summonAt = (kind, name, ths, scale = 1) => (b, e, events) => {
+  e.sum ??= 0;
+  if (e.sum < ths.length && e.hp / e.maxhp < ths[e.sum]) {
+    e.sum++; events.push({ actor: fid(e), kind: "ability", text: `📯 ${e.name} segítséget hív: ${name}k sietnek oda!` });
+    spawnFoe(b, kind, name, scale, events, fid(e)); spawnFoe(b, kind, name, scale, events, fid(e));
+  }
+};
 /* passzív képességek: a kör végén, akkor is, ha a szörny nem került sorra (pl. fagyott volt) */
 const PASSIVES = {
   mocsarkiraly(b, e, events) {   // Osztódás: 2/3 és 1/3 életerőnél két kis slime válik le róla
@@ -544,6 +571,13 @@ const PASSIVES = {
       spawnFoe(b, "slime", "Kis slime", 0.7, events, who); spawnFoe(b, "slime", "Kis slime", 0.7, events, who);
     }
   },
+};
+const AOE2 = {
+  kisertetur: aoeEvery(3, "👻 Jajveszékelés! A Kísértetúr hangja a csontig hatol!", "arnyek", { id: "sebezheto", turns: 2, chance: 0.5 }),
+  pokolkuklopsz: aoeEvery(3, "🌋 Földrengés! A Pokoli küklopsz a földbe csap, megremeg az egész barlang!", "fold", { id: "sebezheto", turns: 2, chance: 0.3 }, 0.9),
+  osbeka: aoeEvery(3, "☠️ Mocsárgőz! Mérgező pára árad az egész csapatra!", "fold", { id: "mergezett", turns: 3, chance: 0.7 }, 0.6),
+  viharkiraly: aoeEvery(3, "🌪️ Vihar! A Viharkirály forgószelet kavar!", "szel", { id: "fagyott", turns: 1, chance: 0.15 }, 0.85),
+  arnyakura: aoeEvery(3, "🌑 Árnyhullám! Fekete hullám önti el az egész csapatot!", "arnyek", { id: "sebezheto", turns: 2, chance: 0.4 }, 0.9),
 };
 const ABILITIES = {
   mocsarkiraly(b, e, who, events) {
@@ -603,7 +637,7 @@ const ABILITIES = {
   csontlovag(b, e, who, events) {   // Pajzsfal fél életerőnél, Halálos csapás minden 4. körben
     if (!e.walled && e.hp < e.maxhp / 2) {
       e.walled = true; e.status.aldott = 3;
-      events.push({ actor: who, kind: "ability", target: e.id, fx: "shield", text: "🛡️ A Csontlovag pajzsfalat emel: 3 körig kisebbet sebződik!" });
+      events.push({ actor: who, kind: "ability", target: e.id, fx: "shield", text: `🛡️ ${e.name} pajzsfalat emel: 3 körig kisebbet sebződik!` });
       return true;
     }
     if (b.round % 4 !== 0 || e.smashRound === b.round) return false;
@@ -615,6 +649,24 @@ const ABILITIES = {
     return true;
   },
 };
+/* az új szörnyek a meglévő képességeket is használják (12-05) */
+Object.assign(ABILITIES, {
+  denevervezer: (...a) => ABILITIES.verszivo(...a),
+  kigyoanya: (...a) => ABILITIES.kiralykigyo(...a),
+  kisertetur: AOE2.kisertetur,
+  csontkiraly: (...a) => ABILITIES.csontlovag(...a),
+  pokolkuklopsz: AOE2.pokolkuklopsz,
+  osbeka: (...a) => AOE2.osbeka(...a) || ABILITIES.kiralykigyo(...a),
+  viharkiraly: AOE2.viharkiraly,
+  arnyakura: AOE2.arnyakura,
+});
+Object.assign(PASSIVES, {
+  denevervezer: summonAt("denever", "Denevér", [0.5], 0.9),
+  kigyoanya: summonAt("kigyo", "Kígyó", [0.5], 0.9),
+  csontkiraly: summonAt("csontvaz", "Csontváz", [0.67, 0.34], 0.9),
+  viharkiraly: summonAt("denever", "Szélszellem", [0.5], 1.4),
+  arnyakura: summonAt("kisertet", "Kísértet", [0.67, 0.34], 1.4),
+});
 function enemyAct(b, e, who, events) {
   if (ABILITIES[e.kind] && !e.spawned && ABILITIES[e.kind](b, e, who, events)) return;
   const targets = alive(b.party);

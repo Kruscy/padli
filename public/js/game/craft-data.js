@@ -26,6 +26,12 @@ export const ITEMS = {
   csakany:  { name: "Csákány",  icon: "pickaxe.png", value: 38 },
   kard:     { name: "Kard",     icon: "sword.png", value: 55 },
   pajzs:    { name: "Pajzs",    icon: "shield.png", value: 60 },
+  // 12-05: magasabb fokozatú kovácsáru
+  acelrud:  { name: "Acélrúd",  icon: "bar-iron.png", filter: "saturate(0) brightness(1.35) contrast(1.2)", value: 45 },
+  acelkard: { name: "Acélkard", icon: "sword.png", filter: "saturate(0) brightness(1.3) contrast(1.15)", value: 260 },
+  runakard: { name: "Rúnakard", icon: "sword.png", filter: "hue-rotate(200deg) saturate(3) brightness(1.1)", value: 900 },
+  vasvert:  { name: "Vasvért",  icon: "shield.png", filter: "saturate(.2) brightness(.95)", value: 220 },
+  acelvert: { name: "Acélvért", icon: "shield.png", filter: "saturate(0) brightness(1.35) contrast(1.2)", value: 700 },
   ust:      { name: "Rézüst",   icon: "cauldron.png", filter: "sepia(1) saturate(3) hue-rotate(-25deg)", value: 50 },
   locsolo:  { name: "Locsolókanna", icon: "wateringcan.png", filter: "sepia(1) saturate(3) hue-rotate(-25deg)", value: 42 },
   // ── bájital-alapanyagok
@@ -45,6 +51,12 @@ export const ITEMS = {
   gyogyital:    { name: "Gyógyital",            icon: "pot-life.png", value: 26 },
   energiaital:  { name: "Energiaital",          icon: "pot-milk.png", filter: "sepia(1) saturate(5) hue-rotate(5deg)", value: 24, energy: 30 },   // 12-05: a tanyai munkákhoz (⚡)
   manaital:     { name: "Manaital",             icon: "pot-water.png", filter: "hue-rotate(15deg) saturate(2.4) brightness(1.1)", value: 28 },   // varázsláshoz (MP)
+  // 12-05: erősebb italok — egyre több és ritkább alapanyagból
+  eros_gyogyital: { name: "Erős gyógyital",   icon: "pot-life.png", filter: "saturate(1.8) brightness(.9)", value: 90 },
+  nagy_gyogyital: { name: "Nagy gyógyital",   icon: "pot-life.png", filter: "hue-rotate(-25deg) saturate(2.4) brightness(.85)", value: 260 },
+  eletelixir:     { name: "Életelixír",       icon: "pot-life.png", filter: "hue-rotate(40deg) saturate(3) brightness(1.15)", value: 700 },
+  eros_manaital:  { name: "Erős manaital",    icon: "pot-water.png", filter: "hue-rotate(40deg) saturate(3) brightness(.9)", value: 95 },
+  manaelixir:     { name: "Manaelixír",       icon: "pot-water.png", filter: "hue-rotate(90deg) saturate(3.2) brightness(1.1)", value: 420 },
   erosito:      { name: "Erősítő főzet",        icon: "pot-life.png", filter: "hue-rotate(100deg)", value: 32 },
   tisztanlatas: { name: "Tisztánlátás főzete",  icon: "pot-water.png", filter: "hue-rotate(200deg) saturate(2)", value: 45 },
   szerencse:    { name: "Szerencsefőzet",       icon: "pot-milk.png", filter: "sepia(1) saturate(6) hue-rotate(30deg)", value: 70 },
@@ -119,6 +131,12 @@ export const RECIPES = {
   csakany:  { station: "kovacsmuhely", in: { vasrud: 3, fa: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "quench"], lvl: 4, xp: 18 },
   kard:     { station: "kovacsmuhely", in: { vasrud: 4, fa: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "quench"], lvl: 5, xp: 24 },
   pajzs:    { station: "kovacsmuhely", in: { vasrud: 3, fa: 2, rezrud: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "quench"], lvl: 5, xp: 26 },
+  // 12-05: hosszú lánc: érc → rúd → acél → fegyver/vért (a legjobbakhoz Erősítőkő és ritka kő is kell)
+  acelrud:  { station: "kovacsmuhely", in: { vasrud: 2, szen: 2, rezrud: 1 }, out: 1, stages: ["heat", "hammer"], lvl: 5, xp: 14, title: "Acél edzése" },
+  vasvert:  { station: "kovacsmuhely", in: { vasrud: 6, rezrud: 2, fa: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "hammer", "quench"], lvl: 6, xp: 34 },
+  acelkard: { station: "kovacsmuhely", in: { acelrud: 4, rezrud: 1, deszka: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "hammer", "quench"], lvl: 7, xp: 45 },
+  acelvert: { station: "kovacsmuhely", in: { acelrud: 6, rezrud: 2, erositoko: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "hammer", "quench"], lvl: 9, xp: 70 },
+  runakard: { station: "kovacsmuhely", in: { acelrud: 6, erositoko: 2, ametiszt: 1, deszka: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "hammer", "hammer", "quench"], lvl: 10, xp: 100 },
   // ── Bájitalbolt: feldolgozás
   // ── Tanya (Gazdálkodás, 12-05): a piac alapanyagai
   liszt:     { station: "tanya", in: { buza: 3 }, out: 3, stages: ["grind"], lvl: 1, xp: 4, title: "Búza őrlése" },
@@ -135,6 +153,17 @@ export const RECIPES = {
                   mix: { szaritott_kamilla: 2, forrasviz: 1 }, lvl: 1, xp: 8 },
   manaital:     { station: "bajitalbolt", in: { orolt_csipke: 2, mez: 1, uvegcse: 1 }, out: 1, stages: ["mix"],
                   mix: { orolt_csipke: 3, mez: 1 }, lvl: 2, xp: 9 },
+  // 12-05: erősebb italok — egyre hosszabb lánc (a gyengébb italból + párlatból + ritka kőből)
+  eros_gyogyital: { station: "bajitalbolt", in: { gyogyital: 2, levendulaparlat: 1, mez: 2, uvegcse: 1 }, out: 1, stages: ["distill", "mix"],
+                    mix: { levendulaparlat: 1, mez: 2 }, lvl: 4, xp: 18 },
+  nagy_gyogyital: { station: "bajitalbolt", in: { eros_gyogyital: 2, levendulaparlat: 2, orolt_csipke: 3, mez: 3, uvegcse: 1 }, out: 1, stages: ["distill", "mix", "mix"],
+                    mix: { levendulaparlat: 2, orolt_csipke: 3, mez: 3 }, lvl: 7, xp: 40 },
+  eletelixir:     { station: "bajitalbolt", in: { nagy_gyogyital: 2, erositoko: 1, levendulaparlat: 3, mez: 4, uvegcse: 1 }, out: 1, stages: ["distill", "distill", "mix", "mix"],
+                    mix: { levendulaparlat: 3, mez: 4 }, lvl: 10, xp: 80 },
+  eros_manaital:  { station: "bajitalbolt", in: { manaital: 2, levendulaparlat: 1, orolt_csipke: 2, uvegcse: 1 }, out: 1, stages: ["distill", "mix"],
+                    mix: { levendulaparlat: 1, orolt_csipke: 2 }, lvl: 5, xp: 22 },
+  manaelixir:     { station: "bajitalbolt", in: { eros_manaital: 2, ametiszt: 1, levendulaparlat: 2, mez: 2, uvegcse: 1 }, out: 1, stages: ["distill", "distill", "mix"],
+                    mix: { levendulaparlat: 2, mez: 2 }, lvl: 9, xp: 60 },
   energiaital:  { station: "bajitalbolt", in: { szaritott_kamilla: 1, mez: 1, forrasviz: 1, uvegcse: 1 }, out: 1, stages: ["mix"],
                   mix: { szaritott_kamilla: 1, mez: 1, forrasviz: 2 }, lvl: 2, xp: 8 },
   erosito:      { station: "bajitalbolt", in: { szaritott_csalan: 2, orolt_csipke: 1, forrasviz: 1, uvegcse: 1 }, out: 1, stages: ["grind", "mix"],
@@ -245,11 +274,11 @@ export const GIVERS = {
   konyvtaros:    { name: "Könyvtáros",    sprite: "Master",    wants: ["kulcs", "szog", "tisztanlatas", "locsolo", "konyvespolc", "polc", "almaspite"] },
   forditomester: { name: "Fordítómester", sprite: "OldMan2",   wants: ["manaital", "kulcs", "tisztanlatas", "kes", "palacsinta", "szek"] },
   gazda:         { name: "Gyuri gazda",   sprite: "Villager",  wants: ["patko", "kapa", "vodor", "sarlo", "aso", "locsolo", "lada", "rantotta", "kenyer"] },
-  orseg:         { name: "Bence, a városőr", sprite: "Villager3", wants: ["kard", "pajzs", "gyogyital", "manaital", "erosito", "gulyas", "kenyer"] },
+  orseg:         { name: "Bence, a városőr", sprite: "Villager3", wants: ["kard", "pajzs", "gyogyital", "manaital", "erosito", "gulyas", "kenyer", "eros_gyogyital", "vasvert", "acelkard"] },
   banyasz:       { name: "Misi, a bányász", sprite: "Villager5", wants: ["csakany", "kalapacs", "gyogyital", "energiaital", "erosito", "gulyas", "kenyer", "lada"] },
   kertesz:       { name: "Rozi, a kertész", sprite: "Woman",   wants: ["locsolo", "kapa", "sarlo", "szaritott_kamilla", "erosito", "viragtarto", "almaspite"] },
   favago:        { name: "Laci, a favágó", sprite: "Boy",      wants: ["balta", "kes", "erosito", "energiaital", "lecso", "zsamoly", "gombaporkolt"] },
-  kalandor:      { name: "Vándor kalandor", sprite: "Princess", wants: ["kard", "pajzs", "szerencse", "tisztanlatas", "gyogyital", "manaital", "almaspite", "lada", "gombaporkolt"] },
+  kalandor:      { name: "Vándor kalandor", sprite: "Princess", wants: ["kard", "pajzs", "szerencse", "tisztanlatas", "gyogyital", "manaital", "almaspite", "lada", "gombaporkolt", "eros_gyogyital", "eros_manaital", "nagy_gyogyital", "acelkard", "acelvert"] },
 };
 
 /* Szint a tapasztalatból: 1. szint 0 XP, 2. → 40, 3. → 120, 4. → 240, 5. → 400 … */
@@ -316,7 +345,8 @@ export const WORKS = {
 };
 /* ── Tartósság (12-05): a fegyver/szerszám használattal kopik (harconként, illetve munkánként 1); a Kovács anyagért megjavítja,
    0-nál végleg eltörik. A jobb (és a fejlesztett) darab tovább bírja. ── */
-export const DURABILITY = { kard: 60, balta: 50, kalapacs: 50, csakany: 50, kes: 40, sarlo: 40, pajzs: 60, aso: 40, vodor: 50, kosar: 30, kapa: 40, locsolo: 50 };
+export const DURABILITY = { kard: 60, balta: 50, kalapacs: 50, csakany: 50, kes: 40, sarlo: 40, pajzs: 60, aso: 40, vodor: 50, kosar: 30, kapa: 40, locsolo: 50,
+  acelkard: 90, runakard: 140, vasvert: 80, acelvert: 120 };
 const QM = [1, 1, 1.25, 1.5, 1.75, 2, 2.25];
 export const maxDur = (item, q) => DURABILITY[item] ? Math.round(DURABILITY[item] * (QM[q] || 1)) : 0;
 /* javítás: a recept fő anyagából a kopással arányosan (legalább 1), plusz kopásponttonként 1 bronz */
@@ -391,6 +421,7 @@ export const shopItems = shopId => [...new Set([...SHOPS[shopId].buy, ...(WORKSH
 /* Készlet-szabályok tárgyanként: [kezdőkészlet, ez alatt kér a céhtől, eddig tölti fel] — ami gyorsan fogy (bájital, étel,
    alapanyag), abból sok kell; fegyverből, szerszámból, bútorból csak néhány. */
 const STOCK_GROUPS = [
+  [[0, 1, 2],    ["eros_gyogyital", "nagy_gyogyital", "eletelixir", "eros_manaital", "manaelixir", "acelrud", "acelkard", "runakard", "vasvert", "acelvert"]],   // csak játékos készítheti; ha nincs, a céh kéri
   [[0, 0, 0],    ["gazdaero"]],          // csak a kalandozók energiájából lesz (Gyuri gazda), céhes kérés nincs rá
   [[20, 10, 25], ["gyogyital"]],
   [[15, 8, 20],  ["manaital"]],

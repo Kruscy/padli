@@ -66,18 +66,28 @@ export const STATUS = {
 };
 
 /* fegyverek és páncél a táskából (a legjobbat használja), a minőség (csillag) szorzóval */
-export const WEAPONS = { kard: 8, balta: 7, kalapacs: 6, csakany: 6, kes: 4, sarlo: 3 };
-export const ARMOR = { pajzs: 6 };
+/* 12-05: százalékos bónusz (az alapérték ennyivel nő), a csillag/fejlesztés szorzójával — így a jobb fegyver mindig számít */
+export const WEAPONS = { sarlo: 12, kes: 15, csakany: 20, kalapacs: 20, balta: 25, kard: 35, acelkard: 60, runakard: 100 };
+export const ARMOR = { pajzs: 25, vasvert: 40, acelvert: 70 };
 export const qualityMult = q => [1, 1, 1.25, 1.5, 1.75, 2, 2.25][q] || 1;   // 4–6: fejlesztett (★★★+1…+3)
 
 /* Harci tárgyak a táskából */
+/* 12-05: az italok FIX értéket töltenek (nem százalékot) — minél mélyebbre jutsz, annál jobb (és drágább) ital kell; csillagonként +15% */
 export const BATTLE_ITEMS = {
-  gyogyital:   { heal: 0.45, fx: "aura" },
-  manaital:    { mana: 0.5, fx: "spark" },   // 12-05: az Energiaital mostantól a tanyai munkákhoz ad energiát
+  gyogyital:     { heal: 40,  fx: "aura" },
+  eros_gyogyital:{ heal: 120, fx: "aura" },
+  nagy_gyogyital:{ heal: 300, fx: "aura" },
+  eletelixir:    { heal: 700, fx: "aura" },
+  manaital:      { mana: 25,  fx: "spark" },
+  eros_manaital: { mana: 70,  fx: "spark" },
+  manaelixir:    { mana: 180, fx: "spark" },
   erosito:     { status: "erositett", turns: 3, fx: "boost" },
   tisztanlatas:{ status: "aldott", turns: 3, fx: "shield" },
-  gulyas: { heal: 0.3, fx: "aura" }, lecso: { heal: 0.25, fx: "aura" }, kenyer: { heal: 0.15, fx: "aura" }, almaspite: { heal: 0.3, fx: "aura" },
+  gulyas: { heal: 60, fx: "aura" }, lecso: { heal: 45, fx: "aura" }, kenyer: { heal: 25, fx: "aura" }, almaspite: { heal: 60, fx: "aura" },
 };
+export const potionQ = q => 1 + 0.15 * Math.max(0, (q || 1) - 1);
+export const healOf = (id, q) => Math.round((BATTLE_ITEMS[id]?.heal || 0) * potionQ(q));
+export const manaOf = (id, q) => Math.round((BATTLE_ITEMS[id]?.mana || 0) * potionQ(q));
 
 /* ── A Rejtélyes kalandor vadászatai (12-05): sorban nyílnak, nehézség szerint (a felerősített Mocsárkirály a végén); a szörny a Mélykazamata 1. szintjének egy zsákutcájában (lair: a búvóhely sorszáma,
    lásd dungeon-gen.js lairs), a térkép mutatja, hol. Szakaszok: 1 elvállalva (vadászat) → 2 legyőzve → 3 jelentve (jutalom). ── */
@@ -100,6 +110,15 @@ export const HUNTS = [
   { id: "h_mocsar", foe: "mocsarkiraly", pack: ["mocsarkiraly", "slime"], lair: 0, rec: 7, name: "A Mocsárkirály",
     story: "Egy szokatlanul nagy slime telepedett meg a kazamata egyik nyirkos zsákutcájában. A többi slime mind neki engedelmeskedik. Vess véget az uralmának!",
     reward: { coins: 350, xp: 220, items: { erositoko: 2, gyogyital: 3 } } },
+  // ── 2. szintű vadászatok: a Mélykazamata 2. szintjének zsákutcáiban; akkor nyílnak, ha az első hatot mind teljesítetted
+  { id: "h2_denever", tier: 2, map: "melyseg2", foe: "denevervezer", pack: ["denevervezer", "denever", "denever"], lair: 0, rec: 9, name: "A Denevérvezér",
+    story: "A második szint denevérrajainak vezére. Ha megsebesül, az egész raj a segítségére siet.", reward: { coins: 700, xp: 350, items: { eros_gyogyital: 2, erositoko: 1 } } },
+  { id: "h2_kigyo", tier: 2, map: "melyseg2", foe: "kigyoanya", pack: ["kigyoanya", "kigyo"], lair: 1, rec: 10, name: "A Kígyóanya",
+    story: "A Királykígyó anyja. Mérges, lassú, de ha valakit elkap, nem ereszti — és a fészkéből újabb kígyók bújnak elő.", reward: { coins: 900, xp: 420, items: { eros_manaital: 2, erositoko: 2 } } },
+  { id: "h2_kisertet", tier: 2, map: "melyseg2", foe: "kisertetur", pack: ["kisertetur", "kisertet"], lair: 2, rec: 11, name: "A Kísértetúr",
+    story: "Egy rég elfeledett úr szelleme. Jajveszékelése a csontig hatol: aki hallja, sebezhetővé válik.", reward: { coins: 1100, xp: 500, items: { nagy_gyogyital: 1, ametiszt: 1, erositoko: 2 } } },
+  { id: "h2_csont", tier: 2, map: "melyseg2", foe: "csontkiraly", pack: ["csontkiraly", "csontvaz"], lair: 3, rec: 13, name: "A Csontkirály",
+    story: "A csontvázak királya. Ha baj van, a halottait hívja — és egyetlen csapása is halálos lehet.", reward: { coins: 1500, xp: 650, items: { nagy_gyogyital: 2, erositoko: 3, rubin: 1 } } },
 ];
 export const HUNT_MAP = "melyseg1";
 
@@ -131,6 +150,23 @@ export const ENEMIES = {
   kiralykigyo:  { name: "Királykígyó",   sheet: "kigyo.png",  el: "fold", lvl: 3, hp: 150, atk: 14, mag: 5,  def: 6, spd: 7,  xp: 70, gold: 0, drops: {}, quest: true, hunt: true, abil: "🐍 Szorítás: rátekeredik valakire, aki egy körig nem tud mozdulni", status: { id: "mergezett", turns: 3, chance: 0.35 } },
   liderckiraly: { name: "Lidérckirály",  sheet: "lang.png",   el: "tuz",  lvl: 4, hp: 160, atk: 10, mag: 17, def: 4, spd: 9,  xp: 90, gold: 0, drops: {}, quest: true, hunt: true, abil: "🔥 Lángeső: minden 3. körben tűz az egész csapatra, égést okozhat", magic: true, status: { id: "eges", turns: 2, chance: 0.35 } },
   csontlovag:   { name: "Csontlovag",    sheet: "csontvaz.png",el: "arnyek", lvl: 5, hp: 190, atk: 17, mag: 6, def: 8, spd: 6,  xp: 120, gold: 0, drops: {}, quest: true, hunt: true, abil: "🛡️ Pajzsfal fél életerőnél · ⚔️ Halálos csapás minden 4. körben a legerősebbre", status: { id: "sebezheto", turns: 2, chance: 0.3 } },
+  // 2. szintű vadászatok (Mélykazamata 2. szint) és céhmesteri megbízások (5–8. szint) — 12-05
+  denevervezer: { name: "Denevérvezér", sheet: "denever.png", el: "szel", lvl: 8, hp: 200, atk: 30, mag: 10, def: 8, spd: 14, xp: 220, gold: 0, drops: {}, quest: true, hunt: true,
+                  abil: "🩸 Vérszívás · 📯 fél életerőnél denevéreket hív" },
+  kigyoanya:    { name: "Kígyóanya", sheet: "kigyo.png", el: "fold", lvl: 9, hp: 240, atk: 32, mag: 8, def: 10, spd: 8, xp: 260, gold: 0, drops: {}, quest: true, hunt: true,
+                  status: { id: "mergezett", turns: 3, chance: 0.4 }, abil: "🐍 Szorítás (egy kör bénulás) · 📯 fél életerőnél kígyókat hív" },
+  kisertetur:   { name: "Kísértetúr", sheet: "kisertet.png", el: "arnyek", lvl: 10, hp: 230, atk: 18, mag: 38, def: 9, spd: 9, xp: 300, gold: 0, drops: {}, quest: true, hunt: true, magic: true,
+                  abil: "👻 Jajveszékelés minden 3. körben az egész csapatra (sebezhetővé tesz)" },
+  csontkiraly:  { name: "Csontkirály", sheet: "csontvaz.png", el: "arnyek", lvl: 12, hp: 300, atk: 38, mag: 12, def: 14, spd: 7, xp: 380, gold: 0, drops: {}, quest: true, hunt: true,
+                  abil: "📯 2/3 és 1/3 életerőnél csontvázakat hív · 🛡️ Pajzsfal · ⚔️ Halálos csapás minden 4. körben" },
+  pokolkuklopsz:{ name: "Pokoli küklopsz", boss: { file: "boss-demonkuklopsz.png", frames: 5, size: 50 }, el: "fold", lvl: 13, hp: 340, atk: 34, mag: 20, def: 14, spd: 6, xp: 600, gold: 0,
+                  drops: {}, quest: true, hunt: true, status: { id: "sebezheto", turns: 2, chance: 0.3 }, abil: "🌋 Földrengés minden 3. körben az egész csapatra" },
+  osbeka:       { name: "Ősbéka", boss: { file: "boss-oriasbeka.png", frames: 5, size: 40 }, el: "fold", lvl: 14, hp: 380, atk: 36, mag: 24, def: 15, spd: 6, xp: 700, gold: 0,
+                  drops: {}, quest: true, hunt: true, status: { id: "mergezett", turns: 3, chance: 0.4 }, abil: "☠️ Mocsárgőz minden 3. körben (méreg az egész csapatra) · 🐍 Nyelvcsapás (bénít)" },
+  viharkiraly:  { name: "Viharkirály", boss: { file: "boss-tengu.png", frames: 6, size: 82 }, el: "szel", lvl: 15, hp: 360, atk: 28, mag: 40, def: 13, spd: 13, xp: 820, gold: 0,
+                  drops: {}, quest: true, hunt: true, magic: true, abil: "🌪️ Vihar minden 3. körben az egész csapatra · 📯 fél életerőnél szélszellemeket hív" },
+  arnyakura:    { name: "Az Árnyak Ura", boss: { file: "boss-oriasszellem.png", frames: 5, size: 50 }, el: "arnyek", lvl: 17, hp: 460, atk: 30, mag: 46, def: 15, spd: 10, xp: 1100, gold: 0,
+                  drops: {}, quest: true, hunt: true, magic: true, status: { id: "fagyott", turns: 1, chance: 0.2 }, abil: "🌑 Árnyhullám minden 3. körben · 📯 2/3 és 1/3 életerőnél kísérteteket hív" },
   demonkuklopsz: { name: "Démon-küklopsz", boss: { file: "boss-demonkuklopsz.png", frames: 5, size: 50 }, el: "arnyek", lvl: 7,
               hp: 260, atk: 18, mag: 16, def: 10, spd: 6, xp: 120, gold: 80, drops: { rubin: 0.5, aranykehely: 0.15 }, magic: true, status: { id: "sebezheto", turns: 2, chance: 0.3 } },
 };
@@ -199,4 +235,13 @@ export const SPECIAL = [
     req: { level: 12, bounties: 25, orders: 35, fee: 800, prev: "ceh2" }, reward: { coins: 10000, xp: 900, items: { ametiszt: 6 } } },
   { id: "ceh4", boss: "oriasszellem", floor: 8, name: "A Mélység szelleme", desc: "A legalsó szinten egy ősi szellem várja, hogy valaki elég bátor legyen. A céh legnagyobb megbízása.",
     req: { level: 15, bounties: 40, orders: 50, fee: 2000, prev: "ceh3" }, reward: { coins: 25000, xp: 1600, items: { ametiszt: 10 } } },
+  // ── 2. szintű megbízások (12-05): az első négy után; a célpont egy zsákutcában lapul (a térkép jelöli), csak a megbízásnak látszik
+  { id: "ceh5", tier: 2, boss: "pokolkuklopsz", floor: 5, lair: 0, name: "A pokoli küklopsz", desc: "Az 5. szint mélyén egy lángoló szemű küklopsz rengeti meg a falakat. A bányászok már nem mernek lemenni.",
+    req: { level: 14, bounties: 50, orders: 60, fee: 3000, prev: "ceh4" }, reward: { coins: 35000, xp: 2200, items: { erositoko: 3, rubin: 2 } } },
+  { id: "ceh6", tier: 2, boss: "osbeka", floor: 6, lair: 0, name: "Az Ősbéka", desc: "Az Óriásbéka ősanyja. A 6. szint egy eldugott mocsarában gőzölög a mérge.",
+    req: { level: 15, bounties: 60, orders: 70, fee: 4000, prev: "ceh5" }, reward: { coins: 45000, xp: 2600, items: { erositoko: 4, ametiszt: 4 } } },
+  { id: "ceh7", tier: 2, boss: "viharkiraly", floor: 7, lair: 0, name: "A Viharkirály", desc: "A 7. szinten szelek tombolnak, ahol szél nem is fújhatna. Valaki uralja őket.",
+    req: { level: 16, bounties: 70, orders: 80, fee: 5000, prev: "ceh6" }, reward: { coins: 60000, xp: 3200, items: { erositoko: 5, rubin: 3 } } },
+  { id: "ceh8", tier: 2, boss: "arnyakura", floor: 8, lair: 0, name: "Az Árnyak Ura", desc: "Ami a Mélység szelleme mögött rejtőzött. A céh legrégebbi feljegyzései is csak suttogva említik.",
+    req: { level: 18, bounties: 80, orders: 100, fee: 8000, prev: "ceh7" }, reward: { coins: 100000, xp: 5000, items: { erositoko: 8, rubin: 4, ametiszt: 6 } } },
 ];

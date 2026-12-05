@@ -33,7 +33,7 @@ export const GAME_GUIDE = `
 - Ételek: megenni a táskából lehet; jóllakottan +20% tapasztalat jár, a gyógyító étel életerőt is ad.
 
 ## Italok
-- Gyógyital: az életerő 45%-a. Manaital: a mana 50%-a (varázsláshoz). Erősítő főzet, Tisztánlátás főzete: csak harcban hatnak.
+- Az italok FIX értéket töltenek (csillagonként +15%): Gyógyital +40, Erős gyógyital +120 (Alkímia 4.), Nagy gyógyital +300 (7.), Életelixír +700 (10.); Manaital +25, Erős manaital +70 (5.), Manaelixír +180 (9.). A jobbak a gyengébb italból + levendulapárlatból, mézből, csipkéből, a legjobbak Erősítőkőből, ametisztből készülnek — mélyebben a kazamatában ezek kellenek. Erősítő főzet, Tisztánlátás főzete: csak harcban hatnak.
 - Energiaital: +30 tanyai energia. Gazdaerő-főzet: +20 tanyai energia. Ezek NEM adnak manát.
 - A gyógyitalt és a manaitalt harcon kívül is megihatod a táskából (koppints a tárgyra → Megiszom).
 
@@ -48,7 +48,7 @@ export const GAME_GUIDE = `
 - A Céhházban kalandor-társakat bérelhetsz napokra (legfeljebb 3; egy harcban 4-en vagytok). A szörnyek erősebbek, ha többen vagytok.
 - Szintlépéskor a Profilban tulajdonságpontokat és képességpontokat oszthatsz el.
 - Vereségnél a pénzed egy kis részét elveszíted. Visszatérés-tekercs: a kazamatából harcon kívül azonnal a bejárat elé visz.
-- A legjobb fegyvert és pajzsot automatikusan használod a táskádból. A fegyver/pajzs harconként, a szerszám munkánként kopik; a Kovács anyagért megjavítja, 0 tartósságnál végleg eltörik. Fejlesztéshez Erősítőkő kell (kőfejtő, kazamata 4. szinttől), ★★★ fölé ametiszt és rubin is.
+- A legjobb fegyvert és páncélt automatikusan használod a táskádból. A fegyver %-ban növeli a támadást (Sarló 12%, Kés 15%, Csákány/Kalapács 20%, Balta 25%, Kard 35%, Acélkard 60% – Kovácsolás 7., Rúnakard 100% – 10.), a páncél %-ban a védelmet (Pajzs 25%, Vasvért 40% – 6., Acélvért 70% – 9.); a csillag és a fejlesztés még többet ad. Az acélos holmikhoz Acélrúd kell (Kovácsolás 5.: vasrúd + szén + rézrúd). A fegyver/pajzs harconként, a szerszám munkánként kopik; a Kovács anyagért megjavítja, 0 tartósságnál végleg eltörik. Fejlesztéshez Erősítőkő kell (kőfejtő, kazamata 4. szinttől), ★★★ fölé ametiszt és rubin is.
 
 ## Pihenés, lakhatás
 - Az életerő és mana lassan magától is visszatöltődik.
@@ -73,6 +73,8 @@ export const GAME_GUIDE = `
 - A boltokban a „🤝 Beszállítók” fül mutatja, kik hozták az árut az elmúlt héten.
 
 ## Titkos dolgok
+- Ha a Rejtélyes kalandor mind a 6 első szintű vadászatát teljesítetted, 4 újabb, 2. szintű vadászat nyílik a Mélykazamata 2. szintjén (Denevérvezér, Kígyóanya, Kísértetúr, Csontkirály). A Céhmesternél ugyanígy: az első 4 megbízás után 4 újabb, 2. szintű (Pokoli küklopsz, Ősbéka, Viharkirály, Az Árnyak Ura) az 5–8. szinten. A térkép minden elvállalt célpontot jelöl (💀 / 👑).
+- Az oldal menüjében a PadliQuest alatt van a „🏆 PadliQuest Top 10”: leggazdagabb, legmagasabb szintű, legképzettebb (szakmák összesen) és szakmánként a legjobbak.
 - A Fogadó emeletén a Rejtélyes kalandor titkos küldetést ad (a Holdfény-fenevad). Részleteket ne árulj el előre, csak tereld oda a kérdezőt.
 - A Rejtélyes kalandornak vadászatai is vannak (sorban nyílnak, 6 db): különleges szörnyek a Mélykazamata 1. szintjének zsákutcáiban (sorban: Spóraanya, Vérszívó, Királykígyó, Lidérckirály, Csontlovag, végül a nagyon erős Mocsárkirály, aki osztódik és az egész csapatot eltalálja). Elvállalás után a térkép (M) 💀 jellel mutatja, hol lapulnak; legyőzés után a kalandornak kell beszámolni a jutalomért. A szörny csak annak látszik, aki épp rá vadászik.
 
