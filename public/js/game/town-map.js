@@ -91,7 +91,7 @@ const npcAt = new Set(NPCS.map(n => `${n.x},${n.y}`));
 const DOORS = new Map(HOUSES.map(hs => [`${hs.x + hs.door},${hs.y + hs.h - 1}`, hs]));
 
 export const TOWN = {
-  id: "town", kind: "town", name: "Padlizsán-város",
+  id: "town", kind: "town", name: "Townia",
   w: W, h: H, grid, houses: HOUSES, npcs: NPCS, looks: LOOKS,
   spawn: [24, 23],
   blocked: (x, y) => x < 0 || y < 0 || x >= W || y >= H || BLOCK.has(grid[y][x]) || npcAt.has(`${x},${y}`),

@@ -1,5 +1,5 @@
 /* ── Padlizsán-város: tárgyak, receptek, boltok, megrendelők (a szerver és a böngésző is ezt használja) ──
-   Pénz: tallér (csak a játékon belül; az oldal pontjaihoz nem kapcsolódik).
+   Pénz: bronz / ezüst / arany, 100-as váltással (a coins oszlop bronzban; csak a játékon belül, az oldal pontjaihoz nem kapcsolódik).
    Minőség (q): 0 = nyersanyag, 1–3 = elkészített tárgy csillagai.
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
@@ -172,8 +172,16 @@ export const SHOP_TYPES = {
   etkezde:   { name: "Étkezde",     skill: "cook" },
   butor:     { name: "Bútorbolt",   skill: "wood" },
 };
-export const SHOP_RENT = 20;   // tallér / nap
-export const HELPER_WAGE = 15; // tallér / nap
+export const SHOP_RENT = 20;   // bronz / nap
+export const HELPER_WAGE = 15; // bronz / nap
+
+/* Pénz: 100 bronz = 1 ezüst, 100 ezüst = 1 arany (szövegként, pl. „1 arany 23 ezüst 45 bronz”) */
+export function moneyParts(n) { n = Math.max(0, Math.round(n || 0)); return { g: Math.floor(n / 10000), s: Math.floor(n / 100) % 100, b: n % 100 }; }
+export function moneyText(n) {
+  const { g, s, b } = moneyParts(n), out = [];
+  if (g) out.push(`${g} arany`); if (s) out.push(`${s} ezüst`); if (b || !out.length) out.push(`${b} bronz`);
+  return out.join(" ");
+}
 
 /* Boltok: mit lehet venni (ár = érték × felár) és eladni (érték × 0,5–0,9 a minőségtől függően) */
 export const SHOPS = {

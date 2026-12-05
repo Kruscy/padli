@@ -1,4 +1,4 @@
-/* ── Padlizsán-város: táska, pénz (tallér), bolt, gyűjtés, kovácsolás/főzés, céhes megbízások (2026-12-04) ──
+/* ── Padlizsán-város: táska, pénz (bronz/ezüst/arany, a coins oszlop bronzban), bolt, gyűjtés, kovácsolás/főzés, céhes megbízások (2026-12-04) ──
    Minden pénz- és tárgymozgás itt, tranzakcióban történik (a játékos sorát zárolva), a böngésző csak kér.
    Helyhez kötött: bolt/készítés csak a megfelelő házban, gyűjtés csak a növény mellett (game-town.js tudja, ki hol áll).
    A mini-játékok a böngészőben futnak; a szerver az eredményt 0–100 közé szorítja, és a készítés kezdete óta eltelt
@@ -14,7 +14,7 @@ import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS } from "../../public/js/game/town-map.js";
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE } from "../../public/js/game/craft-data.js";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
 const START_KIT = { vaserc: 4, szen: 2, fa: 1, kamilla: 3, forrasviz: 1, uvegcse: 1 };
@@ -142,7 +142,7 @@ router.post("/buy", handle((req, uid) => {
   if (!shop.buy.includes(item)) throw err(400, "Ezt itt nem árulják.");
   return tx(uid, async (c, pl) => {
     const cost = buyPrice(sid, item) * qty;
-    if (pl.coins < cost) throw err(400, "Nincs elég talléród.");
+    if (pl.coins < cost) throw err(400, "Nincs elég pénzed.");
     await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]);
     // a boltban vett kész bájital 1 csillagos
     await addItem(c, uid, item, RECIPES[item] && !ITEMS[item].gather ? 1 : 0, qty);
@@ -164,7 +164,7 @@ router.post("/sell", handle((req, uid) => {
     const gain = sellPrice(item, q) * qty;
     await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, gain]);
     pl.coins += gain;
-    return { ...(await state(c, pl)), msg: `+${gain} tallér` };
+    return { ...(await state(c, pl)), msg: `+${moneyText(gain)}` };
   });
 }));
 
@@ -258,7 +258,7 @@ router.post("/orders/deliver", handle((req, uid) => {
     await c.query(`UPDATE game_players SET coins = coins + $2, ${col} = ${col} + $3 WHERE user_id = $1`, [uid, o.reward, o.xp]);
     await c.query(`UPDATE game_orders SET status = 'done', done_at = now() WHERE id = $1`, [o.id]);
     pl.coins += o.reward; pl[col] += o.xp;
-    return { ...(await state(c, pl)), msg: `${GIVERS[o.giver]?.name || "A megbízó"} hálás! +${o.reward} tallér, +${o.xp} XP` };
+    return { ...(await state(c, pl)), msg: `${GIVERS[o.giver]?.name || "A megbízó"} hálás! +${moneyText(o.reward)}, +${o.xp} XP` };
   });
 }));
 
@@ -292,7 +292,7 @@ router.post("/avatar/choose", handle(async (req, uid) => {
     const first = !pl.avatar_art_id;
     if (!first) {
       at(uid, "borbely");
-      if (pl.coins < LOOK_PRICE) throw err(400, `A megjelenés váltása ${LOOK_PRICE} tallér.`);
+      if (pl.coins < LOOK_PRICE) throw err(400, `A megjelenés váltása ${moneyText(LOOK_PRICE)}.`);
     }
     // ha a játékos már maga alakította a figuráját, az marad; különben a portréhoz illő alap
     const sprite = pl.sprite_opts ? pl.sprite_file : await makeSprite(gender, cls, art.attrs, race);
@@ -302,11 +302,11 @@ router.post("/avatar/choose", handle(async (req, uid) => {
     await c.query(`INSERT INTO avatar_history (user_id, art_id, race, class, gender) VALUES ($1, $2, $3, $4, $5)`, [uid, art.id, race, cls, gender]);
     Object.assign(pl, { race, class: cls, gender, avatar_art_id: art.id, sprite_file: sprite, coins: pl.coins - (first ? 0 : LOOK_PRICE) });
     setLook(uid, sprite);
-    return { ...(await state(c, pl)), msg: first ? "Üdv Padlizsán-városban!" : "Új külső, új élet!" };
+    return { ...(await state(c, pl)), msg: first ? "Üdv Towniában!" : "Új külső, új élet!" };
   });
 }));
 
-/* Pixelfigura alakítása: az első alkalom ingyenes (bárhol), utána a Borbélynál 10 tallér */
+/* Pixelfigura alakítása: az első alkalom ingyenes (bárhol), utána a Borbélynál 10 bronz */
 const PIXEL_PRICE = 10;
 router.post("/avatar/pixel", handle(async (req, uid) => {
   const opts = cleanPixelOpts(req.body.opts || {});
@@ -316,7 +316,7 @@ router.post("/avatar/pixel", handle(async (req, uid) => {
     const first = !pl.sprite_opts;
     if (!first) {
       at(uid, "borbely");
-      if (pl.coins < PIXEL_PRICE) throw err(400, `A figura alakítása ${PIXEL_PRICE} tallér.`);
+      if (pl.coins < PIXEL_PRICE) throw err(400, `A figura alakítása ${moneyText(PIXEL_PRICE)}.`);
     }
     const made = await makeSpriteFromOpts(opts);    // csak az ellenőrzések után készül fájl
     await c.query(`UPDATE game_players SET sprite_opts = $2, sprite_file = $3, coins = coins - $4 WHERE user_id = $1`, [uid, made.opts, made.url, first ? 0 : PIXEL_PRICE]);
@@ -475,7 +475,7 @@ router.post("/shop/rent", handle((req, uid) => {
     const t = sh && new Date(sh.rented_until) > new Date() ? sh.type : type;
     if (!SHOP_TYPES[t]) throw err(400, "Válassz bolttípust.");
     const cost = SHOP_RENT * days;
-    if (pl.coins < cost) throw err(400, `A bérleti díj ${cost} tallér.`);
+    if (pl.coins < cost) throw err(400, `A bérleti díj ${moneyText(cost)}.`);
     await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]);
     await c.query(`INSERT INTO game_shops (user_id, type, rented_until, last_sim) VALUES ($1, $2, now() + make_interval(days => $3), now())
                    ON CONFLICT (user_id) DO UPDATE SET type = $2,
@@ -546,7 +546,7 @@ router.post("/shop/collect", handle((req, uid) => {
     const got = r?.cash || 0;
     if (got) await c.query(`UPDATE game_shops SET cash = 0 WHERE user_id = $1`, [uid]);
     if (got) { await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, got]); pl.coins += got; }
-    return { ...(await shopView(c, uid)), state: await state(c, pl), msg: got ? `+${got} tallér a kasszából` : "Üres a kassza." };
+    return { ...(await shopView(c, uid)), state: await state(c, pl), msg: got ? `+${moneyText(got)} a kasszából` : "Üres a kassza." };
   });
 }));
 
@@ -593,7 +593,7 @@ router.post("/helper/hire", handle((req, uid) => {
   const days = [1, 3, 7].includes(+req.body.days) ? +req.body.days : 1;
   return tx(uid, async (c, pl) => {
     const cost = HELPER_WAGE * days;
-    if (pl.coins < cost) throw err(400, `A segéd bére ${cost} tallér.`);
+    if (pl.coins < cost) throw err(400, `A segéd bére ${moneyText(cost)}.`);
     const [name, sprite] = HELPER_NAMES[crypto.randomInt(HELPER_NAMES.length)];
     await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]);
     await c.query(`INSERT INTO game_helpers (user_id, name, sprite, hired_until) VALUES ($1, $2, $3, now() + make_interval(days => $4))

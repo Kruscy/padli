@@ -1,6 +1,6 @@
-/* ── Padlizsán-város felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE } from "./craft-data.js?v=20261205e";
-import { runStages } from "./minigames.js?v=20261205e";
+/* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText } from "./craft-data.js?v=20261205i";
+import { runStages } from "./minigames.js?v=20261205i";
 import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205h";
 
 const $ = id => document.getElementById(id);
@@ -13,6 +13,13 @@ export const icon = (item, size = 32) => {
   const it = ITEMS[item]; if (!it) return "";
   return `<img class="gi" src="${A}items/${it.icon}" alt="" style="width:${size}px;height:${size}px;${it.filter ? `filter:${it.filter}` : ""}">`;
 };
+/* pénz érmékkel: arany, ezüst, bronz (100-as váltás) */
+const COIN = { g: ["coin-gold.png", ""], s: ["coin-silver.png", ""], b: ["coin-gold.png", "sepia(1) hue-rotate(-18deg) saturate(2.6) brightness(.78)"] };
+export function money(n) {
+  const p = moneyParts(n), out = [];
+  for (const k of ["g", "s", "b"]) if (p[k] || (k === "b" && !p.g && !p.s)) out.push(`<span class="gm">${p[k]}<img src="${A}items/${COIN[k][0]}" alt="" style="${COIN[k][1] ? `filter:${COIN[k][1]}` : ""}"></span>`);
+  return `<span class="gmoney">${out.join("")}</span>`;
+}
 const have = (item, minQ = 0) => (S?.items || []).filter(r => r.item === item && r.q >= minQ).reduce((a, r) => a + r.qty, 0);
 
 async function api(path, body) {
@@ -28,7 +35,7 @@ export function toast(text, bad) {
 }
 function hud() {
   if (!S) return;
-  $("gCoins").textContent = S.coins;
+  $("gCoins").innerHTML = money(S.coins);
 }
 export async function loadState() { try { await api("state"); } catch (e) { /* nem engedélyezett vagy nincs kapcsolat */ } }
 export const myAvatar = () => S?.avatar || null;
@@ -63,7 +70,7 @@ export async function openBag() {
   const items = S.items.map(r => `<div class="gitem" title="${esc(ITEMS[r.item]?.name || r.item)}">${icon(r.item)}<span class="n">${r.qty}</span><span class="q">${stars(r.q)}</span><small>${esc(ITEMS[r.item]?.name || r.item)}</small></div>`).join("");
   const fed = S.fedUntil && new Date(S.fedUntil) > new Date() ? Math.round((new Date(S.fedUntil) - Date.now()) / 60000) : 0;
   const body = panel("🎒 Táska", `${Object.entries(SKILLS).map(([k, sk]) => skillBar(`${sk.icon} ${sk.name}`, S.skills?.[k] || { xp: 0, lvl: 1 })).join("")}
-    <p class="gmuted">🪙 ${S.coins} tallér · Teljesített megbízások: ${S.ordersDone}${fed ? ` · 😋 Jóllakott még ${fed} percig (+20% tapasztalat)` : ""}</p>
+    <p class="gmuted">${money(S.coins)} · Teljesített megbízások: ${S.ordersDone}${fed ? ` · 😋 Jóllakott még ${fed} percig (+20% tapasztalat)` : ""}</p>
     <div class="ggrid">${items || '<p class="gmuted">Üres a táskád.</p>'}</div>`);
   body.querySelectorAll(".gitem").forEach((el, i) => {
     const r = S.items[i];
@@ -85,13 +92,13 @@ export async function openShop(shopId) {
     tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
     if (t === "buy") {
       list.innerHTML = shop.buy.map(it => `<div class="grow">${icon(it)}<div class="gname">${esc(ITEMS[it].name)}<small>Nálad: ${have(it)}</small></div>
-        <span class="gprice">🪙 ${buyPrice(shopId, it)}</span>
+        <span class="gprice">${money(buyPrice(shopId, it))}</span>
         <button type="button" data-buy="${it}" data-n="1">+1</button><button type="button" data-buy="${it}" data-n="5">+5</button></div>`).join("");
     } else {
       const takes = it => SHOPS[shopId].takes.includes(catOf(it));
       const rows = S.items.filter(r => takes(r.item));
       list.innerHTML = rows.map(r => `<div class="grow">${icon(r.item)}<div class="gname">${esc(ITEMS[r.item].name)} ${stars(r.q)}<small>Nálad: ${r.qty}</small></div>
-        <span class="gprice">🪙 ${sellPrice(r.item, r.q)}</span>
+        <span class="gprice">${money(sellPrice(r.item, r.q))}</span>
         <button type="button" data-sell="${r.item}" data-q="${r.q}" data-n="1">Elad 1</button>${r.qty > 1 ? `<button type="button" data-sell="${r.item}" data-q="${r.q}" data-n="${r.qty}">Mind</button>` : ""}</div>`).join("")
         || '<p class="gmuted">Nincs nálad olyan, amit itt megvennének.</p>';
     }
@@ -113,7 +120,7 @@ export async function openCraft(station) {
   const skill = Object.keys(SKILLS).find(k => SKILLS[k].station === station) || "smith", L = S.skills?.[skill]?.lvl || 1;
   const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === station).sort((a, b) => RECIPES[a].lvl - RECIPES[b].lvl);
   const T = { kovacsmuhely: "⚒️ Kovácsolás", bajitalbolt: "⚗️ Bájitalfőzés", konyha: "🍳 Főzés", asztalos: "🪚 Asztalosmunka" };
-  const body = panel(T[station] || "Készítés", `<p class="gmuted">${SKILLS[skill].name}: ${L}. szint · 🪙 ${S.coins}${S.fedUntil && new Date(S.fedUntil) > new Date() ? " · 😋 +20% XP" : ""}</p>`);
+  const body = panel(T[station] || "Készítés", `<p class="gmuted">${SKILLS[skill].name}: ${L}. szint · ${money(S.coins)}${S.fedUntil && new Date(S.fedUntil) > new Date() ? " · 😋 +20% XP" : ""}</p>`);
   const list = document.createElement("div"); body.appendChild(list);
   list.innerHTML = ids.map(id => {
     const r = RECIPES[id], locked = r.lvl > L;
@@ -165,7 +172,7 @@ export async function openOrders() {
     const left = Math.max(0, Math.round((new Date(o.expires_at) - Date.now()) / 3600e3));
     return `<div class="gorder ${o.status}">${face(o.giver)}<div class="gname"><b>${esc(GIVERS[o.giver]?.name || o.giver)}</b>
       <small>${icon(o.item, 20)} ${o.qty}× ${esc(it?.name || o.item)}, legalább ${"★".repeat(o.min_q)}</small>
-      <small>🪙 ${o.reward} · +${o.xp} XP · még ${left} óra</small>
+      <small>${money(o.reward)} · +${o.xp} XP · még ${left} óra</small>
       ${o.status === "accepted" ? `<small class="${ok ? "okc" : "miss"}">Nálad megfelelő: ${got}/${o.qty}</small>` : ""}</div>
       ${o.status === "offer" ? `<button type="button" data-acc="${o.id}">Elvállalom</button>`
         : `<button type="button" data-del="${o.id}" ${ok ? "" : "disabled"}>Leadom</button><button type="button" class="ghost" data-drop="${o.id}">✕</button>`}</div>`;
@@ -194,7 +201,7 @@ export async function gather(x, y) {
 }
 
 /* ── Karakterkészítő és Borbély ──
-   Lépések: nem → faj → kaszt → portré. Az első választás ingyenes, később a Borbélynál 25 tallér. */
+   Lépések: nem → faj → kaszt → portré. Az első választás ingyenes, később a Borbélynál 25 bronz. */
 export async function openCreator({ first = false, barber = false } = {}) {
   await loadState(); if (!S) return;
   const cur = S.avatar || {};
@@ -210,7 +217,7 @@ export async function openCreator({ first = false, barber = false } = {}) {
     else if (step === "race") html += `<p class="gmuted">Melyik népből származol?</p><div class="gcards">${cards(RACES, "race")}</div>`;
     else if (step === "cls") html += `<p class="gmuted">Mihez értesz a legjobban?</p><div class="gcards">${cards(CLASSES, "cls")}</div>`;
     else html += `<div id="gPick"><p class="gmuted">Képek betöltése…</p></div>`;
-    if (barber && !first) html += `<p class="gmuted">A megjelenés váltása 25 tallér. 🪙 ${S.coins}</p>`;
+    if (barber && !first) html += `<p class="gmuted">A megjelenés váltása ${money(25)}. Nálad: ${money(S.coins)}</p>`;
     panel(title, html);
     const body = $("gpBody");
     if (first) $("gpClose").hidden = true;
@@ -272,7 +279,7 @@ export async function openPixelEditor({ first = false } = {}) {
     <h4>Haj</h4>${sw("hair", PIXEL_SWATCHES.hair)}<h4>Bőr</h4>${sw("skin", PIXEL_SWATCHES.skin)}
     <h4>Ruha</h4>${sw("o1", PIXEL_SWATCHES.cloth)}<h4>Ruha 2. színe</h4>${sw("o2", PIXEL_SWATCHES.cloth)}
     <h4>Kiegészítő</h4><div class="gtabs" id="gExtra">${Object.entries(PIXEL_EXTRAS).map(([k, n]) => `<button type="button" data-extra="${k}" class="${o.extra === k ? "on" : ""}">${esc(n)}</button>`).join("")}</div>
-    <p class="gmuted">${first || !A0.pixel ? "Az első alakítás ingyenes." : "Az alakítás 10 tallér. 🪙 " + S.coins}</p>
+    <p class="gmuted">${first || !A0.pixel ? "Az első alakítás ingyenes." : `Az alakítás ${money(10)}. Nálad: ${money(S.coins)}`}</p>
     <div class="gbtns"><button type="button" id="gPxSave">${first ? "Kész, ez vagyok én!" : "Mentés"}</button></div>`);
   if (first) $("gpClose").hidden = true;
   let sheet = null;
@@ -363,33 +370,33 @@ export async function openShopManager(tab = "polc") {
   if (!active) {
     const body = panel("🏪 Saját bolt", `<p>${sh ? "Lejárt a bérleted. " : ""}Itt a saját boltod lehet! Válaszd ki, mit árulsz, és bérelj ki napokra. A vevők akkor is jönnek, amikor nem vagy itt.</p>
       <form class="gform" id="gRent"><label>Bolt típusa <select name="type">${typeOpts}</select></label>
-      <label>Időtartam <select name="days"><option value="1">1 nap – ${SHOP_RENT} tallér</option><option value="3">3 nap – ${SHOP_RENT * 3} tallér</option><option value="7">7 nap – ${SHOP_RENT * 7} tallér</option></select></label>
-      <button type="submit">Kibérelem</button></form><p class="gmuted">🪙 ${S.coins} tallér</p>`);
+      <label>Időtartam <select name="days"><option value="1">1 nap – ${moneyText(SHOP_RENT)}</option><option value="3">3 nap – ${moneyText(SHOP_RENT * 3)}</option><option value="7">7 nap – ${moneyText(SHOP_RENT * 7)}</option></select></label>
+      <button type="submit">Kibérelem</button></form><p class="gmuted">Nálad: ${money(S.coins)}</p>`);
     body.querySelector("#gRent").onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
       try { const j = await api("shop/rent", { type: f.get("type"), days: +f.get("days") }); toast(j.msg); openShopManager(); } catch (er) { toast(er.message, true); } };
     return;
   }
   const t = SHOP_TYPES[sh.type], left = Math.max(0, Math.round((new Date(sh.rented_until) - Date.now()) / 3600e3));
   const tabs = `<div class="gtabs">${[["polc", "📦 Polc"], ["kassza", "💰 Kassza"], ["naplo", "📒 Napló"], ["seged", "🧑‍🔧 Segéd"]].map(([k, l]) => `<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}</div>`;
-  let html = `<p class="gmuted">${esc(t.name)} · a bérlet még ${left} óráig tart · kasszában: 🪙 ${sh.cash}</p>${tabs}`;
+  let html = `<p class="gmuted">${esc(t.name)} · a bérlet még ${left} óráig tart · kasszában: ${money(sh.cash)}</p>${tabs}`;
   if (tab === "polc") {
     const mine = S.items.filter(x => catOf(x.item) === t.skill && RECIPES[x.item]);
     html += `<h4>A polcon</h4>${r.stock.map(x => `<div class="grow">${icon(x.item)}<div class="gname">${esc(ITEMS[x.item].name)} ${stars(x.q)}<small>${x.qty} db</small></div>
-        <input type="number" class="gnum" min="1" value="${x.price}" data-price="${x.item}|${x.q}"> <span class="gprice">🪙</span>
+        <input type="number" class="gnum" min="1" value="${x.price}" data-price="${x.item}|${x.q}"> <span class="gprice">bronz</span>
         <button type="button" data-unstock="${x.item}|${x.q}">Le</button></div>`).join("") || '<p class="gmuted">Üres a polc. Minél több és változatosabb az áru, annál több vevő jön!</p>'}
-      <h4>Kirakható a táskádból</h4>${mine.map(x => `<div class="grow">${icon(x.item)}<div class="gname">${esc(ITEMS[x.item].name)} ${stars(x.q)}<small>Nálad: ${x.qty} · ajánlott ár: 🪙 ${Math.round(ITEMS[x.item].value * (1.3 + 0.2 * x.q))}</small></div>
+      <h4>Kirakható a táskádból</h4>${mine.map(x => `<div class="grow">${icon(x.item)}<div class="gname">${esc(ITEMS[x.item].name)} ${stars(x.q)}<small>Nálad: ${x.qty} · ajánlott ár: ${money(Math.round(ITEMS[x.item].value * (1.3 + 0.2 * x.q)))}</small></div>
         <button type="button" data-stock="${x.item}|${x.q}|1">+1</button><button type="button" data-stock="${x.item}|${x.q}|${x.qty}">Mind</button></div>`).join("") || `<p class="gmuted">Nincs nálad ${esc(t.name.toLowerCase())}-áru. Készíts valamit!</p>`}
       <h4>Bolt típusa</h4><div class="grow"><select id="gType">${typeOpts}</select><button type="button" id="gTypeBtn">Átállítom</button></div>
-      <h4>Bérlet hosszabbítása</h4><div class="grow"><button type="button" data-rent="1">+1 nap (${SHOP_RENT})</button><button type="button" data-rent="3">+3 nap (${SHOP_RENT * 3})</button><button type="button" data-rent="7">+7 nap (${SHOP_RENT * 7})</button></div>`;
+      <h4>Bérlet hosszabbítása</h4><div class="grow"><button type="button" data-rent="1">+1 nap (${moneyText(SHOP_RENT)})</button><button type="button" data-rent="3">+3 nap (${moneyText(SHOP_RENT * 3)})</button><button type="button" data-rent="7">+7 nap (${moneyText(SHOP_RENT * 7)})</button></div>`;
   } else if (tab === "kassza") {
-    html += `<div class="gresult"><div class="gstars">🪙 ${sh.cash}</div><p>Eddig eladva: ${sh.sold_total} db</p><button type="button" id="gCollect" class="gbig">Kiveszem a kasszából</button></div>`;
+    html += `<div class="gresult"><div class="gstars">${money(sh.cash)}</div><p>Eddig eladva: ${sh.sold_total} db</p><button type="button" id="gCollect" class="gbig">Kiveszem a kasszából</button></div>`;
   } else if (tab === "naplo") {
     const evs = [...r.events].reverse();
-    html += evs.map(e => `<div class="glog">${new Date(e.at).toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" })} · egy vevő ${kindText[e.kind] || e.kind}: ${icon(e.item, 18)} ${esc(ITEMS[e.item]?.name || e.item)}${e.price ? ` (🪙 ${e.price})` : ""}</div>`).join("") || '<p class="gmuted">Még nem járt itt vevő.</p>';
+    html += evs.map(e => `<div class="glog">${new Date(e.at).toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" })} · egy vevő ${kindText[e.kind] || e.kind}: ${icon(e.item, 18)} ${esc(ITEMS[e.item]?.name || e.item)}${e.price ? ` (${money(e.price)})` : ""}</div>`).join("") || '<p class="gmuted">Még nem járt itt vevő.</p>';
   } else {
     const hp = S.helper, hired = hp && new Date(hp.hired_until) > new Date();
     if (!hired) html += `<p>Egy segéd fele olyan ügyes, mint te, és a szinted feléig tud dolgozni. A megadott sort lekészíti a táskádban lévő hozzávalókból, akkor is, ha nem vagy itt.</p>
-      <div class="grow"><button type="button" data-hire="1">1 nap (${HELPER_WAGE})</button><button type="button" data-hire="3">3 nap (${HELPER_WAGE * 3})</button><button type="button" data-hire="7">7 nap (${HELPER_WAGE * 7})</button></div>`;
+      <div class="grow"><button type="button" data-hire="1">1 nap (${moneyText(HELPER_WAGE)})</button><button type="button" data-hire="3">3 nap (${moneyText(HELPER_WAGE * 3)})</button><button type="button" data-hire="7">7 nap (${moneyText(HELPER_WAGE * 7)})</button></div>`;
     else {
       const hl = sk => Math.max(1, Math.floor((S.skills?.[sk]?.lvl || 1) / 2));
       const allowed = Object.keys(RECIPES).filter(id => RECIPES[id].lvl <= hl(skillOf(id)));
@@ -399,7 +406,7 @@ export async function openShopManager(tab = "polc") {
         <div class="grow"><select id="gHRecipe">${allowed.map(id => `<option value="${id}">${esc(RECIPES[id].title || ITEMS[id].name)}</option>`).join("")}</select>
         <input type="number" id="gHCount" class="gnum" min="1" max="50" value="3"><button type="button" id="gHAdd">Sorba</button><button type="button" class="ghost" id="gHClear">Sor törlése</button></div>
         <p class="gmuted">Eddig készített: ${Object.entries(hp.made || {}).map(([k, v]) => `${esc(ITEMS[k]?.name || k)} ${v}`).join(", ") || "még semmit"}</p>
-        <div class="grow"><button type="button" data-hire="1">+1 nap (${HELPER_WAGE})</button><button type="button" data-hire="7">+7 nap (${HELPER_WAGE * 7})</button></div>`;
+        <div class="grow"><button type="button" data-hire="1">+1 nap (${moneyText(HELPER_WAGE)})</button><button type="button" data-hire="7">+7 nap (${moneyText(HELPER_WAGE * 7)})</button></div>`;
     }
   }
   const body = panel("🏪 Saját bolt", html);

@@ -1,10 +1,10 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf } from "./town-map.js?v=20261205f";
-import { DIALOGS } from "./dialogs.js?v=20261205h";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast } from "./ui.js?v=20261205h";
-import { FURNITURE } from "./craft-data.js?v=20261205e";
+import { TOWN, MAPS, mapOf } from "./town-map.js?v=20261205i";
+import { DIALOGS } from "./dialogs.js?v=20261205i";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast } from "./ui.js?v=20261205i";
+import { FURNITURE } from "./craft-data.js?v=20261205i";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -161,7 +161,7 @@ function connect() {
       cur = mapOf(m.map) || TOWN; curId = m.map; placing = null; customers = [];
       me = { ...m.you }; myAnim = null; path = []; talkAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
-      $("gPlace").textContent = cur.kind === "town" ? "🍆 Padlizsán-város" : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
+      $("gPlace").textContent = cur.kind === "town" ? "🏘️ Townia" : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
       clearInterval(shopPoll); shopPoll = null;
       if (curId.startsWith("shop:")) { resetShopEvents(); pollShop(); shopPoll = setInterval(async () => { for (const e of await pollShop()) spawnCustomer(e); }, 4000); }
       if (m.t === "g:welcome") ensureCharacter();

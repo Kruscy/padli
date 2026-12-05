@@ -74,7 +74,7 @@ async function finishRequestIfDone(requestId) {
   if (!r || r.pending) return;
   await pool.query(`UPDATE avatar_requests SET status = 'done', done_at = now() WHERE id = $1`, [requestId]);
   await pool.query(`INSERT INTO notifications (user_id, type, message, link) VALUES ($1, 'avatar_ready', $2, '/jatek.html')`,
-    [r.user_id, r.done ? `Elkészült a saját avatarod (${r.done} változat)! A Padlizsán-város Borbélyánál választhatsz közülük.` : "Sajnos nem sikerült avatart készíteni a feltöltött képből. Próbáld meg egy másik képpel!"]);
+    [r.user_id, r.done ? `Elkészült a saját avatarod (${r.done} változat)! Townia Borbélyánál választhatsz közülük.` : "Sajnos nem sikerült avatart készíteni a feltöltött képből. Próbáld meg egy másik képpel!"]);
   log(`kérés #${requestId} kész → értesítés`);
 }
 

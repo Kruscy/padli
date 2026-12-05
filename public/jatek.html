@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Padlizsán-város | PadlizsanFanSub</title>
+<title>Townia | PadlizsanFanSub</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favico.png">
 <style>
   * { box-sizing: border-box; }
@@ -135,6 +135,11 @@
   .gsw { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
   .gsw button { width: 28px; height: 28px; border-radius: 8px; border: 2px solid rgba(255,255,255,.25); cursor: pointer; }
   .gsw input[type=color] { width: 40px; height: 30px; border: 0; background: none; cursor: pointer; }
+  .gmoney { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .gm { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; }
+  .gm img { width: 14px; height: 14px; image-rendering: pixelated; }
+  #gCoins { color: #fff; }
+  #gSayForm .gbag { background: #a16207; font-size: 20px; padding: 0 12px; }
   /* mini-játékok */
   .mg-title { font-weight: 800; color: #fde68a; font-size: 18px; }
   .mg-help { color: #d6d3d1; margin: 6px 0 14px; }
@@ -165,10 +170,10 @@
 <canvas id="game"></canvas>
 <div class="bar">
   <a href="/">← Vissza</a>
-  <span class="chip title" id="gPlace">🍆 Padlizsán-város</span>
+  <span class="chip title" id="gPlace">🏘️ Townia</span>
   <span class="chip" id="gCount">…</span>
 </div>
-<div class="hud"><span class="chip">🪙 <span id="gCoins">–</span></span><button type="button" id="gBagBtn">🎒 Táska</button></div>
+<div class="hud"><span class="chip" id="gCoins">–</span></div>
 <div id="gToast"></div>
 <div id="gPanel" hidden><div class="gp"><header><span id="gpTitle"></span><button type="button" id="gpClose" aria-label="Bezárás">✕</button></header><div id="gpBody"></div></div></div>
 <div id="gStatus" hidden></div>
@@ -176,6 +181,7 @@
 <form id="gSayForm" autocomplete="off">
   <input id="gSay" maxlength="120" placeholder="Írj valamit a többieknek… (Enter)">
   <button type="submit">➤</button>
+  <button type="button" id="gBagBtn" class="gbag" title="Táska (I)">🎒</button>
 </form>
 <div class="help">Mozgás: nyilak / WASD vagy koppintás · Házba: koppints a házra · Beszélgetés: 💬 vagy szóköz · Táska: I</div>
 <div id="vn" hidden>
@@ -188,6 +194,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261205h"></script>
+<script type="module" src="/js/game/town.js?v=20261205i"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ export const DIALOGS = {
   padli: {
     start: "a",
     nodes: {
-      a: { text: "Szia, {nev}! Üdv Padlizsán-városban! Én vagyok Padli, a város... hát, mindenese.", mood: "vidam", next: "b" },
+      a: { text: "Szia, {nev}! Üdv Towniában! Én vagyok Padli, a város... hát, mindenese.", mood: "vidam", next: "b" },
       b: { text: "Mit szeretnél tudni?", choices: [
         { label: "Mit lehet itt csinálni?", next: "mit" },
         { label: "Kik laknak itt?", next: "kik" },
@@ -128,7 +128,7 @@ export const DIALOGS = {
         { label: "Hogyan működik?", next: "munka" },
         { label: "Csak néztem a tükröt.", next: "pa" },
       ] },
-      munka: { text: "Nálam bármikor új külsőt választhatsz: más hajat, arcot, akár más népet vagy kasztot is. Egy alakítás 25 tallér. A kis pixeles figurádat is kifesthetem: más frizura, szín, akár szarv vagy fül, az 10 tallér.", next: "munka2" },
+      munka: { text: "Nálam bármikor új külsőt választhatsz: más hajat, arcot, akár más népet vagy kasztot is. Egy alakítás 25 bronz. A kis pixeles figurádat is kifesthetem: más frizura, szín, akár szarv vagy fül, az 10 bronz.", next: "munka2" },
       munka2: { text: "Ha hozol egy képet magadról, a város festője megrajzol belőle. Az idő kell neki, de amint kész, szólunk!", next: "b" },
       pa: { text: "A tükör szerint jól nézel ki. A tükör sosem hazudik. Szinte sosem.", next: null },
     },
@@ -158,7 +158,7 @@ export const DIALOGS = {
         { label: "Mi van a Céhház mögött?", next: "titok" },
         { label: "Majd visszajövök.", next: "pa" },
       ] },
-      munka: { text: "A város népe ide hozza a kéréseit: vödör a Pék néninek, patkó Gyuri gazdának, gyógyital a városőrnek. Elvállalod, elkészíted a Kovácsműhelyben vagy a Bájitalboltban, és itt leadod. A jutalom tallér és tapasztalat.", next: "b" },
+      munka: { text: "A város népe ide hozza a kéréseit: vödör a Pék néninek, patkó Gyuri gazdának, gyógyital a városőrnek. Elvállalod, elkészíted a Kovácsműhelyben vagy a Bájitalboltban, és itt leadod. A jutalom pénz és tapasztalat: bronz, ezüst, sőt arany is!", next: "b" },
       titok: { text: "...Egy lejárat. A kazamatába. De még le van zárva. Ha eljön az ideje, innen indulnak az expedíciók.", mood: "titokzatos", next: "b" },
       hamar: { text: soon, next: null },
       pa: { text: "A céh ajtaja nyitva áll.", next: null },
