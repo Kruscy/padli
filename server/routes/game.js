@@ -17,7 +17,8 @@ import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, 
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD } from "../../public/js/game/craft-data.js";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD,
+  STOCKED, WORKSHOPS, GATHERED, shopItems, STOCK_BASE, STOCK_LOW, STOCK_WANT, commissionFee, guildPay, commissionNeed } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
 const START_KIT = { vaserc: 4, szen: 2, fa: 1, kamilla: 3, forrasviz: 1, uvegcse: 1 };
@@ -152,10 +153,16 @@ router.get("/state", handle((req, uid) => tx(uid, state)));
 router.post("/buy", handle((req, uid) => {
   const { item } = req.body, qty = Math.min(50, Math.max(1, parseInt(req.body.qty) || 1));
   const sid = shopHere(uid), shop = SHOPS[sid];
-  if (!shop.buy.includes(item)) throw err(400, "Ezt itt nem árulják.");
+  if (!(STOCKED.includes(sid) ? shopItems(sid) : shop.buy).includes(item)) throw err(400, "Ezt itt nem árulják.");
   return tx(uid, async (c, pl) => {
     const cost = buyPrice(sid, item) * qty;
     if (pl.coins < cost) throw err(400, "Nincs elég pénzed.");
+    if (STOCKED.includes(sid)) {
+      await npcDaily(c);
+      const { rows: [st] } = await c.query(`SELECT qty FROM game_npc_stock WHERE shop = $1 AND item = $2 FOR UPDATE`, [sid, item]);
+      if (!st || st.qty < qty) throw err(400, st?.qty ? `Csak ${st.qty} darab van készleten.` : "Elfogyott. A Céhházban kérést tettek ki rá — ha hozol, jól fizetnek érte.");
+      await c.query(`UPDATE game_npc_stock SET qty = qty - $3 WHERE shop = $1 AND item = $2`, [sid, item, qty]);
+    }
     await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]);
     // a boltban vett kész bájital 1 csillagos
     await addItem(c, uid, item, RECIPES[item] && !ITEMS[item].gather ? 1 : 0, qty);
@@ -175,9 +182,100 @@ router.post("/sell", handle((req, uid) => {
     await c.query(`UPDATE game_items SET qty = qty - $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q, qty]);
     await c.query(`DELETE FROM game_items WHERE user_id = $1 AND qty = 0`, [uid]);
     const gain = sellPrice(item, q) * qty;
+    if (STOCKED.includes(sid) && shopItems(sid).includes(item)) { await npcDaily(c); await stockAdd(c, sid, item, qty); }
     await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, gain]);
     pl.coins += gain;
     return { ...(await state(c, pl)), msg: `+${moneyText(gain)}` };
+  });
+}));
+
+/* ── Városi gazdaság: boltkészlet, napi munka, bérmunka, céh-kérések ── */
+const stockAdd = (c, shop, item, n) => c.query(`INSERT INTO game_npc_stock (shop, item, qty) VALUES ($1, $2, $3)
+  ON CONFLICT (shop, item) DO UPDATE SET qty = game_npc_stock.qty + $3`, [shop, item, n]);
+let npcSeeded = false;
+async function npcDaily(c) {
+  if (!npcSeeded) {
+    for (const sh of STOCKED) for (const it of shopItems(sh)) await c.query(`INSERT INTO game_npc_stock (shop, item, qty) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [sh, it, STOCK_BASE(it)]);
+    await c.query(`INSERT INTO game_npc_meta (shop, last_day) VALUES ('town', current_date) ON CONFLICT DO NOTHING`);
+    npcSeeded = true;
+  }
+  const { rows: [m] } = await c.query(`SELECT last_day < current_date AS due FROM game_npc_meta WHERE shop = 'town' FOR UPDATE`);
+  if (!m?.due) return;
+  await c.query(`UPDATE game_npc_meta SET last_day = current_date WHERE shop = 'town'`);
+  // beszállítók: ami nem gyűjthető és nem készül (liszt, üvegcse…), naponta +5, legfeljebb 15
+  for (const sh of STOCKED) for (const it of shopItems(sh)) if (!RECIPES[it] && !GATHERED.has(it))
+    await c.query(`UPDATE game_npc_stock SET qty = LEAST(GREATEST(qty, 15), qty + 5) WHERE shop = $1 AND item = $2`, [sh, it]);
+  // műhelyfőnökök: minden receptből 1 adag, a város anyagkészletéből (előbb a saját boltjából)
+  const { rows } = await c.query(`SELECT shop, item, qty FROM game_npc_stock`);
+  const pool_ = {}; for (const r of rows) (pool_[r.item] ||= []).push(r);
+  for (const sh of Object.keys(WORKSHOPS)) for (const [id, r] of Object.entries(RECIPES)) {
+    if (r.station !== sh) continue;
+    // mindenből 1 adag naponta: ha van rá anyag a városban, abból; ha nincs, a saját beszerzéséből
+    const ok = Object.entries(r.in).every(([it, n]) => (pool_[it] || []).reduce((a, x) => a + x.qty, 0) >= n);
+    if (ok) for (const [it, n] of Object.entries(r.in)) {
+      let left = n;
+      for (const x of (pool_[it] || []).sort((a, b) => (b.shop === sh) - (a.shop === sh))) {
+        const t = Math.min(left, x.qty); if (!t) continue;
+        x.qty -= t; left -= t;
+        await c.query(`UPDATE game_npc_stock SET qty = qty - $3 WHERE shop = $1 AND item = $2`, [x.shop, it, t]);
+        if (!left) break;
+      }
+    }
+    await stockAdd(c, sh, id, r.out || 1);
+  }
+}
+async function guildRequests(c) {
+  await npcDaily(c);
+  const { rows } = await c.query(`SELECT shop, item, qty FROM game_npc_stock WHERE shop = ANY($1)`, [STOCKED]);
+  return rows.filter(r => ITEMS[r.item] && r.qty < STOCK_LOW(r.item))
+    .map(r => ({ shop: r.shop, item: r.item, have: r.qty, need: STOCK_WANT(r.item) - r.qty, pay: guildPay(r.shop, r.item) }))
+    .sort((a, b) => b.pay * b.need - a.pay * a.need);
+}
+router.get("/npcstock", handle((req, uid) => tx(uid, async c => {
+  const sid = String(req.query.shop || "");
+  if (!STOCKED.includes(sid)) return { stock: null };
+  await npcDaily(c);
+  const { rows } = await c.query(`SELECT item, qty FROM game_npc_stock WHERE shop = $1`, [sid]);
+  return { stock: Object.fromEntries(rows.map(r => [r.item, r.qty])) };
+})));
+router.get("/guildreq", handle((req, uid) => tx(uid, async c => ({ list: await guildRequests(c) }))));
+router.post("/guildreq/deliver", handle((req, uid) => {
+  at(uid, "cehhaz");
+  const sid = String(req.body.shop || ""), item = String(req.body.item || ""), want = Math.max(1, parseInt(req.body.qty) || 1);
+  return tx(uid, async (c, pl) => {
+    const r = (await guildRequests(c)).find(x => x.shop === sid && x.item === item);
+    if (!r) throw err(400, "Erre már nincs kérés.");
+    const { rows: [{ s }] } = await c.query(`SELECT COALESCE(sum(qty), 0)::int s FROM game_items WHERE user_id = $1 AND item = $2`, [uid, item]);
+    const n = Math.min(want, r.need, s);
+    if (n < 1) throw err(400, `Nincs nálad: ${ITEMS[item].name}`);
+    await takeItem(c, uid, item, n);
+    await stockAdd(c, sid, item, n);
+    const gain = r.pay * n;
+    await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, gain]); pl.coins += gain;
+    return { ...(await state(c, pl)), list: await guildRequests(c), msg: `A céh átvette (${ITEMS[item].name} ×${n}) és kifizette: +${moneyText(gain)}` };
+  });
+}));
+/* bérmunka: a műhelyfőnök a te anyagodból készít (★1), darabonként díjért; az anyag 15%-át adóként megtartja (a boltja készletébe) */
+router.post("/commission", handle((req, uid) => {
+  const sid = shopHere(uid), id = String(req.body.recipe || ""), r = RECIPES[id];
+  if (!WORKSHOPS[sid]) throw err(400, "Itt nem vállalnak bérmunkát.");
+  if (!r || r.station !== sid) throw err(400, "Ezt itt nem készítik.");
+  return tx(uid, async (c, pl) => {
+    await npcDaily(c);
+    let N = Infinity;
+    for (const [it, n] of Object.entries(r.in)) {
+      const { rows: [{ s }] } = await c.query(`SELECT COALESCE(sum(qty), 0)::int s FROM game_items WHERE user_id = $1 AND item = $2`, [uid, it]);
+      N = Math.min(N, Math.floor(s / n));
+    }
+    let maxB = 0; while (commissionNeed(maxB + 1) <= N) maxB++;
+    const B = Math.min(maxB, Math.max(1, parseInt(req.body.batches) || maxB));
+    if (B < 1) throw err(400, "Ehhez nincs elég anyagod (az adóval együtt).");
+    const made = B * (r.out || 1), fee = commissionFee(id) * made, used = commissionNeed(B);
+    if (pl.coins < fee) throw err(400, `A munkadíj ${moneyText(fee)}.`);
+    for (const [it, n] of Object.entries(r.in)) { await takeItem(c, uid, it, n * used); if (used > B) await stockAdd(c, sid, it, n * (used - B)); }   // az adó a műhely anyagkészletébe
+    await addItem(c, uid, id, 1, made);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, fee]); pl.coins -= fee;
+    return { ...(await state(c, pl)), msg: `${WORKSHOPS[sid]} elkészítette: ${made}× ${ITEMS[id].name} ★1 (−${moneyText(fee)}; adóként megtartott ${used - B} adag anyagot)` };
   });
 }));
 

@@ -196,6 +196,10 @@ async function act(p, id, a) {
 
 /* ── egy kör ── */
 const alive = arr => arr.filter(f => f.hp > 0 && !f.fled);
+/* Fenyegetettség (aggro): az ellenség inkább azt támadja, aki a legfenyegetőbb. A harcos (tank) alapból sokat gyűjt, a sebzése
+   duplán számít, és védekezve magára vonja a figyelmet; a gyógyító a gyógyítással csak keveset. Körönként 20%-ot felejtenek. */
+const THREAT_BASE = { harcos: 60, vadasz: 15, magus: 12, gyogyito: 8 };
+const threatOf = f => (f.threat ??= THREAT_BASE[f.cls] ?? 12);
 function damage(attacker, target, { stat, pow, el, crit = 0, score = null }) {
   const base = (stat === "mag" ? attacker.mag : attacker.atk) * pow * rand(0.9, 1.1);
   const swing = score == null ? 1 : 0.7 + 0.7 * score / 100;                       // időzített csapás: 0,7–1,4×
@@ -224,14 +228,23 @@ async function resolveRound(b) {
   for (const f of alive(b.party)) if (f.comp) f.pending = mercPlan(b, f); else if (!f.pending) f.pending = { type: "defend", auto: true };
   for (const f of [...b.party, ...b.enemies]) f.defending = false;
   for (const f of alive(b.party)) if (f.pending.type === "defend") f.defending = true;
+  for (const f of b.party) f.taunt = f.cls === "harcos" && f.defending && f.hp > 0;   // védekező harcos: ebben a körben magára vonja a támadásokat
   const order = [...alive(b.party), ...alive(b.enemies)].map(f => ({ f, s: f.spd + rand(0, 3) })).sort((a, c) => c.s - a.s).map(o => o.f);
   for (const f of order) {
     if (f.hp <= 0 || f.fled || !alive(b.enemies).length || !alive(b.party).length) continue;
     const who = fid(f);
     if (f.skip) { f.skip--; events.push({ actor: who, kind: "skip", text: `${f.name} az elszaladó után néz — kimarad ebből a körből!` }); continue; }
     if (f.status.fagyott) { events.push({ actor: who, kind: "frozen", text: `${f.name} meg van fagyva!` }); continue; }
-    if (f.side === "party") await partyAct(b, f, who, events); else enemyAct(b, f, who, events);
+    if (f.side === "party") {
+      const foeHp = b.enemies.reduce((a, e) => a + e.hp, 0), allyHp = b.party.reduce((a, x) => a + x.hp, 0);
+      await partyAct(b, f, who, events);
+      const dealt = foeHp - b.enemies.reduce((a, e) => a + e.hp, 0), healed = Math.max(0, b.party.reduce((a, x) => a + x.hp, 0) - allyHp);
+      f.threat = threatOf(f) + dealt * (f.cls === "harcos" ? 3 : 0.7) + healed * 0.3;
+      if (f.taunt) { f.threat += 100; events.push({ actor: who, kind: "taunt", text: `🛡️ ${f.name} pajzsát döngetve magára vonja a szörnyek figyelmét!` }); }
+      if (f.pending?.skill === "csatakialtas" || f.pending?.skill === "pajzstores") f.threat += 40;
+    } else enemyAct(b, f, who, events);
   }
+  for (const f of b.party) if (f.threat != null) f.threat = Math.max(THREAT_BASE[f.cls] ?? 12, f.threat * 0.8);
   // kör vége: méreg, égés, állapotok fogyása
   for (const f of [...alive(b.party), ...alive(b.enemies)]) {
     for (const [sid, dot] of [["mergezett", 0.07], ["eges", 0.06]]) if (f.status[sid]) {
@@ -328,6 +341,8 @@ function mercPlan(b, f) {
     if (can("aldas") && !allies.some(x => x.status.aldott) && (hurtN >= 2 || (b.boss && b.round === 1))) return { type: "skill", skill: "aldas" };
   }
   if (f.cls === "harcos" && b.round === 1 && can("csatakialtas")) return { type: "skill", skill: "csatakialtas" };
+  // tank: ha egy társa bajban van, védekezve magára vonja a figyelmet
+  if (f.cls === "harcos" && f.hp / f.maxhp > 0.4 && allies.some(x => x !== f && x.hp > 0 && x.hp / x.maxhp < 0.5)) return { type: "defend" };
   const dmg = f.skills.filter(id => ["dmg", "all"].includes(SKILLS[id].kind) && can(id))
     .map(id => { const sk = SKILLS[id], el = sk.el === "race" ? f.el : sk.el; return { id, v: sk.pow * elemMult(el, target.el) * (sk.kind === "all" ? Math.min(2, foes.length * 0.7) : 1) }; })
     .sort((a, c) => c.v - a.v)[0];
@@ -337,7 +352,12 @@ function mercPlan(b, f) {
 const avg = (arr, k) => arr.reduce((s, f) => s + f[k], 0) / Math.max(1, arr.length);
 function enemyAct(b, e, who, events) {
   const targets = alive(b.party);
-  const t = Math.random() < 0.3 ? targets.reduce((m, x) => x.hp / x.maxhp < m.hp / m.maxhp ? x : m) : pick(targets);
+  // fenyegetettség szerint súlyozott választás (15% teljesen véletlen)
+  let t;
+  const taunter = targets.find(x => x.taunt);
+  if (taunter && Math.random() < 0.6) t = taunter;
+  else if (Math.random() < 0.15) t = pick(targets);
+  else { const sum = targets.reduce((a, x) => a + threatOf(x), 0); let r = Math.random() * sum; t = targets.find(x => (r -= threatOf(x)) <= 0) || targets[0]; }
   const magic = e.magic && Math.random() < 0.55;
   // vadász kasztképesség: kitérés (alapból 12%, védekezve 35%)
   if (t.cls === "vadasz" && Math.random() < (t.defending ? 0.35 : 0.12)) {

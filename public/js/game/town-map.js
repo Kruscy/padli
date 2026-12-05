@@ -1,4 +1,4 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261205y";
+import { buildDepth } from "./dungeon-gen.js?v=20261205z";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -259,7 +259,7 @@ MAPS.cehhaz = makeHall("cehhaz", { w: 21, h: 13, wall: "green", floor: "green", 
   npcs: [{ id: "cehasszisztens", name: "Ilka, a céh titkára", x: 10, y: 2, dir: "down", sprite: "Woman", color: "#0f766e", talk: "cehasszisztens" },
          merc("brokk", "Brokk", 3, 5, "down"), merc("liora", "Liora", 7, 5, "down"), merc("kael", "Kael", 12, 5, "down"),
          merc("vira", "Vira", 17, 5, "down"), merc("morgana", "Morgana", 4, 9, "right"), merc("drakos", "Drakos", 16, 9, "left")],
-  spots: [{ x: 4, y: 2, action: "bounties", label: "🗡️ Szörnytábla" }, { x: 15, y: 3, action: "orders", label: "📜 Megbízások" }],
+  spots: [{ x: 4, y: 2, action: "bounties", label: "🗡️ Szörnytábla" }, { x: 15, y: 3, action: "orders", label: "📜 Megbízások" }, { x: 6, y: 3, action: "guildreq", label: "🏪 Bolti kérések" }],
   portals: [{ x: 19, y: 1, to: { map: "cehhaz2", x: 10, y: 1, dir: "left" } }] });
 MAPS.cehhaz.name = "Céhház";
 /* Emelet: a Céhmester irodája — különleges megbízások */

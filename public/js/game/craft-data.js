@@ -244,3 +244,23 @@ export function qualityOf(scores) {
 export const STAGE_NAMES = { heat: "Hevítés", hammer: "Kalapálás", quench: "Edzés", grind: "Őrlés", dry: "Szárítás", mix: "Keverés", distill: "Lepárlás",
   chop: "Szeletelés", fry: "Sütés serpenyőben", cook: "Főzés", bake: "Sütés a kemencében", knead: "Dagasztás",
   saw: "Fűrészelés", plane: "Gyalulás", sand: "Csiszolás", sneak: "Lopakodás", trap: "Csapda", strike: "Csapás" };
+
+/* ── Városi gazdaság (12-05): a boltoknak készlete van ──
+   - A boltok csak a készletükből árulnak; amit eladsz nekik, az a készletüket tölti.
+   - Ha valamiből kevés van, a bolt kérést tesz ki a Céhházban; a céh jól fizet a teljesítésért.
+   - A műhelyfőnökök (Kovács, Bájitalos, Asztalos) naponta minden receptjükből 1-et elkészítenek a város anyagkészletéből,
+     és pénzért bérmunkát vállalnak: a nálad lévő anyagból elkészítik, amit kérsz, az anyag 15%-át adóként megtartják.
+   - Amit a kalandozók a kazamatában/erdőben gyűjtenek, azt nem hozza senki más; a többi (liszt, üvegcse…) naponta érkezik. */
+export const STOCKED = ["kovacsmuhely", "bajitalbolt", "piac", "asztalos"];
+export const WORKSHOPS = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", asztalos: "Asztalos" };
+export const COMMISSION_TAX = 0.15;
+export const GATHERED = new Set(["vaserc", "rezerc", "szen", "fa", "gomba", "csalan", "levendula", "ametiszt", "kamilla", "csipkebogyo"]);
+export const isMade = item => !!RECIPES[item];
+export const shopItems = shopId => [...new Set([...SHOPS[shopId].buy, ...(WORKSHOPS[shopId] ? Object.keys(RECIPES).filter(id => RECIPES[id].station === shopId) : [])])];
+export const STOCK_BASE = item => isMade(item) ? 3 : 12;     // kezdőkészlet
+export const STOCK_LOW  = item => isMade(item) ? 1 : 4;      // ez alatt kér a céhtől
+export const STOCK_WANT = item => isMade(item) ? 4 : 15;     // eddig kér
+export const commissionFee = item => Math.max(2, Math.round(ITEMS[item].value * 0.25));   // darabonként
+export const guildPay = (shopId, item) => Math.max(2, Math.round(buyPrice(shopId, item) * 0.9));
+/* B adagot kapsz; ehhez B + ceil(0,15·B) adag anyag kell */
+export const commissionNeed = B => B + Math.ceil(B * COMMISSION_TAX);

@@ -198,6 +198,7 @@ export const DIALOGS = {
         { label: "📜 Megbízási tábla", action: "orders" },
         { label: "🗡️ Szörnyvadász-tábla", action: "bounties" },
         { label: "🤝 Kalandorokat bérelnék", action: "merc:brokk" },
+        { label: "🏪 Bolti kérések", action: "guildreq" },
         { label: "Hogyan működik?", next: "munka" },
         { label: "Mi van a Céhház mögött?", next: "titok" },
         { label: "Majd visszajövök.", next: "pa" },
