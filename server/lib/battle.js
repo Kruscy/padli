@@ -112,7 +112,8 @@ function view(b, events = []) {
   return { t: "g:b_state", id: b.id, round: b.round, phase: b.phase, deadline: b.deadline, boss: b.boss, map: b.map,
            party: b.party.map(fighterView), enemies: b.enemies.map(fighterView), events, result: b.result || null };
 }
-const broadcast = (b, events) => { const v = view(b, events); for (const f of b.party) sendToUser(f.uid, v); };
+// játékosonként egyszer (a felbérelt társak a gazdájuk azonosítóját viselik — különben annyiszor futna le az animáció, ahány társ van)
+const broadcast = (b, events) => { const v = view(b, events); for (const uid of new Set(b.party.map(f => f.uid))) sendToUser(uid, v); };
 
 /* ── harc indítása / csatlakozás ── */
 async function start(p, mobId) {
