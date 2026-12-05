@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261207f";
-import { DIALOGS } from "./dialogs.js?v=20261207f";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261207f";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261207f";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261207f";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261207f";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP } from "./combat-data.js?v=20261207f";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261207h";
+import { DIALOGS } from "./dialogs.js?v=20261207h";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261207h";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261207h";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261207h";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261207h";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP } from "./combat-data.js?v=20261207h";
 /* a Rejtélyes kalandor vadászatai: amelyik szörnyre épp vadászol (1. szakasz), az ott lapul a búvóhelyén */
 const activeHunts = () => HUNTS.filter(h => gameState()?.quests?.[h.id]?.stage === 1).map(h => ({ h, lair: MAPS[HUNT_MAP]?.lairs?.[h.lair] })).filter(x => x.lair);
 
@@ -788,6 +788,12 @@ function render(now) {
     list.push({ base: pos[1] + .01, x: pos[0], y: pos[1], sprite: "Child", dir, name: "🧒 Kicsi segéd", npc: { name: "Kicsi segéd" },
                 frame: moving ? Math.floor(now / 140) % 2 : (t >= 1500 && t < 5000 ? Math.floor(now / 250) % 2 : 0), bubble });
   }
+  // a víztorony: ha a tiéd elromlott, sötét-rozsdás, megrepedt változat (csak te látod így)
+  const tw = curId === "tanya" && farmState(), towerDeco = tw?.tower && tw.tower_broken && cur.deco?.find(d => d.label === "Víztorony");
+  if (towerDeco) {
+    const key = brokenTower(towerDeco.s);
+    if (key) dyn.push({ img: key, s: [0, 0, towerDeco.s[2], towerDeco.s[3]], x: towerDeco.x * T, y: towerDeco.y * T, base: towerDeco.y + towerDeco.h - 1 + .001 });
+  }
   // a segéd (pl. Zsófi) a saját boltodban: ott áll a polcok előtt, és mutatja, min dolgozik
   const hp = curId.startsWith("shop:") && gameState()?.helper;
   if (hp && new Date(hp.hired_until) > new Date()) {
@@ -839,7 +845,7 @@ function render(now) {
       const o = c.obj;
       if (!IMG[o.img]) continue;
       ctx.drawImage(IMG[o.img], o.s[0], o.s[1], o.s[2], o.s[3], Math.round(o.x * S - camX), Math.round(o.y * S - camY), (o.dw || o.s[2]) * S, (o.dh || o.s[3]) * S);
-      if (o.label) tags.push({ house: true, text: o.label, cx: (o.x + o.lw * T / 2) * S - camX, y: o.y * S - camY });
+      if (o.label) tags.push({ house: true, text: o.label === "Víztorony" && towerDeco ? "🔧 Víztorony — elromlott!" : o.label, cx: (o.x + o.lw * T / 2) * S - camX, y: o.y * S - camY });
       continue;
     }
     const X = Math.round(c.x * T * S - camX), Y = Math.round(c.y * T * S - camY);
@@ -867,6 +873,11 @@ function render(now) {
     gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(5,3,8,.82)");
     ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
   }
+  if (towerDeco) {   // csöpög a víz a megrepedt tartályból
+    const bx = (towerDeco.x + 1.5) * T * S - camX, by = (towerDeco.y + 2.2) * T * S - camY;
+    ctx.fillStyle = "rgba(96,165,250,.85)";
+    for (let i = 0; i < 3; i++) { const t = ((now / 900) + i / 3) % 1; ctx.beginPath(); ctx.arc(bx + (i - 1) * 5 * S, by + t * 2.2 * T * S, 1.3 * S, 0, 7); ctx.fill(); }
+  }
   // feliratok mindig felül
   const fs = Math.round(5 * S);
   ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = "center";
@@ -875,7 +886,7 @@ function render(now) {
     if (cur.kind === "dungeon" && vis && !explHas(curId, sp.y * cur.w + sp.x)) continue;
     const cx = (sp.x + .5) * T * S - camX, y = sp.y * T * S - camY + Math.sin(now / 300) * S;
     const w = ctx.measureText(sp.label).width + fs;
-    ctx.fillStyle = "rgba(124,58,237,.85)"; ctx.fillRect(cx - w / 2, y - fs * .2, w, fs * 1.4);
+    ctx.fillStyle = "rgba(124,58,237,.85)"; rrect(cx - w / 2, y - fs * .2, w, fs * 1.4);
     ctx.fillStyle = "#fff"; ctx.fillText(sp.label, cx, y + fs * .9);
     if (!sp.board) ctx.strokeStyle = "rgba(250,204,21,.7)", ctx.lineWidth = S, ctx.strokeRect(sp.x * T * S - camX + S, sp.y * T * S - camY + fs * 1.4, (T - 2) * S, (T - 2) * S - fs * 1.4);
   }
@@ -890,11 +901,11 @@ function render(now) {
     } else if (t >= D && !purse.shown) { purse.shown = true; toast(`💰 A Fogadós utánad dobta az erszényt: +${purse.amount} bronz!`); loadState(); }
     if (t > 2200) purse = null;
   }
-  if (placing) { ctx.fillStyle = "rgba(0,0,0,.6)"; const msg = "🛋️ Koppints a padlóra, ahová a bútor kerüljön"; const w = ctx.measureText(msg).width + fs * 2; ctx.fillRect(W / 2 - w / 2, fs * 8, w, fs * 2); ctx.fillStyle = "#fde68a"; ctx.fillText(msg, W / 2, fs * 9.4); }
+  if (placing) { ctx.fillStyle = "rgba(0,0,0,.6)"; const msg = "🛋️ Koppints a padlóra, ahová a bútor kerüljön"; const w = ctx.measureText(msg).width + fs * 2; rrect(W / 2 - w / 2, fs * 8, w, fs * 2); ctx.fillStyle = "#fde68a"; ctx.fillText(msg, W / 2, fs * 9.4); }
   for (const t of tags) {
     if (t.house) {
       const w = ctx.measureText(t.text).width + fs;
-      ctx.fillStyle = "rgba(59,36,22,.85)"; ctx.fillRect(t.cx - w / 2, t.y - fs * 1.5, w, fs * 1.35);
+      ctx.fillStyle = "rgba(59,36,22,.85)"; rrect(t.cx - w / 2, t.y - fs * 1.5, w, fs * 1.35);
       ctx.fillStyle = "#fde68a"; ctx.fillText(t.text, t.cx, t.y - fs * .45);
       continue;
     }
@@ -903,10 +914,34 @@ function render(now) {
     const label = c.npc ? `💬 ${c.name}` : c.name;
     const tw = ctx.measureText(label).width + fs;
     ctx.fillStyle = c.mine ? "rgba(124,58,237,.85)" : c.npc ? "rgba(180,83,9,.85)" : "rgba(0,0,0,.55)";
-    ctx.fillRect(t.cx - tw / 2, t.y - fs * 1.6, tw, fs * 1.4);
+    rrect(t.cx - tw / 2, t.y - fs * 1.6, tw, fs * 1.4);
     ctx.fillStyle = "#fff"; ctx.fillText(label, t.cx, t.y - fs * .5);
     if (c.bubble) drawBubble(t.cx, t.y - fs * 2, c.bubble, fs);
   }
+}
+/* az elromlott víztorony képe: elszürkült, rozsdás, repedésekkel (egyszer festjük meg) */
+function brokenTower(s) {
+  const key = `broken:${s.join(",")}`;
+  if (IMG[key]) return key;
+  if (!IMG.TilesetHouse) return null;
+  const c = document.createElement("canvas"); c.width = s[2]; c.height = s[3];
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
+  g.filter = "grayscale(.55) sepia(.7) brightness(.62) contrast(1.1)";
+  g.drawImage(IMG.TilesetHouse, s[0], s[1], s[2], s[3], 0, 0, s[2], s[3]);
+  g.filter = "none";
+  g.strokeStyle = "#1c1917"; g.lineWidth = 1;
+  for (const [x0, y0, pts] of [[14, 8, [[17, 14], [15, 19], [19, 26]]], [32, 12, [[30, 18], [33, 23]]], [22, 30, [[25, 34], [23, 39], [27, 44]]]]) {
+    g.beginPath(); g.moveTo(x0, y0); for (const [x, y] of pts) g.lineTo(x, y); g.stroke();
+  }
+  g.fillStyle = "rgba(120,53,15,.55)"; g.fillRect(9, 36, 30, 3);   // rozsdacsík
+  IMG[key] = c; return key;
+}
+/* lekerekített címke-háttér (12-05: a nevek mögötti dobozok ne legyenek szögletesek) */
+function rrect(x, y, w, h, r = h * 0.45) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else { ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); }
+  ctx.fill();
 }
 function drawBubble(cx, bottom, text, fs) {
   const maxW = fs * 18, words = text.split(" "), lines = [];

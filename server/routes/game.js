@@ -1661,7 +1661,7 @@ async function harvestBed(c, pl, f, b, t, gear, auto) {
   const seed = CROPS[b.crop].seed;
   let replanted = false;
   if (f.replant && CROPS[b.crop].lvl <= levelOf(pl.farm_xp) && pl.coins >= seed) {
-    const g = cropMinutes(b.crop, { can: gear.can, tower: f.tower }) * (auto ? WORKER_SLOW : 1);   // a béres lassabban gondozza (12-05)
+    const g = cropMinutes(b.crop, { can: gear.can, tower: f.tower && !f.tower_broken }) * (auto ? WORKER_SLOW : 1);   // a béres lassabban gondozza (12-05)
     await c.query(`UPDATE game_farm_beds SET planted_at = $3, grow_min = $4 WHERE user_id = $1 AND bed = $2`, [pl.user_id, b.bed, new Date(t), g]);
     await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [pl.user_id, seed]);
     pl.coins -= seed; b.planted_at = new Date(t); b.grow_min = g; replanted = true;
@@ -1688,11 +1688,26 @@ async function farmTick(c, pl) {
     await c.query(`UPDATE game_farms SET log = $2 WHERE user_id = $1`, [pl.user_id, JSON.stringify(f.log)]);
   }
 }
+/* a víztorony néha elromlik (óránként 8% eséllyel, amíg a bérlet él); javításig nem gyorsít */
+const TOWER_REPAIR = { fee: 60, in: { vasrud: 2, deszka: 2 } };
+async function towerWear(c, uid) {
+  const { rows: [f] } = await c.query(`SELECT tower, tower_broken, tower_check_at, rented_until, log FROM game_farms WHERE user_id = $1 FOR UPDATE`, [uid]);
+  if (!f?.tower || f.tower_broken) return;
+  const last = f.tower_check_at ? +new Date(f.tower_check_at) : Date.now(), end = Math.min(Date.now(), +new Date(f.rented_until));
+  const hours = Math.floor((end - last) / 3600e3);
+  if (!f.tower_check_at) { await c.query(`UPDATE game_farms SET tower_check_at = now() WHERE user_id = $1`, [uid]); return; }
+  if (hours < 1) return;
+  let broke = false;
+  for (let i = 0; i < Math.min(hours, 48) && !broke; i++) broke = Math.random() < 0.08;
+  const log = broke ? [{ at: new Date(), text: "💧💥 Elromlott a víztorony! Javításig nem gyorsítja a növekedést." }, ...(Array.isArray(f.log) ? f.log : [])].slice(0, 15) : f.log;
+  await c.query(`UPDATE game_farms SET tower_check_at = $2, tower_broken = $3, log = $4 WHERE user_id = $1`, [uid, new Date(last + hours * 3600e3), broke, JSON.stringify(log)]);
+}
 async function farmView(c, pl) {
-  const { rows: [f] } = await c.query(`SELECT rented_until, worker_until, tower, replant, log FROM game_farms WHERE user_id = $1`, [pl.user_id]);
+  await towerWear(c, pl.user_id);
+  const { rows: [f] } = await c.query(`SELECT rented_until, worker_until, tower, tower_broken, replant, log FROM game_farms WHERE user_id = $1`, [pl.user_id]);
   if (!f) return null;
   const { rows: beds } = await c.query(`SELECT bed, crop, planted_at, grow_min FROM game_farm_beds WHERE user_id = $1 ORDER BY bed`, [pl.user_id]);
-  return { ...f, beds, plots: farmBeds(levelOf(pl.farm_xp || 0)) };
+  return { ...f, beds, plots: farmBeds(levelOf(pl.farm_xp || 0)), towerRepair: TOWER_REPAIR };
 }
 const atFarm = uid => at(uid, "tanya");
 async function farmOf(c, uid) {
@@ -1721,13 +1736,15 @@ router.post("/farm/plant", handle((req, uid) => {
     if (C.lvl > L) throw err(400, `Ehhez ${C.lvl}. szintű Gazdálkodás kell.`);
     const { rows: used } = await c.query(`SELECT bed FROM game_farm_beds WHERE user_id = $1`, [uid]);
     const taken = new Set(used.map(r => r.bed)), N = farmBeds(L);
-    const targets = all ? [...Array(N).keys()].filter(i => !taken.has(i)) : [one];
+    const free = [...Array(N).keys()].filter(i => !taken.has(i));
+    const cnt = Math.max(1, Math.min(N, parseInt(req.body.count) || 1));
+    const targets = all ? free : [one, ...free.filter(i => i > one), ...free.filter(i => i < one)].slice(0, cnt);   // a koppintott ágyástól előre haladva ennyi üres ágyásba
     if (!all && (one < 0 || one >= N)) throw err(400, `Ez az ágyás még nem a tiéd (most ${N} ágyásod van; szintenként több jár).`);
-    if (!all && taken.has(one)) throw err(400, "Ebben már nő valami.");
+    if (!all && taken.has(one)) throw err(400, "Ebben már nő valami — előbb gyomláld ki.");
     if (!targets.length) throw err(400, "Nincs üres ágyásod.");
     const k = Math.min(targets.length, Math.floor(pl.coins / C.seed));
     if (k < 1) throw err(400, `A vetőmag ${moneyText(C.seed)}.`);
-    const g = cropMinutes(crop, { can: await hasItem(c, uid, "locsolo"), tower: f.tower });
+    const g = cropMinutes(crop, { can: await hasItem(c, uid, "locsolo"), tower: f.tower && !f.tower_broken });
     for (const i of targets.slice(0, k)) await c.query(`INSERT INTO game_farm_beds (user_id, bed, crop, planted_at, grow_min) VALUES ($1,$2,$3,now(),$4)`, [uid, i, crop, g]);
     await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, C.seed * k]); pl.coins -= C.seed * k;
     return { ...(await state(c, pl)), msg: `🌱 Elvetve: ${ITEMS[crop].name} × ${k} ágyás (−${moneyText(C.seed * k)}) · ${Math.round(g)} perc múlva érik.` };
@@ -1781,6 +1798,18 @@ router.post("/farm/worker", handle((req, uid) => {
     return { ...(await state(c, pl)), msg: `👨‍🌾 Feri, a béres még ${days} napig gondozza a földedet: arat és újravet, akkor is, ha nem vagy itt.` };
   });
 }));
+router.post("/farm/tower/repair", handle((req, uid) => {
+  atFarm(uid);
+  return tx(uid, async (c, pl) => {
+    const f = await farmOf(c, uid);
+    if (!f.tower || !f.tower_broken) throw err(400, "A víztorony rendben van.");
+    if (pl.coins < TOWER_REPAIR.fee) throw err(400, `A javítás díja ${moneyText(TOWER_REPAIR.fee)}.`);
+    for (const [it, n] of Object.entries(TOWER_REPAIR.in)) await takeItem(c, uid, it, n);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, TOWER_REPAIR.fee]); pl.coins -= TOWER_REPAIR.fee;
+    await c.query(`UPDATE game_farms SET tower_broken = false, tower_check_at = now() WHERE user_id = $1`, [uid]);
+    return { ...(await state(c, pl)), msg: "🔧 Megjavítottad a víztornyot: újra csobog a víz, és minden gyorsabban nő (a következő vetéstől)." };
+  });
+}));
 router.post("/farm/tower", handle((req, uid) => {
   atFarm(uid);
   return tx(uid, async (c, pl) => {
@@ -1790,7 +1819,7 @@ router.post("/farm/tower", handle((req, uid) => {
     if (pl.coins < FARM_TOWER.fee) throw err(400, `Az építés díja ${moneyText(FARM_TOWER.fee)}.`);
     for (const [it, n] of Object.entries(FARM_TOWER.in)) await takeItem(c, uid, it, n);
     await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, FARM_TOWER.fee]); pl.coins -= FARM_TOWER.fee;
-    await c.query(`UPDATE game_farms SET tower = true WHERE user_id = $1`, [uid]);
+    await c.query(`UPDATE game_farms SET tower = true, tower_broken = false, tower_check_at = now() WHERE user_id = $1`, [uid]);
     return { ...(await state(c, pl)), msg: "💧 Felépült a víztorony! Mostantól minden 25%-kal gyorsabban nő (a következő vetéstől)." };
   });
 }));
