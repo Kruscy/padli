@@ -21,7 +21,7 @@ const QUEST_MOBS = { "q:fenevad": { id: "q:fenevad", map: "town", x: FENEVAD.x, 
 /* a Rejtélyes kalandor vadászatai: a Mélykazamata 1. szintjének zsákutcáiban */
 for (const h of HUNTS) {
   const l = MAPS[HUNT_MAP]?.lairs?.[h.lair]; if (!l) continue;
-  QUEST_MOBS[`q:${h.id}`] = { id: `q:${h.id}`, map: HUNT_MAP, x: l.x, y: l.y, pack: h.pack, boss: true, quest: h.id, stage: 1, winStage: 2, cooldown: 2 * 60e3,
+  QUEST_MOBS[`q:${h.id}`] = { id: `q:${h.id}`, map: HUNT_MAP, x: l.x, y: l.y, pack: h.pack, boss: true, hunt: true, quest: h.id, stage: 1, winStage: 2, cooldown: 2 * 60e3,
     intro: `${ENEMIES[h.foe].name} felbőszülten rád támad!`, escaped: `${ENEMIES[h.foe].name} visszahúzódott a sötétbe. Várj egy kicsit, és próbáld újra!` };
 }
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -106,7 +106,8 @@ async function loadMercs(owner) {
   });
 }
 /* 12-05: a harc túl egyoldalú volt (7. szinten minden egy ütés) → a sima szörnyek 2,5×, a főellenségek 1,6× életerőt kapnak, és 20%-kal nagyobbat ütnek */
-const HP_MULT = e => e.quest ? 1 : e.boss ? 1.6 : 2.5, HIT_MULT = e => e.quest ? 1 : 1.2;
+/* a kalandor vadászatainak szörnyei (hunt) mini-főellenségek: 3× életerő, 35%-kal nagyobb ütés (12-05: a Mocsárkirály gyengébb volt egy denevérnél) */
+const HP_MULT = e => e.hunt ? 3 : e.quest ? 1 : e.boss ? 1.6 : 2.5, HIT_MULT = e => e.hunt ? 1.35 : e.quest ? 1 : 1.2;
 function makeEnemy(kind, i, scale = 1) {
   const e = ENEMIES[kind], sc = v => Math.round(v * scale);   // a mélyebb szinteken erősebbek
   const hp = Math.round(sc(e.hp) * HP_MULT(e));
@@ -117,7 +118,7 @@ function makeEnemy(kind, i, scale = 1) {
 /* 12-05: a szörnyek a csapat méretéhez igazodnak (a bérelt társak is számítanak): fős többletenként +60% életerő, +10% ütés.
    Csak az 1. körben változhat (csatlakozni is csak akkor lehet), így a sérült szörny nem gyógyul meg. */
 function partyScale(b) {
-  if (b.mob?.quest) return;
+  if (b.mob?.quest && !b.mob.hunt) return;   // a fenevad egyedül vívott párbaj; a vadászatok a csapathoz igazodnak
   const n = Math.max(1, b.party.filter(f => !f.fled).length), hm = 1 + 0.6 * (n - 1), am = 1 + 0.1 * (n - 1);
   for (const e of b.enemies) {
     e.base ??= { maxhp: e.maxhp, atk: e.atk, mag: e.mag };
@@ -196,6 +197,7 @@ async function startQuest(p, mob) {
   const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: true, solo: true, round: 1, phase: "choose",
               party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i)), deadline: Date.now() + ROUND_MS, log: [] };
   b.t0 = Date.now(); for (const f of b.party) f.hp0 = f.hp;
+  partyScale(b);
   battles.set(b.id, b);
   p.inBattle = b.id;
   schedule(b);
