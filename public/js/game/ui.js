@@ -1,10 +1,10 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q } from "./craft-data.js?v=20261206r";
-import { runStages } from "./minigames.js?v=20261206r";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS } from "./combat-data.js?v=20261206r";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206r";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q } from "./craft-data.js?v=20261206t";
+import { runStages } from "./minigames.js?v=20261206t";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS } from "./combat-data.js?v=20261206t";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206t";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -92,7 +92,7 @@ export function itemInfo(id) {
   if (b?.mana) out.push(`🔷 Mana: a teljes manád ${Math.round(b.mana * 100)}%-át tölti vissza — harcban és harcon kívül is.`);
   if (b?.status) out.push(`${STATUS[b.status].emoji} Harcban: ${STATUS[b.status].name} ${b.turns} körig — ${STATUS_DESC[b.status] || ""}.`);
   if (it.food) out.push(`🍽️ Étel: ${it.food} percig jóllakott leszel, addig +20% tapasztalatot kapsz (csillagonként +25% idő).`);
-  if (it.energy) out.push(`⚡ +${it.energy} energia a tanyai munkákhoz (Gyuri gazda a kalandozók felesleges erejéből főzeti).`);
+  if (it.energy) out.push(`⚡ +${it.energy} energia Gyuri gazda tanyáján a munkákhoz (nem mana!)${id === "gazdaero" ? " — a kalandozók felesleges erejéből főzik" : ""}.`);
   const toolFor = [...new Set(Object.entries(WORKS).filter(([, w]) => w.tool === id && !w.need).map(([k, w]) => ITEMS[w.item || k].name))];
   const needFor = [...new Set(Object.entries(WORKS).filter(([, w]) => w.tool === id && w.need).map(([k, w]) => ITEMS[w.item || k].name))];
   if (toolFor.length) out.push(`🔧 Gyűjtőszerszám a tanyán: ha nálad van, +1 termést ad — ${toolFor.join(", ")}.`);
@@ -1045,7 +1045,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206r").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206r").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206t").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206t").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

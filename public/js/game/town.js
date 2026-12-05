@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206r";
-import { DIALOGS } from "./dialogs.js?v=20261206r";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261206r";
-import { FURNITURE, ITEMS } from "./craft-data.js?v=20261206r";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206r";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206r";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206r";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206t";
+import { DIALOGS } from "./dialogs.js?v=20261206t";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261206t";
+import { FURNITURE, ITEMS } from "./craft-data.js?v=20261206t";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206t";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206t";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206t";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -150,6 +150,23 @@ function buildRoom(g, OBJECTS, room) {
   }
   if (room.exit) g.drawImage(IMG.TilesetElement, 96, 160, 16, 16, ex * T, (ey - 1) * T, T, T);   // lábtörlő a kijárat előtt
   for (const [x, y, sp, walk, src] of room.items) OBJECTS.push({ img: src === "h" ? "TilesetHouse" : src === "b" ? "TilesetBed" : src === "n" ? "TilesetBoards" : "TilesetElement", s: sp, x: x * T, y: y * T, base: walk ? y - 0.5 : y + sp[3] / 16 - 1 });
+}
+
+/* Színszűrős tárgyikon (pl. búza): egyszer előre megfestjük egy kis vászonra — a képkockánkénti ctx.filter nagyon lassú */
+function tinted(src, filter) {
+  const key = `t:${src}|${filter || ""}`;
+  if (key in IMG) return key;
+  IMG[key] = null;
+  const base = () => {
+    const im = IMG[src]; if (!im) return false;
+    const c = document.createElement("canvas"); c.width = 16; c.height = 16;
+    const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
+    if (filter) g.filter = filter;
+    g.drawImage(im, 0, 0, im.width, im.height, 0, 0, 16, 16);
+    IMG[key] = c; return true;
+  };
+  if (!base()) { if (!(src in IMG)) { IMG[src] = null; loadImg(src, `${A}${src.slice(2)}`).then(base); } else setTimeout(() => { delete IMG[key]; }, 500); }
+  return key;
 }
 
 /* ── Alak: 16×16-os kockák a karakterlapon; oszlop = irány, sor = járás-fázis (0–3) ── */
@@ -721,10 +738,10 @@ function render(now) {
       const b = live && f.beds.find(x => x.bed === i);
       if (!b) return;
       const prog = 1 - (new Date(b.planted_at).getTime() + b.grow_min * 60e3 - Date.now()) / (b.grow_min * 60e3);
-      if (prog >= 1) dyn.push({ img: "i:items/" + ITEMS[b.crop].icon, s: [0, 0, 16, 16], x: bd.x * T, y: bd.y * T - 2, base: bd.y, filter: ITEMS[b.crop].filter, bob: true });
+      if (prog >= 1) { const key = tinted("i:items/" + ITEMS[b.crop].icon, ITEMS[b.crop].filter); dyn.push({ img: key, s: [0, 0, 16, 16], x: bd.x * T, y: bd.y * T - 2, base: bd.y }); }
       else dyn.push({ img: "TilesetNature", s: prog < 0.4 ? [208, 176, 16, 16] : prog < 0.75 ? [48, 160, 16, 16] : [128, 176, 16, 16], x: bd.x * T, y: bd.y * T, base: bd.y });
     });
-    for (const o of dyn) if (o.img.startsWith("i:") && !(o.img in IMG)) { IMG[o.img] = null; loadImg(o.img, `${A}${o.img.slice(2)}`); }
+
   }
   // a segéd (pl. Zsófi) a saját boltodban: ott áll a polcok előtt, és mutatja, min dolgozik
   const hp = curId.startsWith("shop:") && gameState()?.helper;
@@ -771,9 +788,7 @@ function render(now) {
     if (c.obj) {
       const o = c.obj;
       if (!IMG[o.img]) continue;
-      if (o.filter) ctx.filter = o.filter;
-      ctx.drawImage(IMG[o.img], o.s[0], o.s[1], o.s[2], o.s[3], Math.round(o.x * S - camX), Math.round((o.y + (o.bob ? Math.sin(now / 350 + o.x) * 1.2 : 0)) * S - camY), (o.dw || o.s[2]) * S, (o.dh || o.s[3]) * S);
-      if (o.filter) ctx.filter = "none";
+      ctx.drawImage(IMG[o.img], o.s[0], o.s[1], o.s[2], o.s[3], Math.round(o.x * S - camX), Math.round(o.y * S - camY), (o.dw || o.s[2]) * S, (o.dh || o.s[3]) * S);
       if (o.label) tags.push({ house: true, text: o.label, cx: (o.x + o.lw * T / 2) * S - camX, y: o.y * S - camY });
       continue;
     }

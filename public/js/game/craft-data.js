@@ -43,7 +43,8 @@ export const ITEMS = {
   levendulaparlat:   { name: "Levendulapárlat",   icon: "pot-water.png", filter: "hue-rotate(60deg) saturate(2)", value: 14 },
   // ── bájitalok
   gyogyital:    { name: "Gyógyital",            icon: "pot-life.png", value: 26 },
-  energiaital:  { name: "Energiaital",          icon: "pot-milk.png", filter: "sepia(1) saturate(5) hue-rotate(5deg)", value: 28 },
+  energiaital:  { name: "Energiaital",          icon: "pot-milk.png", filter: "sepia(1) saturate(5) hue-rotate(5deg)", value: 24, energy: 30 },   // 12-05: a tanyai munkákhoz (⚡)
+  manaital:     { name: "Manaital",             icon: "pot-water.png", filter: "hue-rotate(15deg) saturate(2.4) brightness(1.1)", value: 28 },   // varázsláshoz (MP)
   erosito:      { name: "Erősítő főzet",        icon: "pot-life.png", filter: "hue-rotate(100deg)", value: 32 },
   tisztanlatas: { name: "Tisztánlátás főzete",  icon: "pot-water.png", filter: "hue-rotate(200deg) saturate(2)", value: 45 },
   szerencse:    { name: "Szerencsefőzet",       icon: "pot-milk.png", filter: "sepia(1) saturate(6) hue-rotate(30deg)", value: 70 },
@@ -132,8 +133,10 @@ export const RECIPES = {
   // ── Bájitalbolt: főzetek (keverés célaránnyal)
   gyogyital:    { station: "bajitalbolt", in: { szaritott_kamilla: 2, forrasviz: 1, uvegcse: 1 }, out: 1, stages: ["mix"],
                   mix: { szaritott_kamilla: 2, forrasviz: 1 }, lvl: 1, xp: 8 },
-  energiaital:  { station: "bajitalbolt", in: { orolt_csipke: 2, mez: 1, uvegcse: 1 }, out: 1, stages: ["mix"],
+  manaital:     { station: "bajitalbolt", in: { orolt_csipke: 2, mez: 1, uvegcse: 1 }, out: 1, stages: ["mix"],
                   mix: { orolt_csipke: 3, mez: 1 }, lvl: 2, xp: 9 },
+  energiaital:  { station: "bajitalbolt", in: { szaritott_kamilla: 1, mez: 1, forrasviz: 1, uvegcse: 1 }, out: 1, stages: ["mix"],
+                  mix: { szaritott_kamilla: 1, mez: 1, forrasviz: 2 }, lvl: 2, xp: 8 },
   erosito:      { station: "bajitalbolt", in: { szaritott_csalan: 2, orolt_csipke: 1, forrasviz: 1, uvegcse: 1 }, out: 1, stages: ["grind", "mix"],
                   mix: { szaritott_csalan: 2, orolt_csipke: 1, forrasviz: 2 }, lvl: 2, xp: 11 },
   tisztanlatas: { station: "bajitalbolt", in: { levendulaparlat: 1, szaritott_kamilla: 1, uvegcse: 1 }, out: 1, stages: ["mix", "distill"],
@@ -216,7 +219,7 @@ export function moneyText(n) {
 export const SHOPS = {
   // kezdő felszerelés is (★-os, a boltban vett kész áru); jobbat kovácsolással lehet szerezni
   kovacsmuhely: { npc: "kovacs", buy: ["vaserc", "rezerc", "szen", "fa", "kes", "kard", "balta", "pajzs"], markup: 1.4, takes: ["smith"] },
-  bajitalbolt:  { npc: "bajitalos", buy: ["levendula", "csalan", "mez", "forrasviz", "uvegcse", "kamilla", "csipkebogyo", "gyogyital", "energiaital", "gazdaero"], markup: 1.6, takes: ["alch"] },
+  bajitalbolt:  { npc: "bajitalos", buy: ["levendula", "csalan", "mez", "forrasviz", "uvegcse", "kamilla", "csipkebogyo", "gyogyital", "manaital", "energiaital", "gazdaero"], markup: 1.6, takes: ["alch"] },
   piac:         { npc: "arus", buy: ["liszt", "tojas", "tej", "hagyma", "paprika", "paradicsom", "krumpli", "hus", "kolbasz", "gomba", "alma", "cukor", "kenyer"], markup: 1.5, takes: ["cook"] },
   asztalos:     { npc: "asztalos", buy: ["fa", "deszka", "szog"], markup: 1.3, takes: ["wood"] },
   titkosbolt:   { npc: "arnyarus", buy: ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "szerencse", "tisztanlatas"], markup: 1.2, takes: ["trophy", "rare"] },
@@ -240,13 +243,13 @@ export const GIVERS = {
   pek:           { name: "Pék néni",      sprite: "OldWoman",  wants: ["vodor", "szog", "kes", "energiaital", "gyogyital", "kenyer", "zsamoly"] },
   fogados:       { name: "Fogadós",       sprite: "Monk",      wants: ["ust", "kes", "vodor", "gyogyital", "energiaital", "gulyas", "lecso", "szek", "asztal", "hosszuasztal"] },
   konyvtaros:    { name: "Könyvtáros",    sprite: "Master",    wants: ["kulcs", "szog", "tisztanlatas", "locsolo", "konyvespolc", "polc", "almaspite"] },
-  forditomester: { name: "Fordítómester", sprite: "OldMan2",   wants: ["energiaital", "kulcs", "tisztanlatas", "kes", "palacsinta", "szek"] },
+  forditomester: { name: "Fordítómester", sprite: "OldMan2",   wants: ["manaital", "kulcs", "tisztanlatas", "kes", "palacsinta", "szek"] },
   gazda:         { name: "Gyuri gazda",   sprite: "Villager",  wants: ["patko", "kapa", "vodor", "sarlo", "aso", "locsolo", "lada", "rantotta", "kenyer"] },
-  orseg:         { name: "Bence, a városőr", sprite: "Villager3", wants: ["kard", "pajzs", "gyogyital", "erosito", "gulyas", "kenyer"] },
+  orseg:         { name: "Bence, a városőr", sprite: "Villager3", wants: ["kard", "pajzs", "gyogyital", "manaital", "erosito", "gulyas", "kenyer"] },
   banyasz:       { name: "Misi, a bányász", sprite: "Villager5", wants: ["csakany", "kalapacs", "gyogyital", "energiaital", "erosito", "gulyas", "kenyer", "lada"] },
   kertesz:       { name: "Rozi, a kertész", sprite: "Woman",   wants: ["locsolo", "kapa", "sarlo", "szaritott_kamilla", "erosito", "viragtarto", "almaspite"] },
   favago:        { name: "Laci, a favágó", sprite: "Boy",      wants: ["balta", "kes", "erosito", "energiaital", "lecso", "zsamoly", "gombaporkolt"] },
-  kalandor:      { name: "Vándor kalandor", sprite: "Princess", wants: ["kard", "pajzs", "szerencse", "tisztanlatas", "gyogyital", "almaspite", "lada", "gombaporkolt"] },
+  kalandor:      { name: "Vándor kalandor", sprite: "Princess", wants: ["kard", "pajzs", "szerencse", "tisztanlatas", "gyogyital", "manaital", "almaspite", "lada", "gombaporkolt"] },
 };
 
 /* Szint a tapasztalatból: 1. szint 0 XP, 2. → 40, 3. → 120, 4. → 240, 5. → 400 … */
@@ -389,7 +392,8 @@ export const shopItems = shopId => [...new Set([...SHOPS[shopId].buy, ...(WORKSH
 const STOCK_GROUPS = [
   [[0, 0, 0],    ["gazdaero"]],          // csak a kalandozók energiájából lesz (Gyuri gazda), céhes kérés nincs rá
   [[20, 10, 25], ["gyogyital"]],
-  [[15, 8, 20],  ["energiaital"]],
+  [[15, 8, 20],  ["manaital"]],
+  [[8, 4, 12],   ["energiaital"]],
   [[5, 3, 8],    ["erosito", "tisztanlatas", "szaritott_kamilla", "szaritott_csalan", "orolt_csipke", "levendulaparlat"]],
   [[2, 1, 3],    ["szerencse"]],
   [[25, 10, 30], ["vaserc", "szen", "fa", "uvegcse", "szog"]],

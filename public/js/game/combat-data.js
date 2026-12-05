@@ -69,7 +69,7 @@ export const qualityMult = q => [1, 1, 1.25, 1.5, 1.75, 2, 2.25][q] || 1;   // 4
 /* Harci tárgyak a táskából */
 export const BATTLE_ITEMS = {
   gyogyital:   { heal: 0.45, fx: "aura" },
-  energiaital: { mana: 0.5, fx: "spark" },
+  manaital:    { mana: 0.5, fx: "spark" },   // 12-05: az Energiaital mostantól a tanyai munkákhoz ad energiát
   erosito:     { status: "erositett", turns: 3, fx: "boost" },
   tisztanlatas:{ status: "aldott", turns: 3, fx: "shield" },
   gulyas: { heal: 0.3, fx: "aura" }, lecso: { heal: 0.25, fx: "aura" }, kenyer: { heal: 0.15, fx: "aura" }, almaspite: { heal: 0.3, fx: "aura" },
