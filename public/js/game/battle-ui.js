@@ -1,9 +1,9 @@
 /* ── Townia harcképernyő (a szerver vezeti a harcot: server/lib/battle.js) ──
    Felül az ellenségek, alul a csapat; minden körben választasz (csapás időzítve / képesség / tárgy / védekezés / menekülés),
    aztán a szerver eseményeit sorban lejátsszuk (effekt, felugró szám, csíkok). */
-import { ITEMS } from "./craft-data.js?v=20261206e";
-import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261206e";
-import { toast, gameState, loadState } from "./ui.js?v=20261206e";
+import { ITEMS } from "./craft-data.js?v=20261206f";
+import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261206f";
+import { toast, gameState, loadState } from "./ui.js?v=20261206f";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -103,7 +103,17 @@ async function playEvent(ev, next) {
     target.appendChild(t); setTimeout(() => t.remove(), 1100);
     if (ev.dmg) { target.classList.add("hurt"); setTimeout(() => target.classList.remove("hurt"), 350); }
   }
+  if (target && (ev.dmg || ev.heal)) liveHp(ev.target, (ev.heal || 0) - (ev.dmg || 0), target);
   await wait(ev.kind === "start" || ev.kind === "join" ? 900 : ev.kind === "end" ? 300 : 750);
+}
+// az életerő-csík azonnal kövesse a sebzést/gyógyítást (a kör végén a szerver állapota úgyis felülírja)
+function liveHp(id, delta, el) {
+  const f = B && [...B.enemies, ...B.party].find(x => x.id === id);
+  if (!f) return;
+  f.hp = Math.max(0, Math.min(f.maxhp, f.hp + delta));
+  const bar = el.querySelector(".bt-bar.hp");
+  if (bar) { bar.querySelector("i").style.width = `${f.hp / f.maxhp * 100}%`; const sp = bar.querySelector("span"); if (sp) sp.textContent = `${f.hp}/${f.maxhp}`; }
+  el.classList.toggle("dead", f.hp <= 0);
 }
 async function playFx(name, el) {
   const [file, fw, n] = FX[name] || FX.claw;
