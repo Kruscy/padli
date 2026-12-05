@@ -1,4 +1,4 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261205w";
+import { buildDepth } from "./dungeon-gen.js?v=20261205x";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -43,7 +43,7 @@ const HOUSES = [
   { x: 49, y: 6,  sprite: [128, 0, 64, 48], door: 1, name: "Üzletsor", id: "shop", private: true },
   { x: 57, y: 8,  sprite: [304, 0, 64, 48], door: 2, name: "Lakóház", id: "home", private: true },
   { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
-  { x: 42, y: 2,  sprite: [0, 0, 48, 48], img: "cave", door: 1, name: "Barlang", id: "melyseg1" },   // a város északi szélén: a 8 szintes Mélykazamata bejárata
+  { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },   // kőboltív a város északi szélén: a 8 szintes kazamata bejárata
 ];
 for (const hs of HOUSES) {
   hs.w = hs.sprite[2] / 16; hs.h = hs.sprite[3] / 16;

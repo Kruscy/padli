@@ -11,7 +11,7 @@ import { pool } from "../db.js";
 const players = new Map();
 /* Privát szobák bútorai (mapId → foglalt mezők) — a game.js tölti be belépéskor és frissíti elhelyezéskor */
 export const extraBlocked = new Map();
-export const roomHooks = { onEnter: null, onLeave: null, canEnter: null, roomInfo: null, onBattle: null, mobBlocked: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
+export const roomHooks = { onEnter: null, onLeave: null, canEnter: null, roomInfo: null, onBattle: null, mobBlocked: null, onMove: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
 const dirty = new Set();
 const MAX_PLAYERS = 60;
 
@@ -91,6 +91,7 @@ export function attachGame(ws, getUser) {
       p.dir = x > p.x ? "right" : x < p.x ? "left" : y > p.y ? "down" : "up";
       p.x = x; p.y = y;
       dirty.add(p);
+      if (roomHooks.onMove) Promise.resolve(roomHooks.onMove(p)).catch(e => console.error("[város] lépés-hook:", e.message));
       return;
     }
 

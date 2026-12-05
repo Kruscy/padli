@@ -203,7 +203,7 @@ export const DIALOGS = {
         { label: "Majd visszajövök.", next: "pa" },
       ] },
       munka: { text: "A város népe ide hozza a kéréseit: vödör a Pék néninek, patkó Gyuri gazdának, gyógyital a városőrnek. Elvállalod, elkészíted a Kovácsműhelyben vagy a Bájitalboltban, és itt leadod. A jutalom pénz és tapasztalat: bronz, ezüst, sőt arany is!", next: "b" },
-      titok: { text: "A Céhmester? Fent van az irodájában, a lépcső tetején. Csak a legkeményebb kalandoroknak ad munkát… A Mélykazamata bejárata pedig a város északi szélén, a barlangban van.", mood: "titokzatos", next: "b" },
+      titok: { text: "A Céhmester? Fent van az irodájában, a lépcső tetején. Csak a legkeményebb kalandoroknak ad munkát… A Mélykazamata kőkapuja pedig a város északi szélén van.", mood: "titokzatos", next: "b" },
       hamar: { text: soon, next: null },
       pa: { text: "A céh ajtaja nyitva áll.", next: null },
     },

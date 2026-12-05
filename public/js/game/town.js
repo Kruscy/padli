@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205w";
-import { DIALOGS } from "./dialogs.js?v=20261205w";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205w";
-import { FURNITURE } from "./craft-data.js?v=20261205w";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205w";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205w";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261205w";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205x";
+import { DIALOGS } from "./dialogs.js?v=20261205x";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205x";
+import { FURNITURE } from "./craft-data.js?v=20261205x";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205x";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205x";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261205x";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -20,7 +20,7 @@ const IMG = {};
 const loadImg = (key, src) => new Promise(res => { const i = new Image(); i.onload = () => { IMG[key] = i; res(); }; i.onerror = () => res(); i.src = src; });
 const SPRITES = new Set([...TOWN.looks, ...Object.values(MAPS).flatMap(m => m.npcs.map(n => n.sprite))]);
 const ready = Promise.all([
-  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement", "TilesetWallSimple", "TilesetInteriorFloor", "TilesetBed", "TilesetCamp", "cave"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
+  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement", "TilesetWallSimple", "TilesetInteriorFloor", "TilesetBed", "TilesetCamp"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
   ...[...SPRITES].map(n => loadImg("c:" + n, `${A}chars/${n}.png`)),
 ]);
 

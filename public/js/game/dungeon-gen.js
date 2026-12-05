@@ -66,7 +66,12 @@ export function genFloor(n) {
     let [x, y] = door(a, b.cx, b.cy); const [tx, ty] = door(b, a.cx, a.cy);
     const cells = [];
     const horizFirst = r() < 0.5;
-    const go = (dx, dy) => { x += dx; y += dy; if (grid[y][x] === "#") { grid[y][x] = ","; cells.push([x, y]); } };
+    const carve = (cx, cy) => { if (cx > 0 && cy > 0 && cx < W - 1 && cy < H - 1 && grid[cy][cx] === "#") grid[cy][cx] = ","; };
+    const go = (dx, dy) => {   // 3 mező széles folyosó (a szörnyek 2 mezőről észrevesznek, így sem lehet mellettük elosonni)
+      x += dx; y += dy;
+      if (grid[y][x] === "#") cells.push([x, y]);
+      carve(x, y); if (dx) { carve(x, y - 1); carve(x, y + 1); } else { carve(x - 1, y); carve(x + 1, y); }
+    };
     const mid = horizFirst ? ri(Math.min(x, tx), Math.max(x, tx)) : ri(Math.min(y, ty), Math.max(y, ty));   // egy plusz kanyar
     if (horizFirst) { while (x !== mid) go(Math.sign(mid - x), 0); while (y !== ty) go(0, Math.sign(ty - y)); while (x !== tx) go(Math.sign(tx - x), 0); }
     else { while (y !== mid) go(0, Math.sign(mid - y)); while (x !== tx) go(Math.sign(tx - x), 0); while (y !== ty) go(0, Math.sign(ty - y)); }

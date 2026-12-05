@@ -28,6 +28,40 @@ function mobsOf(mapId) {
 const mobAt = new Map();   // mapId → Map("x,y" → mob)
 for (const [mapId, list] of Object.entries(MOBS)) mobAt.set(mapId, new Map(list.map(m => [`${m.x},${m.y}`, m])));
 roomHooks.mobBlocked = (mapId, x, y) => { const m = mobAt.get(mapId)?.get(`${x},${y}`); return !!m && !(mobState.get(m.id)?.deadUntil > Date.now()); };
+/* Észlelés: 2 mezőn belül a szörny magától rád támad. Ha épp másokkal harcol, és elszaladsz mellette (belépsz a 2 mezős
+   körébe, majd csatlakozás nélkül kilépsz), életerőt veszítesz — cserébe a harcolóknál az egyik ellenség kimarad egy körből. */
+const AGGRO = 2, SNEAK_HP = 0.15;
+const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+roomHooks.onMove = async p => {
+  const list = MOBS[p.map]; if (!list) return;
+  const now = Date.now();
+  // elszaladás: korábban a harc közelében volt, most kilépett anélkül, hogy beszállt volna
+  if (p.nearBusy?.size) for (const [bid, mob] of [...p.nearBusy]) {
+    const b = battles.get(bid);
+    if (!b || p.inBattle === bid || b.party.some(f => f.uid === p.id && !f.comp && !f.fled)) { p.nearBusy.delete(bid); continue; }
+    if (dist(p, mob) > AGGRO) { p.nearBusy.delete(bid); await sneakPast(p, b); }
+  }
+  if (p.inBattle || (p.calmUntil || 0) > now) return;
+  for (const m of list) {
+    if (dist(p, m) > AGGRO) continue;
+    const st = mobState.get(m.id);
+    if (st?.deadUntil > now) continue;
+    if (st?.battle) { (p.nearBusy ||= new Map()).set(st.battle, m); continue; }
+    sendToUser(p.id, { t: "g:toast", text: `${ENEMIES[m.kind]?.name || "Egy szörny"} észrevett, és rád támad!` });
+    return start(p, m.id);
+  }
+};
+async function sneakPast(p, b) {
+  if ((b.sneaked ||= new Set()).has(p.id)) return;
+  b.sneaked.add(p.id);
+  const f = await loadFighter(p.id, p.name);
+  const dmg = Math.max(1, Math.round(f.maxhp * SNEAK_HP)), hp = Math.max(1, f.hp - dmg);
+  await pool.query(`UPDATE game_players SET hp = $2, hp_at = now() WHERE user_id = $1`, [p.id, hp]);
+  const e = alive(b.enemies).find(x => !x.skip);
+  if (e) e.skip = 1;
+  sendToUser(p.id, { t: "g:toast", text: `Elszaladtál egy harc mellett: a szörnyek utánad kaptak! −${dmg} életerő (${hp}/${f.maxhp})` });
+  for (const m of b.party) if (!m.comp && !m.fled) sendToUser(m.uid, { t: "g:toast", text: `${p.name} elszaladt mellettetek${e ? ` — ${e.name} utána kap, és kimarad a következő körből!` : "."}` });
+}
 const announceMobs = mapId => sendToMap(mapId, { t: "g:mobs", map: mapId, mobs: mobsOf(mapId) });
 roomHooks.roomInfo = mapId => MOBS[mapId] ? { mobs: mobsOf(mapId) } : {};
 setInterval(() => { const now = Date.now(); for (const [id, s] of mobState) if (s.deadUntil && s.deadUntil <= now && !s.announced) { s.announced = true; for (const mapId of Object.keys(MOBS)) if (MOBS[mapId].some(m => m.id === id)) announceMobs(mapId); } }, 5000).unref();
@@ -182,6 +216,7 @@ async function resolveRound(b) {
   for (const f of order) {
     if (f.hp <= 0 || f.fled || !alive(b.enemies).length || !alive(b.party).length) continue;
     const who = fid(f);
+    if (f.skip) { f.skip--; events.push({ actor: who, kind: "skip", text: `${f.name} az elszaladó után néz — kimarad ebből a körből!` }); continue; }
     if (f.status.fagyott) { events.push({ actor: who, kind: "frozen", text: `${f.name} meg van fagyva!` }); continue; }
     if (f.side === "party") await partyAct(b, f, who, events); else enemyAct(b, f, who, events);
   }
@@ -209,7 +244,7 @@ async function partyAct(b, f, who, events) {
   if (a.type === "defend") { events.push({ actor: who, kind: "defend", text: `${f.name} ${a.auto ? "(nem választott) " : ""}védekezik.` }); return; }
   if (a.type === "flee") {
     const ok = Math.random() < Math.min(0.9, Math.max(0.25, 0.55 + (f.spd - avg(alive(b.enemies), "spd")) * 0.04));
-    if (ok) { f.fled = true; for (const c of b.party) if (c.comp && c.owner === f.uid) c.fled = true; const p = playerObj(f.uid); if (p) p.inBattle = null; }   // a társai vele mennek
+    if (ok) { f.fled = true; for (const c of b.party) if (c.comp && c.owner === f.uid) c.fled = true; const p = playerObj(f.uid); if (p) { p.inBattle = null; p.calmUntil = Date.now() + 8000; } }   // a társai vele mennek; 8 mp, hogy elmenekülhessen
     events.push({ actor: who, kind: "flee", ok, text: ok ? `${f.name} elmenekült!` : `${f.name} nem tudott elmenekülni!` });
     return;
   }
@@ -350,7 +385,7 @@ async function finish(b, result, events) {
     if (lvlUp) await pool.query(`UPDATE game_players SET hp = NULL, mp = NULL WHERE user_id = $1`, [f.uid]);   // szintlépéskor teljes gyógyulás
     if (r) r.levelUp = lvlUp ? combatLevel(f.xpNow + r.xp) : null;
     if (coinsLost) rewards[f.uid] = { lost: coinsLost };
-    const p = playerObj(f.uid); if (p) p.inBattle = null;
+    const p = playerObj(f.uid); if (p) { p.inBattle = null; p.calmUntil = Date.now() + 4000; }   // harc után pár mp, hogy ne kapja el rögtön a következő
   }
   if (result === "win") for (const f of members.filter(x => !x.fled && !x.comp)) {
     const kills = {}; for (const e of b.enemies) kills[e.kind] = (kills[e.kind] || 0) + 1;
