@@ -303,6 +303,9 @@ async function resolveRound(b) {
     if (f.hp <= 0 || f.fled || !alive(b.enemies).length || !alive(b.party).length) continue;
     const who = fid(f);
     if (f.skip) { f.skip--; events.push({ actor: who, kind: "skip", text: `${f.name} az elszaladó után néz — kimarad ebből a körből!` }); continue; }
+    if (f.status.fagyott && f.side === "enemy" && isBig(b, f) && Math.random() < 0.5) {   // a főellenség gyakran kitör a jégből
+      delete f.status.fagyott; events.push({ actor: who, kind: "ability", text: `❄️💥 ${f.name} szétzúzza a jeget!` });
+    }
     if (f.status.fagyott) { events.push({ actor: who, kind: "frozen", text: `${f.name} meg van fagyva!` }); continue; }
     if (f.side === "party") {
       const foeHp = b.enemies.reduce((a, e) => a + e.hp, 0), allyHp = b.party.reduce((a, x) => a + x.hp, 0);
@@ -317,12 +320,13 @@ async function resolveRound(b) {
   // kör vége: méreg, égés, állapotok fogyása
   for (const f of [...alive(b.party), ...alive(b.enemies)]) {
     for (const [sid, dot] of [["mergezett", 0.07], ["eges", 0.06]]) if (f.status[sid]) {
-      const d = Math.max(1, Math.round(f.maxhp * dot)); f.hp = Math.max(0, f.hp - d);
+      const d = Math.max(1, Math.round(f.maxhp * dot * (f.side === "enemy" && isBig(b, f) ? 0.5 : 1))); f.hp = Math.max(0, f.hp - d);   // a nagy életerejű főellenségnek fele
       events.push({ actor: fighterView(f).id, kind: "dot", target: fighterView(f).id, dmg: d, status: sid, text: `${f.name}: ${d} sebzés (${sid === "eges" ? "égés" : "méreg"})` });
     }
     if (f.status.aldott && f.side === "party") { const h = Math.round(f.maxhp * 0.06); f.hp = Math.min(f.maxhp, f.hp + h); events.push({ kind: "heal", target: fighterView(f).id, heal: h }); }
     for (const k of Object.keys(f.status)) if (--f.status[k] <= 0) delete f.status[k];
   }
+  for (const e of alive(b.enemies)) if (PASSIVES[e.kind] && !e.spawned) PASSIVES[e.kind](b, e, events);
   for (const f of b.party) delete f.pending;
   tally(b, events);
   // vége?
@@ -444,17 +448,23 @@ function aoe(b, e, who, events, { pow, el, status, fx }) {
     if (t.hp <= 0) events.push({ kind: "ko", target: fid(t), text: `${t.name} elájult!` });
   }
 }
-const ABILITIES = {
-  mocsarkiraly(b, e, who, events) {
-    // Osztódás: 2/3 és 1/3 életerőnél két kis slime válik le róla
+/* főellenség vagy vadászat-szörny (a csapat fő ellenfele, nem a kísérője) */
+const isBig = (b, e) => (b.mob?.boss || b.mob?.hunt) && e === b.enemies[0];
+/* passzív képességek: a kör végén, akkor is, ha a szörny nem került sorra (pl. fagyott volt) */
+const PASSIVES = {
+  mocsarkiraly(b, e, events) {   // Osztódás: 2/3 és 1/3 életerőnél két kis slime válik le róla
     e.splits ??= 0;
-    const ratio = e.hp / e.maxhp;
+    const ratio = e.hp / e.maxhp, who = fid(e);
     if ((e.splits === 0 && ratio < 0.67) || (e.splits === 1 && ratio < 0.34)) {
       e.splits++;
       events.push({ actor: who, kind: "ability", text: "💦 A Mocsárkirály megremeg… és kettéválik! Kis slime-ok pattannak le róla!" });
       spawnFoe(b, "slime", "Kis slime", 0.7, events, who); spawnFoe(b, "slime", "Kis slime", 0.7, events, who);
-      return true;
     }
+  },
+};
+const ABILITIES = {
+  mocsarkiraly(b, e, who, events) {
+    const ratio = e.hp / e.maxhp;
     // Elnyelés: ha sérült, visszaszív egy kis slime-ot, és gyógyul tőle
     const small = alive(b.enemies).find(x => x.spawned && x !== e);
     if (small && ratio < 0.6 && Math.random() < 0.3) {
