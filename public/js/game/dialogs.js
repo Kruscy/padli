@@ -22,6 +22,20 @@ export const DIALOGS = {
       pa: { text: "Akkor jó szaladgálást! Itt leszek a szökőkútnál.", mood: "vidam", next: null },
     },
   },
+  gazda: {
+    start: "a",
+    nodes: {
+      a: { text: "Na, egy új arc! Gyuri vagyok, ez itt a tanyám. Innen jön a városba a liszt, a tojás, a tej, a zöldség meg a hús — ha van, aki megtermeli.", next: "b" },
+      b: { text: "Mostanában kevés a kéz, és a piacon meg a bájitalboltban kongnak a polcok. Beállsz segíteni?", choices: [
+        { label: "Mit lehet itt csinálni?", next: "munka" },
+        { label: "🌾 Mutasd a munkapadot!", action: "craft:tanya" },
+        { label: "Majd máskor.", next: "vissza" },
+      ] },
+      munka: { text: "Az udvaron mindent begyűjthetsz: krumplit, hagymát, paprikát, paradicsomot, búzát, cukorrépát, almát; a tyúkólban tojást, a tehéntől tejet, a méhkasból mézet, a kútból vizet, a gödörből homokot. Negyedóra, és újra lehet.", next: "munka2" },
+      munka2: { text: "A munkapadnál a búzából lisztet őrölsz, a répából cukrot főzöl, és ha már jól megy, a marhát is felhizlalod húsnak. A homokot vidd a kovácsnak: üvegcsét fúj belőle. A piac és a bájitalbolt jól fizet érte, a céh meg még jobban, ha fogy a készlet!", next: "b" },
+      vissza: { text: "Jó, jó. A krumpli nem szalad el.", next: null },
+    },
+  },
   konyvtaros: {
     start: "a",
     nodes: {

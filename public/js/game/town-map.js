@@ -1,4 +1,5 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261206k";
+import { buildDepth } from "./dungeon-gen.js?v=20261206l";
+import { FARM_SPOTS } from "./craft-data.js?v=20261206l";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -43,7 +44,8 @@ const HOUSES = [
   { x: 49, y: 6,  sprite: [128, 0, 64, 48], door: 1, name: "Üzletsor", id: "shop", private: true },
   { x: 57, y: 8,  sprite: [304, 0, 64, 48], door: 2, name: "Lakóház", id: "home", private: true },
   { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
-  { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },   // kőboltív a város északi szélén: a 8 szintes kazamata bejárata
+  { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },
+  { x: 44, y: 23, sprite: [48, 128, 48, 32], door: 1, name: "Tanya", id: "tanya" },   // 12-05: Gyuri gazda tanyája (Gazdálkodás)   // kőboltív a város északi szélén: a 8 szintes kazamata bejárata
 ];
 for (const hs of HOUSES) {
   hs.w = hs.sprite[2] / 16; hs.h = hs.sprite[3] / 16;
@@ -266,6 +268,13 @@ MAPS.cehhaz = makeHall("cehhaz", { w: 21, h: 13, wall: "green", floor: "green", 
   portals: [{ x: 19, y: 1, to: { map: "cehhaz2", x: 10, y: 1, dir: "left" } }] });
 MAPS.cehhaz.name = "Céhház";
 /* Emelet: a Céhmester irodája — különleges megbízások */
+/* Tanya (12-05): Gyuri gazda udvara; a gyűjtőhelyek a craft-data FARM_SPOTS-ból */
+MAPS.tanya = makeHall("tanya", { w: 21, h: 13, wall: "green", floor: "green", house: "tanya",
+  items: [[2, 5, E.PLANT], [4, 6, E.CRATE], [12, 7, E.POT], [15, 7, E.POT], [1, 10, E.CRATE], [19, 10, E.CRATE], [14, 9, E.LONGTABLE]],
+  npcs: [{ id: "gazda", name: "Gyuri gazda", x: 10, y: 9, dir: "down", sprite: "Villager", color: "#65a30d", talk: "gazda" }],
+  spots: [...Object.entries(FARM_SPOTS).map(([id, f]) => ({ x: f.x, y: f.y, action: `farm:${id}`, label: f.label })),
+          { x: 15, y: 9, action: "craft:tanya", label: "🌾 Munkapad" }] });
+ROOM_SPAWN.tanya = { x: 10, y: 11 };
 MAPS.cehhaz2 = makeHall("cehhaz2", { w: 13, h: 9, wall: "green", floor: "green", door: false, house: "cehhaz",
   items: [[1, 1, E.BIGSHELF], [4, 1, E.WIDESHELF], [5, 3, E.LONGTABLE], [11, 1, STAIRS_DOWN, true], [1, 6, E.CHEST], [10, 6, E.PLANT], [1, 4, E.PLANT],
           [8, 1, E.DRESSER], [5, 6, E.RUG, true]],

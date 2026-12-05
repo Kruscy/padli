@@ -60,6 +60,9 @@ export const ITEMS = {
   gomba:      { name: "Gomba",      icon: "mushroom.png", value: 3 },
   alma:       { name: "Alma",       icon: "apple.png", filter: "hue-rotate(-25deg) saturate(1.6)", value: 2 },
   cukor:      { name: "Cukor",      icon: "flour.png", filter: "brightness(1.15) saturate(0)", value: 2 },
+  buza:       { name: "Búza",       icon: "leaf.png", filter: "sepia(1) saturate(2.5) brightness(1.1)", value: 1 },
+  cukorrepa:  { name: "Cukorrépa",  icon: "potato.png", filter: "sepia(.3) brightness(1.35) saturate(.6)", value: 1 },
+  homok:      { name: "Homok",      icon: "rock.png", filter: "sepia(1) saturate(1.4) brightness(1.45)", value: 1 },
   // ── konyha: ételek
   rantotta:     { name: "Rántotta",      icon: "pan.png", value: 9, food: 30 },
   palacsinta:   { name: "Palacsinta",    icon: "pancake.png", value: 12, food: 30 },
@@ -113,6 +116,12 @@ export const RECIPES = {
   kard:     { station: "kovacsmuhely", in: { vasrud: 4, fa: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "quench"], lvl: 5, xp: 24 },
   pajzs:    { station: "kovacsmuhely", in: { vasrud: 3, fa: 2, rezrud: 1 }, out: 1, stages: ["heat", "hammer", "hammer", "quench"], lvl: 5, xp: 26 },
   // ── Bájitalbolt: feldolgozás
+  // ── Tanya (Gazdálkodás, 12-05): a piac alapanyagai
+  liszt:     { station: "tanya", in: { buza: 3 }, out: 3, stages: ["grind"], lvl: 1, xp: 4, title: "Búza őrlése" },
+  cukor:     { station: "tanya", in: { cukorrepa: 3 }, out: 2, stages: ["chop", "dry"], lvl: 2, xp: 5, title: "Cukor főzése répából" },
+  hus:       { station: "tanya", in: { buza: 4, forrasviz: 2 }, out: 2, stages: ["chop"], lvl: 3, xp: 8, title: "Marha hizlalása és bontása" },
+  kolbasz:   { station: "konyha", in: { hus: 2, paprika: 1 }, out: 3, stages: ["chop", "knead"], lvl: 2, xp: 6, title: "Kolbásztöltés" },
+  uvegcse:   { station: "kovacsmuhely", in: { homok: 2, szen: 1 }, out: 3, stages: ["heat"], lvl: 1, xp: 3, title: "Üvegfúvás" },
   szaritott_kamilla: { station: "bajitalbolt", in: { kamilla: 3 }, out: 1, stages: ["dry"], lvl: 1, xp: 3, title: "Kamilla szárítása" },
   szaritott_csalan:  { station: "bajitalbolt", in: { csalan: 3 }, out: 1, stages: ["dry"], lvl: 1, xp: 3, title: "Csalán szárítása" },
   orolt_csipke:      { station: "bajitalbolt", in: { csipkebogyo: 3 }, out: 1, stages: ["grind"], lvl: 1, xp: 3, title: "Csipkebogyó őrlése" },
@@ -162,8 +171,9 @@ export const SKILLS = {
   alch:  { name: "Alkímia",    icon: "⚗️", station: "bajitalbolt" },
   cook:  { name: "Főzés",      icon: "🍳", station: "konyha" },
   wood:  { name: "Asztalosság",icon: "🪚", station: "asztalos" },
+  farm:  { name: "Gazdálkodás",icon: "🌾", station: "tanya" },
 };
-const STATION_SKILL = { kovacsmuhely: "smith", bajitalbolt: "alch", konyha: "cook", asztalos: "wood" };
+const STATION_SKILL = { kovacsmuhely: "smith", bajitalbolt: "alch", konyha: "cook", asztalos: "wood", tanya: "farm" };
 
 /* Bútorok: a saját házban elhelyezhetők (kép a TilesetElement.png-ben, méret mezőben) */
 export const FURNITURE = {
@@ -255,7 +265,19 @@ export const STAGE_NAMES = { heat: "Hevítés", hammer: "Kalapálás", quench: "
 export const STOCKED = ["kovacsmuhely", "bajitalbolt", "piac", "asztalos"];
 export const WORKSHOPS = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", asztalos: "Asztalos" };
 export const COMMISSION_TAX = 0.15;
-export const GATHERED = new Set(["vaserc", "rezerc", "szen", "fa", "gomba", "csalan", "levendula", "ametiszt", "kamilla", "csipkebogyo"]);
+export const GATHERED = new Set(["vaserc", "rezerc", "szen", "fa", "gomba", "csalan", "levendula", "ametiszt", "kamilla", "csipkebogyo",
+  "krumpli", "hagyma", "paprika", "paradicsom", "buza", "cukorrepa", "alma", "tojas", "tej", "mez", "forrasviz", "homok"]);
+/* A Tanya gyűjtőhelyei (Gazdálkodás): x, y a tanya udvarán */
+export const FARM_SPOTS = {
+  krumpli:    { label: "🥔 Krumpliföld", x: 2,  y: 2 }, hagyma:  { label: "🧅 Hagyma",   x: 5,  y: 2 },
+  paprika:    { label: "🌶️ Paprika",    x: 8,  y: 2 }, paradicsom: { label: "🍅 Paradicsom", x: 11, y: 2 },
+  buza:       { label: "🌾 Búzatábla",  x: 14, y: 2 }, cukorrepa: { label: "🍠 Cukorrépa", x: 17, y: 2 },
+  alma:       { label: "🍎 Almafa",     x: 2,  y: 6 }, tojas:   { label: "🐔 Tyúkól",   x: 5,  y: 6 },
+  tej:        { label: "🐄 Fejés",      x: 8,  y: 6 }, mez:     { label: "🐝 Méhkas",   x: 12, y: 6 },
+  forrasviz:  { label: "💧 Kút",        x: 15, y: 6 }, homok:   { label: "🏖️ Homok",    x: 18, y: 6 },
+};
+/* ami a tanyáról jön: a beszállító csak kis tartalékot hoz belőle, a többit a kalandozók termelik meg */
+export const FARMED = new Set([...Object.keys(FARM_SPOTS), "liszt", "cukor", "hus", "kolbasz", "uvegcse"]);
 export const isMade = item => !!RECIPES[item];
 export const shopItems = shopId => [...new Set([...SHOPS[shopId].buy, ...(WORKSHOPS[shopId] ? Object.keys(RECIPES).filter(id => RECIPES[id].station === shopId) : [])])];
 /* Készlet-szabályok tárgyanként: [kezdőkészlet, ez alatt kér a céhtől, eddig tölti fel] — ami gyorsan fogy (bájital, étel,

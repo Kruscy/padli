@@ -16,7 +16,7 @@ import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, 
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
-import { SCROLL_RECIPE, ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD,
+import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD,
   STOCKED, WORKSHOPS, GATHERED, shopItems, STOCK_BASE, STOCK_LOW, STOCK_WANT, commissionFee, guildPay, commissionNeed } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
@@ -28,7 +28,7 @@ const crafts = new Map();   // token → { uid, recipe, start }
 
 const err = (status, message) => Object.assign(new Error(message), { status });
 const shopTakes = (shopId, item) => !!ITEMS[item] && SHOPS[shopId].takes.includes(catOf(item));
-const XPCOL = { smith: "smith_xp", alch: "alch_xp", cook: "cook_xp", wood: "wood_xp" };
+const XPCOL = { smith: "smith_xp", alch: "alch_xp", cook: "cook_xp", wood: "wood_xp", farm: "farm_xp" };
 const ARUS = MAPS.town.npcs.find(n => n.id === "arus");
 /* melyik boltban áll: a ház térképe, a piacon pedig az árus mellett */
 function shopHere(uid) {
@@ -202,8 +202,12 @@ async function npcDaily(c) {
   if (!m?.due) return;
   await c.query(`UPDATE game_npc_meta SET last_day = current_date WHERE shop = 'town'`);
   // beszállítók: ami nem gyűjthető és nem készül (liszt, üvegcse…), naponta +5, legfeljebb 15
-  for (const sh of STOCKED) for (const it of shopItems(sh)) if (!RECIPES[it] && !GATHERED.has(it))
-    await c.query(`UPDATE game_npc_stock SET qty = LEAST(GREATEST(qty, 15), qty + 5) WHERE shop = $1 AND item = $2`, [sh, it]);
+  for (const sh of STOCKED) for (const it of shopItems(sh)) {
+    if (!RECIPES[it] && !GATHERED.has(it))
+      await c.query(`UPDATE game_npc_stock SET qty = LEAST(GREATEST(qty, 15), qty + 5) WHERE shop = $1 AND item = $2`, [sh, it]);
+    else if (FARMED.has(it))   // tanyai áru: a beszállító csak kis tartalékot hoz (+2/nap, legfeljebb 6), a többit a kalandozók termelik
+      await c.query(`UPDATE game_npc_stock SET qty = LEAST(GREATEST(qty, 6), qty + 2) WHERE shop = $1 AND item = $2`, [sh, it]);
+  }
   // műhelyfőnökök: minden receptből 1 adag, a város anyagkészletéből (előbb a saját boltjából)
   const { rows } = await c.query(`SELECT shop, item, qty FROM game_npc_stock`);
   const pool_ = {}; for (const r of rows) (pool_[r.item] ||= []).push(r);
@@ -295,6 +299,25 @@ router.post("/gather", handle((req, uid) => {
     const n = 1 + crypto.randomInt(2);
     await addItem(c, uid, item, 0, n);
     return { ...(await state(c, pl)), msg: `+${n} ${ITEMS[item].name}` };
+  });
+}));
+
+/* Tanya: gyűjtés a gazda udvarán (Gazdálkodás); a hozam a szakma szintjével nő */
+router.post("/farm", handle((req, uid) => {
+  const id = String(req.body.spot || ""), f = FARM_SPOTS[id];
+  if (!f) throw err(400, "Itt nincs mit gyűjteni.");
+  const w = at(uid, "tanya");
+  if (Math.abs(w.x - f.x) + Math.abs(w.y - f.y) > 1) throw err(400, "Menj közelebb.");
+  return tx(uid, async (c, pl) => {
+    const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now())
+                             ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
+                             WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, `tanya:${id}`, GATHER_COOLDOWN_MIN]);
+    if (!r.rowCount) throw err(400, "Ezt nemrég gyűjtötted be, még nincs újra mit.");
+    const L = levelOf(pl.farm_xp || 0), n = 1 + crypto.randomInt(2) + Math.floor((L - 1) / 3), xp = 4;
+    await addItem(c, uid, id, 0, n);
+    await c.query(`UPDATE game_players SET farm_xp = farm_xp + $2 WHERE user_id = $1`, [uid, xp]);
+    pl.farm_xp = (pl.farm_xp || 0) + xp;
+    return { ...(await state(c, pl)), msg: `+${n} ${ITEMS[id].name} · 🌾 +${xp} XP` };
   });
 }));
 
