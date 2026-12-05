@@ -75,12 +75,9 @@ export const BATTLE_ITEMS = {
   gulyas: { heal: 0.3, fx: "aura" }, lecso: { heal: 0.25, fx: "aura" }, kenyer: { heal: 0.15, fx: "aura" }, almaspite: { heal: 0.3, fx: "aura" },
 };
 
-/* ── A Rejtélyes kalandor vadászatai (12-05): sorban nyílnak; a szörny a Mélykazamata 1. szintjének egy zsákutcájában (lair: a búvóhely sorszáma,
+/* ── A Rejtélyes kalandor vadászatai (12-05): sorban nyílnak, nehézség szerint (a felerősített Mocsárkirály a végén); a szörny a Mélykazamata 1. szintjének egy zsákutcájában (lair: a búvóhely sorszáma,
    lásd dungeon-gen.js lairs), a térkép mutatja, hol. Szakaszok: 1 elvállalva (vadászat) → 2 legyőzve → 3 jelentve (jutalom). ── */
 export const HUNTS = [
-  { id: "h_mocsar", foe: "mocsarkiraly", pack: ["mocsarkiraly", "slime"], lair: 0, rec: 2, name: "A Mocsárkirály",
-    story: "Egy szokatlanul nagy slime telepedett meg a kazamata egyik nyirkos zsákutcájában. A többi slime mind neki engedelmeskedik. Vess véget az uralmának!",
-    reward: { coins: 60, xp: 40, items: { gyogyital: 2 } } },
   { id: "h_spora", foe: "sporaanya", pack: ["sporaanya", "gomba"], lair: 1, rec: 2, name: "A Spóraanya",
     story: "A mérges gombák egy anyagombából sarjadnak. Amíg él, újra és újra kinőnek. Vigyél gyógyitalt: a spórái mérgeznek.",
     reward: { coins: 80, xp: 55, items: { manaital: 2 } } },
@@ -96,6 +93,9 @@ export const HUNTS = [
   { id: "h_csontlovag", foe: "csontlovag", pack: ["csontlovag", "csontvaz"], lair: 5, rec: 5, name: "A Csontlovag",
     story: "Egy rég elesett lovag csontjai nem nyugszanak. A szint legtávolabbi zugában őrzi a kincsét. A fény sebzi a legjobban.",
     reward: { coins: 300, xp: 170, items: { erositoko: 2, ametiszt: 1 } } },
+  { id: "h_mocsar", foe: "mocsarkiraly", pack: ["mocsarkiraly", "slime"], lair: 0, rec: 7, name: "A Mocsárkirály",
+    story: "Egy szokatlanul nagy slime telepedett meg a kazamata egyik nyirkos zsákutcájában. A többi slime mind neki engedelmeskedik. Vess véget az uralmának!",
+    reward: { coins: 350, xp: 220, items: { erositoko: 2, gyogyital: 3 } } },
 ];
 export const HUNT_MAP = "melyseg1";
 
@@ -120,7 +120,8 @@ export const ENEMIES = {
   fenevad:  { name: "Holdfény-fenevad", sheet: "fenevad.png", el: "arnyek", lvl: 4, hp: 150, atk: 14, mag: 11, def: 6, spd: 9, xp: 70, gold: 0, drops: {},
               magic: true, quest: true, status: { id: "sebezheto", turns: 2, chance: 0.35 } },
   // a Rejtélyes kalandor vadászatai (12-05): a Mélykazamata 1. szintjének zsákutcáiban, csak a küldetésen lévőnek látszanak
-  mocsarkiraly: { name: "Mocsárkirály",  sheet: "slime.png",  el: "viz",  lvl: 2, hp: 95,  atk: 9,  mag: 7,  def: 3, spd: 4,  xp: 45, gold: 0, drops: {}, quest: true, hunt: true, abil: "💦 Osztódás (2/3 és 1/3 életerőnél kis slime-ok válnak le róla) · 🫧 Elnyelés (visszaszívja őket, és gyógyul — öld meg előbb a kicsiket!) · 🌊 Mocsárhullám (minden 3. körben az egész csapatra)", status: { id: "fagyott", turns: 1, chance: 0.2 } },
+  // 12-05: Ascyra kérésére 2× életerő, 4× sebzés (a 13. szintű csapat 6 kör alatt, alig sérülve győzte le)
+  mocsarkiraly: { name: "Mocsárkirály",  sheet: "slime.png",  el: "viz",  lvl: 6, hp: 190, atk: 36, mag: 28, def: 3, spd: 4,  xp: 90, gold: 0, drops: {}, quest: true, hunt: true, abil: "💦 Osztódás (2/3 és 1/3 életerőnél kis slime-ok válnak le róla) · 🫧 Elnyelés (visszaszívja őket, és gyógyul — öld meg előbb a kicsiket!) · 🌊 Mocsárhullám (minden 3. körben az egész csapatra)", status: { id: "fagyott", turns: 1, chance: 0.2 } },
   sporaanya:    { name: "Spóraanya",     sheet: "gomba.png",  el: "fold", lvl: 2, hp: 110, atk: 10, mag: 8,  def: 4, spd: 3,  xp: 50, gold: 0, drops: {}, quest: true, hunt: true, abil: "🍄 Spórafelhő: minden 3. körben az egész csapatot megmérgezi", status: { id: "mergezett", turns: 3, chance: 0.4 } },
   verszivo:     { name: "Vérszívó",      sheet: "denever.png",el: "szel", lvl: 3, hp: 120, atk: 13, mag: 5,  def: 3, spd: 12, xp: 60, gold: 0, drops: {}, quest: true, hunt: true, abil: "🩸 Vérszívás: harap, és a sebzéssel gyógyul", status: { id: "sebezheto", turns: 2, chance: 0.3 } },
   kiralykigyo:  { name: "Királykígyó",   sheet: "kigyo.png",  el: "fold", lvl: 3, hp: 150, atk: 14, mag: 5,  def: 6, spd: 7,  xp: 70, gold: 0, drops: {}, quest: true, hunt: true, abil: "🐍 Szorítás: rátekeredik valakire, aki egy körig nem tud mozdulni", status: { id: "mergezett", turns: 3, chance: 0.35 } },
