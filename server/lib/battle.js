@@ -21,7 +21,7 @@ const QUEST_MOBS = { "q:fenevad": { id: "q:fenevad", map: "town", x: FENEVAD.x, 
 /* a Rejtélyes kalandor vadászatai: a Mélykazamata 1. szintjének zsákutcáiban */
 for (const h of HUNTS) {
   const l = MAPS[HUNT_MAP]?.lairs?.[h.lair]; if (!l) continue;
-  QUEST_MOBS[`q:${h.id}`] = { id: `q:${h.id}`, map: HUNT_MAP, x: l.x, y: l.y, pack: h.pack, boss: true, hunt: true, quest: h.id, stage: 1, winStage: 2, cooldown: 2 * 60e3,
+  QUEST_MOBS[`q:${h.id}`] = { id: `q:${h.id}`, map: HUNT_MAP, x: l.x, y: l.y, pack: h.pack, boss: true, hunt: true, rec: h.rec, quest: h.id, stage: 1, winStage: 2, cooldown: 2 * 60e3,
     intro: `${ENEMIES[h.foe].name} felbőszülten rád támad!`, escaped: `${ENEMIES[h.foe].name} visszahúzódott a sötétbe. Várj egy kicsit, és próbáld újra!` };
 }
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -115,6 +115,21 @@ function makeEnemy(kind, i, scale = 1) {
            crit: 0.05, magic: !!e.magic, onHit: e.status || null, status: {} };
 }
 
+/* 12-05: a főellenségek és a fél-bossok (vadászatok) a csapat legmagasabb szintű tagjához igazodnak: az ajánlott szint fölött
+   szintenként +10% életerő és +8% sebzés (a kísérőiknek is); a jutalom (XP, pénz, a vadászat díja) szintenként +10%. */
+function levelScale(b) {
+  const mob = b.mob; if (!mob || !(mob.boss || mob.hunt)) return;
+  const main = b.enemies[0]; if (!main) return;
+  const rec = mob.rec || Math.max(...mob.pack.map(k => recommendedLevel(k, mob.scale || 1)));   // ugyanaz, ami a szörny feletti „(N+)”
+  const L = Math.max(...b.party.filter(f => !f.comp).map(f => f.lvl || 1));
+  const over = Math.max(0, L - rec);
+  b.rewardF = 1 + 0.1 * over; b.overLvl = over;
+  if (!over) return;
+  const hf = 1 + 0.1 * over, df = 1 + 0.08 * over;
+  b.lvlHF = hf; b.lvlDF = df;
+  for (const e of b.enemies) { e.maxhp = Math.round(e.maxhp * hf); e.hp = e.maxhp; e.atk = Math.round(e.atk * df); e.mag = Math.round(e.mag * df); }
+}
+
 /* 12-05: a szörnyek a csapat méretéhez igazodnak (a bérelt társak is számítanak): fős többletenként +60% életerő, +10% ütés.
    Csak az 1. körben változhat (csatlakozni is csak akkor lehet), így a sérült szörny nem gyógyul meg. */
 function partyScale(b) {
@@ -176,12 +191,13 @@ async function start(p, mobId) {
   const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: !!mob.boss, round: 1, phase: "choose",
               party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i, mob.scale || 1)), deadline: Date.now() + ROUND_MS, log: [] };
   b.t0 = Date.now(); for (const f of b.party) f.hp0 = f.hp;
+  levelScale(b);
   partyScale(b);
   battles.set(b.id, b);
   mobState.set(mob.id, { battle: b.id });
   p.inBattle = b.id;
   schedule(b);
-  broadcast(b, [{ kind: "start", text: `${mob.boss ? "Főellenség! " : ""}${b.enemies.map(e => e.name).join(", ")} támad!` }]);
+  broadcast(b, [{ kind: "start", text: `${mob.boss ? "Főellenség! " : ""}${b.enemies.map(e => e.name).join(", ")} támad!${b.overLvl ? ` (⚔️ ${b.overLvl} szinttel az ajánlott fölött vagy — erősebb lett, de többet is ér!)` : ""}` }]);
   announceMobs(p.map);
   // a közelben állók meghívást kapnak
   for (const o of playersInMap(p.map)) if (o.id !== p.id && !o.inBattle && Math.abs(o.x - p.x) + Math.abs(o.y - p.y) <= 8)
@@ -197,11 +213,12 @@ async function startQuest(p, mob) {
   const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: true, solo: true, round: 1, phase: "choose",
               party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i)), deadline: Date.now() + ROUND_MS, log: [] };
   b.t0 = Date.now(); for (const f of b.party) f.hp0 = f.hp;
+  levelScale(b);
   partyScale(b);
   battles.set(b.id, b);
   p.inBattle = b.id;
   schedule(b);
-  broadcast(b, [{ kind: "start", text: mob.intro }]);
+  broadcast(b, [{ kind: "start", text: mob.intro + (b.overLvl ? ` (⚔️ ${b.overLvl} szinttel az ajánlott fölött vagy — erősebb lett, de többet is ér!)` : "") }]);
 }
 async function join(p, id) {
   const b = battles.get(id);
@@ -410,6 +427,7 @@ function spawnFoe(b, kind, name, scale, events, who) {
   const e = makeEnemy(kind, b.enemies.length, scale);
   e.id = `e${b.enemies.length}_${b.round}`; e.name = name; e.spawned = true;
   const { hm, am } = partyMult(b);
+  e.maxhp = Math.round(e.maxhp * (b.lvlHF || 1)); e.atk = Math.round(e.atk * (b.lvlDF || 1)); e.mag = Math.round(e.mag * (b.lvlDF || 1));   // az osztódás is a szinthez igazodik
   e.base = { maxhp: e.maxhp, atk: e.atk, mag: e.mag };
   e.maxhp = Math.round(e.maxhp * hm); e.hp = e.maxhp; e.atk = Math.round(e.atk * am); e.mag = Math.round(e.mag * am);
   b.enemies.push(e);
@@ -537,8 +555,8 @@ async function finish(b, result, events) {
   const mob = b.mob, members = b.party;
   const rewards = {};
   if (result === "win") {
-    const xp = b.enemies.reduce((s, e) => s + Math.round(ENEMIES[e.kind].xp * (e.scale || 1)), 0);
-    const gold = b.enemies.reduce((s, e) => s + Math.round(ENEMIES[e.kind].gold * (e.scale || 1)), 0);
+    const xp = Math.round(b.enemies.reduce((s, e) => s + Math.round(ENEMIES[e.kind].xp * (e.scale || 1)), 0) * (b.rewardF || 1));
+    const gold = Math.round(b.enemies.reduce((s, e) => s + Math.round(ENEMIES[e.kind].gold * (e.scale || 1)), 0) * (b.rewardF || 1));
     const winners = members.filter(f => !f.fled && !f.comp);
     const each = { xp: Math.round(xp / Math.sqrt(winners.length)), gold: Math.ceil(gold / winners.length) };
     for (const f of winners) rewards[f.uid] = { xp: each.xp, gold: each.gold, items: [] };
@@ -552,7 +570,7 @@ async function finish(b, result, events) {
     for (const f of members.filter(x => !x.fled && !x.comp)) {
       if (result === "win") {
         await pool.query(`INSERT INTO game_quests (user_id, quest, stage, data) VALUES ($1, $2, $4, $3)
-          ON CONFLICT (user_id, quest) DO UPDATE SET stage = $4, data = game_quests.data || $3, updated_at = now()`, [f.uid, mob.quest, { huntedAt: Date.now() }, mob.winStage || 3]);
+          ON CONFLICT (user_id, quest) DO UPDATE SET stage = $4, data = game_quests.data || $3, updated_at = now()`, [f.uid, mob.quest, { huntedAt: Date.now(), power: b.rewardF || 1 }, mob.winStage || 3]);
         if (mob.trophy) {
           await pool.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1, $2, 3, 1)
             ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid, mob.trophy]);

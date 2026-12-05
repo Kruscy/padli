@@ -40,6 +40,7 @@ export const GAME_GUIDE = `
 - A város északi szélén, a kőboltívnél. 8 szint, lefelé egyre erősebb szörnyekkel; az 1. szint egy főre szól. A szörnyeken látszik az ajánlott szint.
 - A kazamatában csak azt látod, amit a karakter is látna. Eldugott tábortüzes pihenőhelyek: teljes gyógyulás, főzés, bájitalfőzés.
 - Harcban: támadás (időzítős mini-játék), képességek (mana kell), tárgyak, védekezés, menekülés. A társak és más játékosok is beszállhatnak.
+- A főellenségek (a szintek bossai, a fenevad) és a kalandor vadászatainak szörnyei a csapat legmagasabb szintű tagjához igazodnak: az ajánlott szint fölött szintenként +10% életerő és +8% sebzés, de a jutalom is szintenként +10%.
 - A Céhházban kalandor-társakat bérelhetsz napokra (legfeljebb 3; egy harcban 4-en vagytok). A szörnyek erősebbek, ha többen vagytok.
 - Szintlépéskor a Profilban tulajdonságpontokat és képességpontokat oszthatsz el.
 - Vereségnél a pénzed egy kis részét elveszíted. Visszatérés-tekercs: a kazamatából harcon kívül azonnal a bejárat elé visz.

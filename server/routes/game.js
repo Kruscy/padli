@@ -1332,14 +1332,15 @@ router.post("/quest/hunt/accept", handle((req, uid) => { atKalandor(uid); return
 router.post("/quest/hunt/report", handle((req, uid) => { atKalandor(uid); return tx(uid, async (c, pl) => {
   const h = HUNTS.find(x => x.id === req.body.id);
   if (!h) throw err(400, "Nincs ilyen megbízás.");
-  const { stage } = await questStage(c, uid, h.id);
+  const { stage, data } = await questStage(c, uid, h.id);
   if (stage !== 2) throw err(400, stage === 1 ? "Még él a szörny… a kalandor türelmesen vár." : "Erről nincs mit jelentened.");
   await setQuest(c, uid, h.id, 3, { doneAt: Date.now() });
-  const R = h.reward;
+  const pw = Math.max(1, Math.min(4, Number(data?.power) || 1));   // magasabb szinten legyőzve (erősebb szörny) többet ér
+  const R = { ...h.reward, coins: Math.round(h.reward.coins * pw), xp: Math.round(h.reward.xp * pw) };
   await c.query(`UPDATE game_players SET coins = coins + $2, combat_xp = combat_xp + $3 WHERE user_id = $1`, [uid, R.coins, R.xp]);
   pl.coins += R.coins; pl.combat_xp += R.xp;
   for (const [it, n] of Object.entries(R.items || {})) await addItem(c, uid, it, RECIPES[it] && !ITEMS[it].gather ? 1 : 0, n);
-  return { ...(await state(c, pl)), msg: `A kalandor bólint: +${moneyText(R.coins)}, +${R.xp} harci XP${Object.entries(R.items || {}).map(([k, n]) => `, ${n}× ${ITEMS[k].name}`).join("")}` };
+  return { ...(await state(c, pl)), msg: `A kalandor bólint${pw > 1 ? ` (az erősebb példányért +${Math.round((pw - 1) * 100)}%)` : ""}: +${moneyText(R.coins)}, +${R.xp} harci XP${Object.entries(R.items || {}).map(([k, n]) => `, ${n}× ${ITEMS[k].name}`).join("")}` };
 }); }));
 
 /* ── Fogadó: felszolgálós memóriajáték ──
