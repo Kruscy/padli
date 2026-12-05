@@ -152,6 +152,7 @@ export function buildDepth(entrance) {
       id, kind: "dungeon", name: `Mélykazamata – ${f.n}. szint`, depth: f.n, w: f.w, h: f.h, grid: f.grid, npcs: [], nodes: f.nodes, rests: f.rests,
       spots: f.rests.flatMap(q => [{ x: q.fire[0], y: q.fire[1], action: "rest:fire", label: "🔥 Tábortűz" }, { x: q.alch[0], y: q.alch[1], action: "rest:alch", label: "⚗️ Alkimista asztal" }]),
       spawn: [f.up[0] + 1, f.up[1]],
+      up: f.up, down: next ? f.down : null,   // a térképhez
       blocked: (x, y) => x < 0 || y < 0 || x >= f.w || y >= f.h || f.grid[y][x] === "#" || nodeAt.has(`${x},${y}`) || restAt.has(`${x},${y}`),
       node: (x, y) => nodeAt.get(`${x},${y}`) || null,
       nearRest: (x, y) => f.rests.some(q => Math.abs(q.fire[0] - x) + Math.abs(q.fire[1] - y) <= 2 || Math.abs(q.alch[0] - x) + Math.abs(q.alch[1] - y) <= 2),

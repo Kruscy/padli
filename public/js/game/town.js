@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206j";
-import { DIALOGS } from "./dialogs.js?v=20261206j";
-import { runAction, openPlayerCard, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206j";
-import { FURNITURE } from "./craft-data.js?v=20261206j";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206j";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206j";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206j";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206k";
+import { DIALOGS } from "./dialogs.js?v=20261206k";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206k";
+import { FURNITURE } from "./craft-data.js?v=20261206k";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206k";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206k";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206k";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -200,7 +200,9 @@ function connect() {
     else if (m.t === "g:full") { stopReconnect = true; status("Most tele van a város, próbáld újra kicsit később."); }
     else if (m.t === "g:kicked") { stopReconnect = true; status("Egy másik ablakban beléptél a városba."); }
     else if (m.t === "g:welcome" || m.t === "g:room") {
-      cur = mapOf(m.map) || TOWN; curId = m.map; placing = null; customers = []; mobs = m.mobs || []; mobAfter = null;
+      explSave();
+      cur = mapOf(m.map) || TOWN; curId = m.map; visKey = ""; placing = null;
+      if (cur.kind === "dungeon" || cur.kind === "town") explLoad(curId); customers = []; mobs = m.mobs || []; mobAfter = null;
       me = { ...m.you }; myAnim = null; path = []; talkAfter = null; playerAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
       $("gPlace").textContent = cur.kind === "town" ? "🏘️ Townia" : cur.kind === "dungeon" ? `🕳️ ${cur.name}` : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
@@ -521,7 +523,34 @@ function setPortrait(npc, mood) {
 /* ── Rajzolás ── */
 /* ── Kazamata: csak azt látod, amit a karakter is látna (látótávolság + falak takarása) ── */
 const SIGHT = 7;
-const SEEN = new Map();          // pálya → bejárt mezők (halványan megmaradnak)
+/* Bejárt mezők helyszínenként (bitkészlet), a szerveren is mentve: a térkép és a kazamata emléke frissítés után is megmarad */
+const EXPL = new Map();          // pálya → { bits: Uint8Array, dirty, loaded }
+function expl(id) {
+  let e = EXPL.get(id);
+  if (!e) { const m = mapOf(id); if (!m) return null; EXPL.set(id, e = { bits: new Uint8Array(Math.ceil(m.w * m.h / 8)), dirty: false, loaded: false }); }
+  return e;
+}
+const explHas = (id, i) => { const e = EXPL.get(id); return !!e && (e.bits[i >> 3] & (1 << (i & 7))) !== 0; };
+function explMark(e, i) { const b = 1 << (i & 7); if (!(e.bits[i >> 3] & b)) { e.bits[i >> 3] |= b; e.dirty = true; } }
+const b64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 4096) s += String.fromCharCode.apply(null, u8.subarray(i, i + 4096)); return btoa(s); };
+function explMerge(id, str) {
+  const e = expl(id); if (!e || !str) return;
+  const raw = atob(str); if (raw.length !== e.bits.length) return;
+  for (let i = 0; i < raw.length; i++) e.bits[i] |= raw.charCodeAt(i);
+}
+async function explLoad(id) {
+  const e = expl(id); if (!e || e.loaded) return;
+  e.loaded = true;
+  try { const j = await fetch(`/api/game/explore?map=${encodeURIComponent(id)}`).then(r => r.json()); explMerge(id, j.bits); visKey = ""; } catch { e.loaded = false; }
+}
+function explSave(keepalive = false) {
+  for (const [id, e] of EXPL) if (e.dirty) {
+    e.dirty = false;
+    fetch("/api/game/explore", { method: "POST", keepalive, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ map: id, bits: b64(e.bits) }) }).catch(() => { e.dirty = true; });
+  }
+}
+setInterval(explSave, 15000);
+addEventListener("pagehide", () => explSave(true));
 let vis = null, visKey = "";
 const opaque = (x, y) => cur.grid?.[y]?.[x] === "#" || x < 0 || y < 0 || x >= cur.w || y >= cur.h;
 function lineClear(x0, y0, x1, y1) {           // a két mező között nincs fal (a célmező lehet fal)
@@ -533,18 +562,72 @@ function lineClear(x0, y0, x1, y1) {           // a két mező között nincs fa
   return true;
 }
 function updateVision() {
-  if (cur.kind !== "dungeon" || !me) { vis = null; return; }
+  if ((cur.kind !== "dungeon" && cur.kind !== "town") || !me) { vis = null; return; }
   const key = `${curId}:${me.x},${me.y}`;
-  if (key === visKey && vis) return;
-  visKey = key; vis = new Set();
-  let seen = SEEN.get(curId); if (!seen) SEEN.set(curId, seen = new Set());
-  for (let dy = -SIGHT; dy <= SIGHT; dy++) for (let dx = -SIGHT; dx <= SIGHT; dx++) {
-    if (dx * dx + dy * dy > SIGHT * SIGHT + 1) continue;
+  if (key === visKey) return;
+  visKey = key;
+  const seen = expl(curId), dungeon = cur.kind === "dungeon", R = dungeon ? SIGHT : 8;
+  vis = dungeon ? new Set() : null;           // a városban nincs köd, csak a térképre jegyezzük fel
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    if (dx * dx + dy * dy > R * R + 1) continue;
     const x = me.x + dx, y = me.y + dy;
     if (x < 0 || y < 0 || x >= cur.w || y >= cur.h) continue;
-    if (lineClear(me.x, me.y, x, y)) { vis.add(y * cur.w + x); seen.add(y * cur.w + x); }
+    if (!dungeon || lineClear(me.x, me.y, x, y)) { vis?.add(y * cur.w + x); if (seen) explMark(seen, y * cur.w + x); }
   }
 }
+/* ── Térkép: csak a bejárt részek (a város és a kazamata szintjei) ── */
+let explAllLoaded = false;
+async function openMap(sel) {
+  if (!explAllLoaded) {
+    try {
+      const j = await fetch("/api/game/explore/all").then(r => r.json());
+      for (const [id, str] of Object.entries(j.maps || {})) { explMerge(id, str); const e = expl(id); if (e) e.loaded = true; }
+      explAllLoaded = true;
+    } catch {}
+  }
+  updateVision();
+  const any = id => !!EXPL.get(id)?.bits.some(b => b);
+  const floors = Object.keys(MAPS).filter(k => k.startsWith("melyseg")).sort((a, b) => parseInt(a.slice(7)) - parseInt(b.slice(7)));
+  const ids = ["town", ...floors].filter(id => id === "town" || any(id) || id === curId);
+  const id = ids.includes(sel) ? sel : (cur.kind === "dungeon" || cur.kind === "town") ? curId : "town";
+  const m = MAPS[id], B = built(m), ps = Math.max(3, Math.floor(1200 / m.w)), k = ps / T;
+  const c = document.createElement("canvas"); c.width = m.w * ps; c.height = m.h * ps; c.className = "gmap";
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
+  g.drawImage(B.cv, 0, 0, c.width, c.height);
+  for (const o of B.objects) if (IMG[o.img]) g.drawImage(IMG[o.img], o.s[0], o.s[1], o.s[2], o.s[3], o.x * k, o.y * k, (o.dw || o.s[2]) * k, (o.dh || o.s[3]) * k);
+  let open = 0, seenN = 0;
+  g.fillStyle = "#0b0710";
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    const i = y * m.w + x, has = explHas(id, i);
+    if (m.kind === "dungeon" && m.grid[y][x] !== "#") { open++; if (has) seenN++; }
+    if (!has) g.fillRect(x * ps, y * ps, ps, ps);
+  }
+  const mark = (x, y, txt, size) => { if (!explHas(id, y * m.w + x)) return; g.font = `${size}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, (x + .5) * ps, (y + .5) * ps); };
+  if (m.kind === "dungeon") {
+    if (m.up) mark(m.up[0], m.up[1], "⬆️", ps * 5);
+    if (m.down) mark(m.down[0], m.down[1], "⬇️", ps * 5);
+    for (const r of m.rests || []) mark(r.fire[0], r.fire[1], "🔥", ps * 5);
+  } else {
+    g.font = `600 ${Math.round(ps * 0.9)}px system-ui`; g.textAlign = "center"; g.textBaseline = "bottom";
+    for (const hs of m.houses || []) {
+      if (!hs.name || !explHas(id, (hs.y + hs.h - 1) * m.w + hs.x + (hs.door || 0))) continue;
+      const tx = (hs.x + hs.w / 2) * ps, ty = hs.y * ps, w = g.measureText(hs.name).width + ps * .6;
+      g.fillStyle = "rgba(59,36,22,.85)"; g.fillRect(tx - w / 2, ty - ps * 1.1, w, ps * 1.1);
+      g.fillStyle = "#fde68a"; g.fillText(hs.name, tx, ty - ps * .1);
+    }
+  }
+  const here = id === curId ? me : null;
+  if (here) {
+    const x = (here.x + .5) * ps, y = (here.y + .5) * ps, r = Math.max(4, ps * (m.kind === "dungeon" ? 1.6 : .45));
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = "#ef4444"; g.fill(); g.lineWidth = Math.max(2, r / 3); g.strokeStyle = "#fff"; g.stroke();
+  }
+  const tabs = ids.map(t => `<button type="button" data-map="${t}" class="${t === id ? "on" : ""}">${t === "town" ? "🏘️ Townia" : `🕳️ ${parseInt(t.slice(7))}. szint`}</button>`).join("");
+  const body = panel("🗺️ Térkép", `<div class="gtabs gmap-tabs">${tabs}</div><div id="gMapWrap"></div>
+    <p class="gmuted">${m.kind === "dungeon" ? `Bejárva: ${open ? Math.round(seenN / open * 100) : 0}% · ⬆️ feljáró · ⬇️ lejárat · 🔥 pihenőhely` : "Csak azt mutatja, amerre már jártál."}${id === curId ? " · 🔴 itt vagy" : ""}</p>`);
+  body.querySelector("#gMapWrap").appendChild(c);
+  body.onclick = e => { const b = e.target.closest("button[data-map]"); if (b) openMap(b.dataset.map); };
+}
+setMapHandler(openMap);
 const canSee = (x, y) => !vis || vis.has(Math.round(y) * cur.w + Math.round(x));
 
 function render(now) {
@@ -631,13 +714,13 @@ function render(now) {
     tags.push({ c, cx: X + T * S / 2, y: Y });
   }
   if (cur.kind === "dungeon" && vis) {   // köd: amit még nem láttál, fekete; amit már igen, de most nem, sötét
-    const seen = SEEN.get(curId), TS = T * S;
+    const TS = T * S;
     const x0 = Math.max(0, Math.floor(camX / TS)), y0 = Math.max(0, Math.floor(camY / TS));
     const x1 = Math.min(cur.w - 1, Math.ceil((camX + W) / TS)), y1 = Math.min(cur.h - 1, Math.ceil((camY + H) / TS));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = y * cur.w + x;
       if (vis.has(i)) continue;
-      ctx.fillStyle = seen.has(i) ? "rgba(5,3,8,.72)" : "#050308";
+      ctx.fillStyle = explHas(curId, i) ? "rgba(5,3,8,.72)" : "#050308";
       ctx.fillRect(Math.floor(x * TS - camX), Math.floor(y * TS - camY), Math.ceil(TS) + 1, Math.ceil(TS) + 1);
     }
   }
@@ -651,7 +734,7 @@ function render(now) {
   const fs = Math.round(5 * S);
   ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = "center";
   for (const sp of cur.spots || []) {
-    if (cur.kind === "dungeon" && vis && !SEEN.get(curId)?.has(sp.y * cur.w + sp.x)) continue;
+    if (cur.kind === "dungeon" && vis && !explHas(curId, sp.y * cur.w + sp.x)) continue;
     const cx = (sp.x + .5) * T * S - camX, y = sp.y * T * S - camY + Math.sin(now / 300) * S;
     const w = ctx.measureText(sp.label).width + fs;
     ctx.fillStyle = "rgba(124,58,237,.85)"; ctx.fillRect(cx - w / 2, y - fs * .2, w, fs * 1.4);

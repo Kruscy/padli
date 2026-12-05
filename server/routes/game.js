@@ -717,6 +717,32 @@ router.post("/avatar/request", handle(async (req, uid) => {
 }));
 
 /* ── Evés: jóllakottan +20% tapasztalat (az étel értékétől függő ideig, legfeljebb 3 óra) ── */
+/* Térkép: a bejárt mezők (bitkészlet helyszínenként), hogy a térkép és a kazamata emléke frissítés után is megmaradjon */
+const exploreMap = id => { const m = MAPS[String(id)]; return m && (m.kind === "town" || m.kind === "dungeon") ? m : null; };
+router.get("/explore", handle(async (req, uid) => {
+  const m = exploreMap(req.query.map); if (!m) throw err(400, "Ismeretlen helyszín.");
+  const { rows: [r] } = await pool.query(`SELECT bits FROM game_explore WHERE user_id = $1 AND map = $2`, [uid, req.query.map]);
+  return { bits: r ? r.bits.toString("base64") : null };
+}));
+router.get("/explore/all", handle(async (req, uid) => {
+  const { rows } = await pool.query(`SELECT map, bits FROM game_explore WHERE user_id = $1`, [uid]);
+  return { maps: Object.fromEntries(rows.map(r => [r.map, r.bits.toString("base64")])) };
+}));
+router.post("/explore", handle(async (req, uid) => {
+  const id = String(req.body.map || ""), m = exploreMap(id); if (!m) throw err(400, "Ismeretlen helyszín.");
+  const len = Math.ceil(m.w * m.h / 8), add = Buffer.from(String(req.body.bits || ""), "base64");
+  if (add.length !== len) throw err(400, "Hibás térképadat.");
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    const { rows: [r] } = await c.query(`SELECT bits FROM game_explore WHERE user_id = $1 AND map = $2 FOR UPDATE`, [uid, id]);
+    if (r && r.bits.length === len) for (let i = 0; i < len; i++) add[i] |= r.bits[i];   // csak bővülhet
+    await c.query(`INSERT INTO game_explore (user_id, map, bits) VALUES ($1, $2, $3)
+                   ON CONFLICT (user_id, map) DO UPDATE SET bits = EXCLUDED.bits, updated_at = now()`, [uid, id, add]);
+    await c.query("COMMIT");
+  } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
+  return { ok: true };
+}));
 /* Visszatérés-tekercs: megíratás a Könyvtárosnál, használat a kazamatában */
 router.post("/scroll/make", handle((req, uid) => {
   at(uid, "konyvtar");

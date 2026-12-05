@@ -1,8 +1,8 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206j";
-import { runStages } from "./minigames.js?v=20261206j";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206j";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206j";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206k";
+import { runStages } from "./minigames.js?v=20261206k";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206k";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206k";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -49,7 +49,7 @@ export async function ensureCharacter() {
 }
 
 /* ── Panel ── */
-function panel(title, body) {
+export function panel(title, body) {
   $("gpTitle").innerHTML = title;
   $("gpBody").innerHTML = ""; $("gpBody").onclick = null; $("gpBody").onpointerdown = null; $("gpClose").hidden = false;
   if (typeof body === "string") $("gpBody").innerHTML = body; else if (body) $("gpBody").appendChild(body);
@@ -59,9 +59,15 @@ function panel(title, body) {
 export const panelOpen = () => !$("gPanel").hidden;
 export function closePanel() { if (busy || $("gpClose").hidden) return; $("gPanel").hidden = true; }
 $("gpClose").addEventListener("click", closePanel);
-$("gBagBtn").addEventListener("click", () => openBag());
-$("gProfBtn").addEventListener("click", () => openProfile());
-$("gQuestBtn").addEventListener("click", () => openQuestLog());
+/* Összesítő menü: egy gomb, ami kinyílik (táska, profil, küldetések, térkép) */
+let mapHandler = null;
+export const setMapHandler = fn => { mapHandler = fn; };
+const openMapPanel = () => mapHandler?.();
+const menuOpen = on => { $("gMenuList").hidden = !on; $("gMenuBtn").classList.toggle("on", on); };
+$("gMenuBtn").addEventListener("click", e => { e.stopPropagation(); menuOpen($("gMenuList").hidden); });
+document.addEventListener("pointerdown", e => { if (!e.target.closest?.("#gMenu")) menuOpen(false); });
+const MENU = { gBagBtn: () => openBag(), gProfBtn: () => openProfile(), gQuestBtn: () => openQuestLog(), gMapBtn: openMapPanel };
+for (const [id, fn] of Object.entries(MENU)) $(id).addEventListener("click", () => { menuOpen(false); fn(); });
 
 /* ── Táska ── */
 function skillBar(label, sk) {
@@ -597,8 +603,8 @@ export async function openProfile(tab = "jellem") {
   };
 }
 export function refreshProfileButton() {
-  const f = S?.avatar?.file, el = $("gProfBtn"); if (!el) return;
-  el.innerHTML = f ? `<img src="${A}${f}" alt="Profil">` : "👤";
+  const f = S?.avatar?.file, el = $("gMenuBtn"); if (!el) return;
+  el.innerHTML = (f ? `<img src="${A}${f}" alt="">` : "🎒") + `<span class="gmenu-badge">☰</span>`;
 }
 
 /* ── Bolti kérések a Céhházban: kevés a készlet → a céh jól fizet érte ── */
@@ -731,9 +737,10 @@ export function runAction(action) {
   else if (kind === "rest") openRest(arg);
   else if (action === "profile") openProfile();
   else if (action === "scroll") openScroll();
+  else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206j").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206j").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206k").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206k").then(m => m.startShift());
 }
-addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });
+addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

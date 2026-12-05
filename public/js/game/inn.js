@@ -1,5 +1,5 @@
 /* ── Fogadó: felszolgálós memóriajáték (a vendég „elmondja”, a pultnál visszamondod, aztán kiviszed) ── */
-import { toast, closePanel } from "./ui.js?v=20261206j";
+import { toast, closePanel } from "./ui.js?v=20261206k";
 
 const $ = id => document.getElementById(id);
 export const DISHES = [
