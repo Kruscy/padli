@@ -1,8 +1,8 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206i";
-import { runStages } from "./minigames.js?v=20261206i";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206i";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206i";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206j";
+import { runStages } from "./minigames.js?v=20261206j";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206j";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206j";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -78,7 +78,7 @@ export async function openBag() {
     <div class="ggrid">${items || '<p class="gmuted">Üres a táskád.</p>'}</div>`);
   body.querySelectorAll(".gitem").forEach((el, i) => {
     const r = S.items[i];
-    if (ITEMS[r.item]?.recall) { const b = document.createElement("button"); b.type = "button"; b.className = "geat"; b.textContent = "Felolvasom"; b.onclick = async () => { try { const j = await api("recall"); toast(j.msg); closePanel(); } catch (e) { toast(e.message, true); } }; el.appendChild(b); }
+    if (ITEMS[r.item]?.recall) { const b = document.createElement("button"); b.type = "button"; b.className = "geat"; b.textContent = "Felolvasom"; b.onclick = async () => { try { const j = await api("recall", {}); toast(j.msg); closePanel(); } catch (e) { toast(e.message, true); } }; el.appendChild(b); }
     if (ITEMS[r.item]?.food) { const b = document.createElement("button"); b.type = "button"; b.className = "geat"; b.textContent = "Megeszem"; b.onclick = async () => { try { const j = await api("eat", { item: r.item }); toast(j.msg); openBag(); } catch (e) { toast(e.message, true); } }; el.appendChild(b); }
   });
 }
@@ -733,7 +733,7 @@ export function runAction(action) {
   else if (action === "scroll") openScroll();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206i").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206i").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206j").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206j").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

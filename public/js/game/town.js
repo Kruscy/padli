@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206i";
-import { DIALOGS } from "./dialogs.js?v=20261206i";
-import { runAction, openPlayerCard, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206i";
-import { FURNITURE } from "./craft-data.js?v=20261206i";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206i";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206i";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206i";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206j";
+import { DIALOGS } from "./dialogs.js?v=20261206j";
+import { runAction, openPlayerCard, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206j";
+import { FURNITURE } from "./craft-data.js?v=20261206j";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206j";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206j";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206j";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
