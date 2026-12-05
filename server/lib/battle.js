@@ -177,6 +177,11 @@ function view(b, events = []) {
 // játékosonként egyszer (a felbérelt társak a gazdájuk azonosítóját viselik — különben annyiszor futna le az animáció, ahány társ van)
 const broadcast = (b, events) => { const v = view(b, events); for (const uid of new Set(b.party.map(f => f.uid))) sendToUser(uid, v); };
 
+/* Napló: ezekkel a szörnyekkel már harcolt */
+function discoverMobs(uid, b) {
+  for (const k of new Set(b.enemies.map(e => e.kind)))
+    pool.query(`INSERT INTO game_discover (user_id, kind, key) VALUES ($1, 'mob', $2) ON CONFLICT DO NOTHING`, [uid, k]).catch(() => {});
+}
 /* ── harc indítása / csatlakozás ── */
 async function start(p, mobId) {
   if (QUEST_MOBS[mobId]) return startQuest(p, QUEST_MOBS[mobId]);
@@ -195,7 +200,7 @@ async function start(p, mobId) {
   partyScale(b);
   battles.set(b.id, b);
   mobState.set(mob.id, { battle: b.id });
-  p.inBattle = b.id;
+  p.inBattle = b.id; discoverMobs(p.id, b);
   schedule(b);
   broadcast(b, [{ kind: "start", text: `${mob.boss ? "Főellenség! " : ""}${b.enemies.map(e => e.name).join(", ")} támad!${b.overLvl ? ` (⚔️ ${b.overLvl} szinttel az ajánlott fölött vagy — erősebb lett, de többet is ér!)` : ""}` }]);
   announceMobs(p.map);
@@ -216,7 +221,7 @@ async function startQuest(p, mob) {
   levelScale(b);
   partyScale(b);
   battles.set(b.id, b);
-  p.inBattle = b.id;
+  p.inBattle = b.id; discoverMobs(p.id, b);
   schedule(b);
   broadcast(b, [{ kind: "start", text: mob.intro + (b.overLvl ? ` (⚔️ ${b.overLvl} szinttel az ajánlott fölött vagy — erősebb lett, de többet is ér!)` : "") }]);
 }
@@ -233,7 +238,7 @@ async function join(p, id) {
     b.party.splice(b.party.indexOf(swapped), 1);
     await pool.query(`UPDATE game_mercs SET hp = $3, mp = $4, hp_at = now() WHERE user_id = $1 AND merc = $2`, [swapped.owner, swapped.merc, Math.max(1, swapped.hp), swapped.mp]).catch(() => {});
   }
-  b.party.push(f); p.inBattle = b.id;
+  b.party.push(f); p.inBattle = b.id; discoverMobs(p.id, b);
   for (const m of await loadMercs(f)) if (b.party.filter(x => !x.fled).length < MAX_PARTY) b.party.push(m);
   for (const x of b.party) x.hp0 ??= x.hp;
   partyScale(b);

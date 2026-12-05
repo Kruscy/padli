@@ -105,6 +105,11 @@
   .ghelper-bar { background: #10231f; border: 1px solid #0f766e; border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; font-size: 14px; }
   .gabil { color: #fca5a5 !important; }
   .bt-ability { animation: btab .9s ease; } @keyframes btab { 0% { color: #fde047; transform: scale(1.08); } 100% { color: inherit; transform: none; } }
+  .gjgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; margin-top: 8px; }
+  .gjt { background: #2a1f17; border: 1px solid #4a3520; border-radius: 10px; padding: 6px 4px; color: #e7e5e4; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 66px; font: inherit; }
+  .gjt small { font-size: 11px; line-height: 1.15; text-align: center; } .gjt.on { border-color: #a855f7; box-shadow: 0 0 0 2px #a855f7 inset; }
+  .gjt.unknown { opacity: .45; cursor: default; } .gjq { font-size: 26px; line-height: 32px; } .gjq.big { font-size: 40px; }
+  .gjpic { display: inline-block; image-rendering: pixelated; flex: none; }
   .gtag.dim { background: #44403c; color: #d6d3d1; }
   .grank { font-weight: 800; color: #fbbf24; min-width: 24px; }
   .grow.me { border-color: #a855f7; }
@@ -347,6 +352,7 @@
     <button type="button" id="gQuestBtn">📜 Küldetések <kbd>K</kbd></button>
     <button type="button" id="gProfBtn">👤 Profil <kbd>P</kbd></button>
     <button type="button" id="gPartyBtn">🤝 Társaim <kbd>T</kbd></button>
+    <button type="button" id="gJournalBtn">📖 Napló <kbd>N</kbd></button>
     <button type="button" id="gBagBtn"><img src="/assets/game/items/handbag.png" alt=""> Táska <kbd>I</kbd></button>
   </div>
   <button type="button" id="gMenuBtn" class="gbag gprof" title="Menü"><span>🎒</span><span class="gmenu-badge">☰</span></button>
@@ -362,6 +368,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261207c"></script>
+<script type="module" src="/js/game/town.js?v=20261207d"></script>
 </body>
 </html>

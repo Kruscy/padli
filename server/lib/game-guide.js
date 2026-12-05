@@ -9,6 +9,7 @@ export const GAME_GUIDE = `
 - A jobb felső sarokban a pénzed és a tanyai energiád (⚡). A bal felső összesítő gomb (a portréd ☰-vel) nyitja: 🎒 Táska (I), 👤 Profil (P), 📜 Küldetések (K), 🗺️ Térkép (M).
 - Enterrel írhatsz a közös csevegőbe. Másik játékosra koppintva megnézheted a karakterlapját.
 - A térkép csak a már bejárt részeket mutatja; nagyítható, húzható.
+- A menüben van még: 🤝 Társaim (T) — a társak állapota, ital nekik; 📖 Napló (N) — minden tárgy, szörny, hely és szereplő, amivel már találkoztál (a többi „???”).
 
 ## Pénz
 - 100 bronz = 1 ezüst, 100 ezüst = 1 arany. Kezdéskor 60 bronz és egy kis kezdőcsomag jár (vasérc, szén, fa, kamilla, forrásvíz, üvegcse).

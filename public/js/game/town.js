@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261207c";
-import { DIALOGS } from "./dialogs.js?v=20261207c";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261207c";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261207c";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261207c";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261207c";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP } from "./combat-data.js?v=20261207c";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261207d";
+import { DIALOGS } from "./dialogs.js?v=20261207d";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261207d";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261207d";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261207d";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261207d";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP } from "./combat-data.js?v=20261207d";
 /* a Rejtélyes kalandor vadászatai: amelyik szörnyre épp vadászol (1. szakasz), az ott lapul a búvóhelyén */
 const activeHunts = () => HUNTS.filter(h => gameState()?.quests?.[h.id]?.stage === 1).map(h => ({ h, lair: MAPS[HUNT_MAP]?.lairs?.[h.lair] })).filter(x => x.lair);
 
@@ -493,6 +493,7 @@ $("gSayForm").addEventListener("submit", e => {
 /* ── Visual novel párbeszéd ── */
 let dlg = null;   // { npc, tree, node, shown, full, typing }
 function openDialog(npc) {
+  if (npc.id && !npc.guest) fetch("/api/game/discover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "npc", key: npc.id }) }).catch(() => {});   // Napló
   if (npc.action) return runAction(npc.action);   // pl. felbérelhető kalandor: toborzó panel
   if (npc.guest) return guestTap(npc);                                   // vendég: rendelés / tálalás
   if (npc.innCounter && innShift()?.stage === "taken" && recite()) return;   // Fogadós: a rendelés felmondása

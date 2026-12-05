@@ -14,6 +14,7 @@ import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";
 import { addWear } from "../lib/game-gear.js";
 import { GAME_GUIDE } from "../lib/game-guide.js";
+import { NPC_INFO } from "../../public/js/game/journal-data.js";
 import { callGemini } from "../lib/gemini-client.js";
 import padliConfig from "../padli-config.js";   // harcmotor (a városi szerver WebSocketjén fut)
 import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL, BATTLE_ITEMS, HUNTS, HUNT_MAP } from "../../public/js/game/combat-data.js";
@@ -112,6 +113,8 @@ async function refillOrders(c, pl) {
 }
 
 async function state(c, pl) {
+  // Napló: minden tárgy, ami valaha a táskájába került
+  await c.query(`INSERT INTO game_discover (user_id, kind, key) SELECT user_id, 'item', item FROM game_items WHERE user_id = $1 ON CONFLICT DO NOTHING`, [pl.user_id]);
   await helperTick(c, pl);   // előbb a háttérmunkák (segéd, gyártás, béres), hogy a táska már a friss állapotot mutassa
   await jobTick(c, pl);
   await farmTick(c, pl);
@@ -469,6 +472,21 @@ router.get("/who", handle(async (req, uid) => {
     .map(p => ({ id: p.id, name: p.name, place: placeName(p.map), here: p.map === w.map, me: p.id === uid, battle: !!p.inBattle }))
     .sort((a, b) => b.me - a.me || b.here - a.here || a.name.localeCompare(b.name, "hu"));
   return { area, title: area === "town" ? "Townia (a házakkal és a tanyával)" : `Mélykazamata, ${parseInt(area.slice(7))}. szint`, count: list.length, list, online: allPlayers().length };
+}));
+
+/* ── Napló: amivel már találkoztál (tárgyak, szörnyek, helyek, szereplők) ── */
+router.get("/journal", handle(async (req, uid) => {
+  await pool.query(`INSERT INTO game_discover (user_id, kind, key) VALUES ($1, 'place', 'town') ON CONFLICT DO NOTHING`, [uid]);
+  const { rows } = await pool.query(`SELECT kind, key FROM game_discover WHERE user_id = $1`, [uid]);
+  const out = { item: [], mob: [], place: [], npc: [] };
+  for (const r of rows) out[r.kind]?.push(r.key);
+  return out;
+}));
+router.post("/discover", handle(async (req, uid) => {
+  const key = String(req.body.key || "");
+  if (req.body.kind !== "npc" || !NPC_INFO[key]) throw err(400, "Ismeretlen.");
+  await pool.query(`INSERT INTO game_discover (user_id, kind, key) VALUES ($1, 'npc', $2) ON CONFLICT DO NOTHING`, [uid, key]);
+  return { ok: true };
 }));
 
 /* ── Padli a szökőkútnál: bármit kérdezhetsz a játékról (a kalauz + a te állapotod alapján válaszol, Geminivel) ── */
@@ -1048,7 +1066,10 @@ async function loadHome(mapId) {
   for (const r of rows) { const f = FURNITURE[r.item]; if (!f || f.walk) continue; for (let dy = 0; dy < f.s[3] / 16; dy++) for (let dx = 0; dx < f.s[2] / 16; dx++) set.add(`${r.x + dx},${r.y + dy}`); }
   extraBlocked.set(mapId, set);
 }
-roomHooks.onEnter = async mapId => { if (mapId.startsWith("home:")) await loadHome(mapId); };
+roomHooks.onEnter = async (mapId, uid) => {
+  if (mapId.startsWith("home:")) await loadHome(mapId);
+  if (uid) pool.query(`INSERT INTO game_discover (user_id, kind, key) VALUES ($1, 'place', $2) ON CONFLICT DO NOTHING`, [uid, String(mapId).split(":")[0]]).catch(() => {});   // Napló: itt már járt
+};
 
 router.post("/home/place", handle(async (req, uid) => {
   const item = String(req.body.item || ""), f = FURNITURE[item], x = parseInt(req.body.x), y = parseInt(req.body.y);

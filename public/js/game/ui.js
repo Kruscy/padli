@@ -1,10 +1,12 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261207c";
-import { runStages } from "./minigames.js?v=20261207c";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS } from "./combat-data.js?v=20261207c";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261207c";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261207d";
+import { runStages } from "./minigames.js?v=20261207d";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261207d";
+import { MOBS } from "./town-map.js?v=20261207d";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS } from "./combat-data.js?v=20261207d";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261207d";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -73,7 +75,7 @@ const openMapPanel = () => mapHandler?.();
 const menuOpen = on => { $("gMenuList").hidden = !on; $("gMenuBtn").classList.toggle("on", on); };
 $("gMenuBtn").addEventListener("click", e => { e.stopPropagation(); menuOpen($("gMenuList").hidden); });
 document.addEventListener("pointerdown", e => { if (!e.target.closest?.("#gMenu")) menuOpen(false); });
-const MENU = { gBagBtn: () => openBag(), gProfBtn: () => openProfile(), gQuestBtn: () => openQuestLog(), gMapBtn: openMapPanel, gPartyBtn: () => openParty() };
+const MENU = { gBagBtn: () => openBag(), gProfBtn: () => openProfile(), gQuestBtn: () => openQuestLog(), gMapBtn: openMapPanel, gPartyBtn: () => openParty(), gJournalBtn: () => openJournal() };
 for (const [id, fn] of Object.entries(MENU)) $(id).addEventListener("click", () => { menuOpen(false); fn(); });
 
 /* ── Táska ── */
@@ -727,6 +729,61 @@ export async function openHunts() {
   };
 }
 
+/* ── Napló: minden, amivel már találkoztál; a többi „???” ── */
+const BOSS_FLOOR = {};
+const mobWhere = kind => {
+  const out = [];
+  for (const [map, list] of Object.entries(MOBS)) {
+    const n = parseInt(map.slice(7));
+    if (list.some(m => m.pack.includes(kind))) out.push(list.some(m => m.boss && m.pack[0] === kind) ? `Mélykazamata ${n}. szint (főellenség)` : `Mélykazamata ${n}. szint`);
+  }
+  const h = HUNTS.find(x => x.pack.includes(kind)); if (h && !out.length) out.push(`a Rejtélyes kalandor vadászata: Mélykazamata 1. szint, egy zsákutca`);
+  if (kind === "fenevad") out.push("a keleti erdő szélén, a titkos küldetés során");
+  return out;
+};
+const mobPic = (e, size = 48) => {
+  const k = e.boss ? size / e.boss.size : size / 16, bg = e.boss ? `${e.boss.frames * e.boss.size * k}px ${(e.boss.h || e.boss.size) * k}px` : `${64 * k}px ${64 * k}px`;
+  return `<span class="gjpic" style="width:${size}px;height:${size}px;background:url('${A}mobs/${e.boss ? e.boss.file : e.sheet}') 0 0 / ${bg} no-repeat"></span>`;
+};
+let journalCache = null;
+export async function openJournal(tab = "item", sel = null) {
+  try { journalCache = await api("journal"); } catch (e) { return toast(e.message, true); }
+  const J = journalCache, has = (k, id) => J[k].includes(id);
+  const lists = {
+    item: Object.keys(ITEMS).sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name, "hu")),
+    mob: Object.keys(ENEMIES).sort((a, b) => (ENEMIES[a].lvl - ENEMIES[b].lvl) || a.localeCompare(b)),
+    place: Object.keys(PLACE_INFO),
+    npc: Object.keys(NPC_INFO),
+  };
+  const TABS = { item: "🎒 Tárgyak", mob: "👹 Szörnyek", place: "🗺️ Helyek", npc: "🧑 Szereplők" };
+  const tabs = `<div class="gtabs">${Object.entries(TABS).map(([k, l]) => `<button type="button" data-jtab="${k}" class="${k === tab ? "on" : ""}">${l} <small>${lists[k].filter(id => has(k, id)).length}/${lists[k].length}</small></button>`).join("")}</div>`;
+  const tile = id => {
+    const known = has(tab, id);
+    if (!known) return `<button type="button" class="gjt unknown" disabled><span class="gjq">❓</span><small>???</small></button>`;
+    const pic = tab === "item" ? icon(id, 32) : tab === "mob" ? mobPic(ENEMIES[id], 32) : tab === "place" ? `<span class="gjq">${PLACE_INFO[id].icon}</span>` : `<span class="gjq">🧑</span>`;
+    const name = tab === "item" ? ITEMS[id].name : tab === "mob" ? ENEMIES[id].name : tab === "place" ? PLACE_INFO[id].name : NPC_INFO[id].name;
+    return `<button type="button" class="gjt ${sel === id ? "on" : ""}" data-jsel="${id}">${pic}<small>${esc(name)}</small></button>`;
+  };
+  let detail = `<p class="gmuted">Koppints egy felfedezett bejegyzésre. Amivel még nem találkoztál, az ❓ — fedezd fel!</p>`;
+  if (sel && has(tab, sel)) {
+    if (tab === "item") detail = `<div class="ginfo">${icon(sel, 40)}<div><b>${esc(ITEMS[sel].name)}</b>${itemInfo(sel).map(t => `<small>${esc(t)}</small>`).join("")}${howToGet(sel).map(t => `<small>${t}</small>`).join("")}</div></div>`;
+    else if (tab === "mob") {
+      const e = ENEMIES[sel], drops = Object.entries(e.drops || {}).map(([k, ch]) => `${esc(ITEMS[k]?.name || k)} (${Math.round(ch * 100)}%)`).join(", ");
+      detail = `<div class="ginfo">${mobPic(e, 64)}<div><b>${esc(e.name)}</b> <small>${ELEMENTS[e.el]?.emoji || ""} ${esc(ELEMENTS[e.el]?.name || e.el)} · ${e.lvl}. szintű${e.boss ? " · 👹 főellenség" : e.hunt ? " · 💀 vadászat" : ""}</small>
+        <small>❤️ ${e.hp} · ⚔️ ${e.atk} · 🔮 ${e.mag} · 🛡️ ${e.def} · 💨 ${e.spd} (alapértékek; a kazamatában erősebbek)</small>
+        ${e.abil ? `<small class="gabil">⚡ ${esc(e.abil)}</small>` : ""}${e.status ? `<small>Találatkor: ${STATUS[e.status.id]?.emoji || ""} ${esc(STATUS[e.status.id]?.name || e.status.id)} (${Math.round(e.status.chance * 100)}%)</small>` : ""}
+        <small>💰 ${e.xp} XP · ${e.gold} bronz${drops ? ` · zsákmány: ${drops}` : ""}</small>
+        <small>📍 ${esc(mobWhere(sel).join("; ") || "ismeretlen helyen")}</small></div></div>`;
+    } else if (tab === "place") detail = `<div class="ginfo"><span class="gjq big">${PLACE_INFO[sel].icon}</span><div><b>${esc(PLACE_INFO[sel].name)}</b><small>${esc(PLACE_INFO[sel].desc)}</small></div></div>`;
+    else detail = `<div class="ginfo"><span class="gjq big">🧑</span><div><b>${esc(NPC_INFO[sel].name)}</b><small>${esc(NPC_INFO[sel].desc)}</small><small>📍 ${esc(PLACE_INFO[NPC_INFO[sel].where]?.name || "")}</small></div></div>`;
+  }
+  const body = panel("📖 Napló", `${tabs}${detail}<div class="gjgrid">${lists[tab].map(tile).join("")}</div>`);
+  body.onclick = e => {
+    const t = e.target.closest("[data-jtab]"); if (t) return openJournal(t.dataset.jtab);
+    const b = e.target.closest("[data-jsel]"); if (b) return openJournal(tab, b.dataset.jsel === sel ? null : b.dataset.jsel);
+  };
+}
+
 /* ── Társak: állapot, értékek, képességek; ital nekik harcon kívül ── */
 export async function openParty() {
   let r;
@@ -1170,7 +1227,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261207c").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261207c").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261207d").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261207d").then(m => m.startShift());
 }
-addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); });
+addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
