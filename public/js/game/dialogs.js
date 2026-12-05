@@ -180,7 +180,20 @@ export const DIALOGS = {
   cehmester: {
     start: "a",
     nodes: {
-      a: { text: "Üdv a Céhházban, {nev}. Itt gyűlnek a város kalandorai.", next: "b" },
+      a: { text: "Hm. {nev}, ugye? Ilka szólt, hogy feljössz. Nem sokan jutnak el idáig.", next: "b" },
+      b: { text: "A Mélykazamata mélyén négy szörnyeteg tartja rettegésben a céhet. Akinek van mersze, az kap tőlem megbízást. De csak bizonyított kalandornak.", choices: [
+        { label: "⚔️ Különleges megbízások", action: "special" },
+        { label: "Mit kell bizonyítanom?", next: "felt" },
+        { label: "Majd ha erősebb leszek.", next: "pa" },
+      ] },
+      felt: { text: "Harci tapasztalatot, sok teljesített szörnyvadász-megbízást, a város népének tett szolgálatokat, és egy kis előleget a céh kasszájába. Ingyen senkit nem küldök a halálba.", next: "b" },
+      pa: { text: "Edzés, kalandor. A kazamata nem vár, de nem is szalad el.", next: null },
+    },
+  },
+  cehasszisztens: {
+    start: "a",
+    nodes: {
+      a: { text: "Üdv a Céhházban, {nev}! Ilka vagyok, a Céhmester titkára. Miben segíthetek?", next: "b" },
       b: { text: "Küldetést keresel?", choices: [
         { label: "📜 Megbízási tábla", action: "orders" },
         { label: "🗡️ Szörnyvadász-tábla", action: "bounties" },
@@ -190,7 +203,7 @@ export const DIALOGS = {
         { label: "Majd visszajövök.", next: "pa" },
       ] },
       munka: { text: "A város népe ide hozza a kéréseit: vödör a Pék néninek, patkó Gyuri gazdának, gyógyital a városőrnek. Elvállalod, elkészíted a Kovácsműhelyben vagy a Bájitalboltban, és itt leadod. A jutalom pénz és tapasztalat: bronz, ezüst, sőt arany is!", next: "b" },
-      titok: { text: "...Egy lejárat. A kazamatába. De még le van zárva. Ha eljön az ideje, innen indulnak az expedíciók.", mood: "titokzatos", next: "b" },
+      titok: { text: "A Céhmester? Fent van az irodájában, a lépcső tetején. Csak a legkeményebb kalandoroknak ad munkát… A Mélykazamata bejárata pedig a város északi szélén, a barlangban van.", mood: "titokzatos", next: "b" },
       hamar: { text: soon, next: null },
       pa: { text: "A céh ajtaja nyitva áll.", next: null },
     },

@@ -11,7 +11,7 @@ import { pool } from "../db.js";
 const players = new Map();
 /* Privát szobák bútorai (mapId → foglalt mezők) — a game.js tölti be belépéskor és frissíti elhelyezéskor */
 export const extraBlocked = new Map();
-export const roomHooks = { onEnter: null, onLeave: null, canEnter: null, roomInfo: null, onBattle: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
+export const roomHooks = { onEnter: null, onLeave: null, canEnter: null, roomInfo: null, onBattle: null, mobBlocked: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
 const dirty = new Set();
 const MAX_PLAYERS = 60;
 
@@ -87,7 +87,7 @@ export function attachGame(ws, getUser) {
         }
         return;
       }
-      if (map.blocked(x, y) || extraBlocked.get(p.map)?.has(`${x},${y}`)) return send(ws, { t: "g:pos", x: p.x, y: p.y });   // visszaigazítás
+      if (map.blocked(x, y) || extraBlocked.get(p.map)?.has(`${x},${y}`) || roomHooks.mobBlocked?.(p.map, x, y)) return send(ws, { t: "g:pos", x: p.x, y: p.y });   // visszaigazítás (az élő szörny elállja az utat)
       p.dir = x > p.x ? "right" : x < p.x ? "left" : y > p.y ? "down" : "up";
       p.x = x; p.y = y;
       dirty.add(p);

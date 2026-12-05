@@ -8,7 +8,7 @@ import { pool } from "../db.js";
 import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap } from "./game-town.js";
 import { MOBS, FENEVAD } from "../../public/js/game/town-map.js";
 import { ITEMS } from "../../public/js/game/craft-data.js";
-import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS } from "../../public/js/game/combat-data.js";
+import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS, SPECIAL } from "../../public/js/game/combat-data.js";
 
 const ROUND_MS = 25e3, MAX_PARTY = 4;
 const battles = new Map();            // id → battle
@@ -24,6 +24,10 @@ function mobsOf(mapId) {
   return (MOBS[mapId] || []).filter(m => !(mobState.get(m.id)?.deadUntil > now)).map(m => ({ id: m.id, kind: m.kind, x: m.x, y: m.y, boss: !!m.boss, busy: !!mobState.get(m.id)?.battle,
     rec: Math.max(...m.pack.map(k => recommendedLevel(k, m.scale || 1))) }));
 }
+/* az élő szörny mezőjére nem lehet lépni (a folyosón így elállja az utat) */
+const mobAt = new Map();   // mapId → Map("x,y" → mob)
+for (const [mapId, list] of Object.entries(MOBS)) mobAt.set(mapId, new Map(list.map(m => [`${m.x},${m.y}`, m])));
+roomHooks.mobBlocked = (mapId, x, y) => { const m = mobAt.get(mapId)?.get(`${x},${y}`); return !!m && !(mobState.get(m.id)?.deadUntil > Date.now()); };
 const announceMobs = mapId => sendToMap(mapId, { t: "g:mobs", map: mapId, mobs: mobsOf(mapId) });
 roomHooks.roomInfo = mapId => MOBS[mapId] ? { mobs: mobsOf(mapId) } : {};
 setInterval(() => { const now = Date.now(); for (const [id, s] of mobState) if (s.deadUntil && s.deadUntil <= now && !s.announced) { s.announced = true; for (const mapId of Object.keys(MOBS)) if (MOBS[mapId].some(m => m.id === id)) announceMobs(mapId); } }, 5000).unref();
@@ -350,6 +354,8 @@ async function finish(b, result, events) {
   }
   if (result === "win") for (const f of members.filter(x => !x.fled && !x.comp)) {
     const kills = {}; for (const e of b.enemies) kills[e.kind] = (kills[e.kind] || 0) + 1;
+    for (const s of SPECIAL) if (kills[s.boss] && b.map === `melyseg${s.floor}`)
+      await pool.query(`UPDATE game_quests SET stage = 2, updated_at = now() WHERE user_id = $1 AND quest = $2 AND stage = 1`, [f.uid, s.id]).catch(() => {});
     for (const [kind, n] of Object.entries(kills))
       await pool.query(`UPDATE game_bounties SET progress = LEAST(need, progress + $3) WHERE user_id = $1 AND status = 'accepted' AND target = $2 AND expires_at > now()`, [f.uid, kind, n]).catch(() => {});
   }

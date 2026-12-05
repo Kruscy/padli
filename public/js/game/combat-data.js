@@ -150,3 +150,17 @@ export const MERCS = {
              px: { tpl: "pancelos", hair: "#b8322a", skin: "#c98e5f", o1: "#c0392b", o2: "#2b2b33", extra: "szarv" } },
 };
 export const mercPrice = lvl => 20 + 6 * lvl;   // bronz / nap
+
+/* ── A Céhmester különleges megbízásai (Céhház, emelet): a Mélykazamata főellenségei, kemény előfeltételekkel ──
+   req: harci szint, teljesített szörnyvadász-megbízások, teljesített városi megbízások, az előző különleges megbízás,
+   és egy nem visszajáró előleg (a céh felszerelésére). A győzelmet a harcmotor jegyzi (game_quests: 1 → 2), a Céhmester fizet (→ 3). */
+export const SPECIAL = [
+  { id: "ceh1", boss: "oriasslime", floor: 2, name: "A Nyálkakirály", desc: "A Mélykazamata 2. szintjén egy óriási nyálkalény fojtja el a lefelé vezető utat. Tisztítsd meg a lépcsőt!",
+    req: { level: 6, bounties: 5, orders: 10, fee: 100 }, reward: { coins: 1500, xp: 250, items: { ametiszt: 2 } } },
+  { id: "ceh2", boss: "oriasbeka", floor: 4, name: "A mocsár ura", desc: "A 4. szinten a föld mérgező mocsárrá vált. Az Óriásbéka uralja. Ölj meg, mielőtt feljebb húzódik!",
+    req: { level: 9, bounties: 12, orders: 20, fee: 300, prev: "ceh1" }, reward: { coins: 4000, xp: 500, items: { ametiszt: 4 } } },
+  { id: "ceh3", boss: "tengu", floor: 6, name: "A szélvész-tengu", desc: "A 6. szint vihart kavaró démona már két céhes csapatot szórt szét. Te leszel a harmadik — a sikeres.",
+    req: { level: 12, bounties: 25, orders: 35, fee: 800, prev: "ceh2" }, reward: { coins: 10000, xp: 900, items: { ametiszt: 6 } } },
+  { id: "ceh4", boss: "oriasszellem", floor: 8, name: "A Mélység szelleme", desc: "A legalsó szinten egy ősi szellem várja, hogy valaki elég bátor legyen. A céh legnagyobb megbízása.",
+    req: { level: 15, bounties: 40, orders: 50, fee: 2000, prev: "ceh3" }, reward: { coins: 25000, xp: 1600, items: { ametiszt: 10 } } },
+];

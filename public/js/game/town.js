@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205v";
-import { DIALOGS } from "./dialogs.js?v=20261205v";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205v";
-import { FURNITURE } from "./craft-data.js?v=20261205v";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205v";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205v";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261205v";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205w";
+import { DIALOGS } from "./dialogs.js?v=20261205w";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205w";
+import { FURNITURE } from "./craft-data.js?v=20261205w";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205w";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205w";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261205w";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -20,7 +20,7 @@ const IMG = {};
 const loadImg = (key, src) => new Promise(res => { const i = new Image(); i.onload = () => { IMG[key] = i; res(); }; i.onerror = () => res(); i.src = src; });
 const SPRITES = new Set([...TOWN.looks, ...Object.values(MAPS).flatMap(m => m.npcs.map(n => n.sprite))]);
 const ready = Promise.all([
-  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement", "TilesetWallSimple", "TilesetInteriorFloor", "TilesetBed"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
+  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement", "TilesetWallSimple", "TilesetInteriorFloor", "TilesetBed", "TilesetCamp", "cave"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
   ...[...SPRITES].map(n => loadImg("c:" + n, `${A}chars/${n}.png`)),
 ]);
 
@@ -92,7 +92,7 @@ function buildTown(g, OBJECTS) {
     else if (c === "l") add("TilesetElement", [64, 0, 16, 16], X, Y, y);
     else if (c === "c" && !statue) { statue = true; add("TilesetHouse", [48, 240, 32, 32], X, Y, y + 1); }
   }
-  for (const hs of TOWN.houses) add("TilesetHouse", hs.sprite, hs.x * T, hs.y * T, hs.y + hs.h - 1, { label: hs.name, lw: hs.w });
+  for (const hs of TOWN.houses) add(hs.img || "TilesetHouse", hs.sprite, hs.x * T, hs.y * T, hs.y + hs.h - 1, { label: hs.name, lw: hs.w });
 }
 
 /* Mélykazamata: kőpadló, sötét kőfal (padló felé téglasávval), lépcsők, gyűjtőhelyek */
@@ -118,6 +118,10 @@ function buildDungeon(g, OBJECTS, map) {
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
     if (map.grid[y][x] === "U") g.drawImage(IMG.TilesetElement, 128, 192, 16, 16, x * T, y * T, T, T);
     if (map.grid[y][x] === "D") g.drawImage(IMG.TilesetElement, 128, 176, 16, 16, x * T, y * T, T, T);
+  }
+  for (const q of map.rests || []) {   // eldugott pihenőhely: tábortűz nyárssal és üst az alkímiához
+    OBJECTS.push({ img: "TilesetCamp", s: [128, 48, 32, 32], x: q.fire[0] * T - 8, y: q.fire[1] * T - 14, base: q.fire[1] });
+    OBJECTS.push({ img: "TilesetCamp", s: [96, 48, 16, 16], x: q.alch[0] * T, y: q.alch[1] * T, base: q.alch[1] });
   }
   for (const q of map.nodes) {
     let [img, sp] = NODE_SPRITES[q.type] || NODE_SPRITES.o;
@@ -246,7 +250,7 @@ function homeTiles() {
   for (const r of gameState()?.home || []) { const f = FURNITURE[r.item]; if (!f || f.walk) continue; for (let dy = 0; dy < f.s[3] / 16; dy++) for (let dx = 0; dx < f.s[2] / 16; dx++) set.add(`${r.x + dx},${r.y + dy}`); }
   return set;
 }
-const blocked = (x, y) => cur.blocked(x, y) || (curId.startsWith("home:") && homeTiles().has(`${x},${y}`));
+const blocked = (x, y) => cur.blocked(x, y) || (curId.startsWith("home:") && homeTiles().has(`${x},${y}`)) || (cur.kind === "dungeon" && mobs.some(q => q.x === x && q.y === y));   // élő szörny elállja az utat
 const spotAt = (x, y) => (cur.spots || []).find(p => p.x === x && p.y === y);
 function tryStep(dir) {
   const [dx, dy] = DIRS[dir];
@@ -275,7 +279,7 @@ function findPath(tx, ty) {   // szélességi keresés; a cél lehet foglalt is 
       if (nx < 0 || ny < 0 || nx >= cur.w || ny >= cur.h) continue;
       prev.set(k, [x, y]); q.push([nx, ny]);
     }
-    if (prev.size > 4000) break;
+    if (prev.size > (cur.kind === "dungeon" ? 40000 : 4000)) break;
   }
   if (!prev.has(key(tx, ty))) return [];
   const out = [];

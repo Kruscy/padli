@@ -1,18 +1,18 @@
 /* ── A Mélykazamata: 8 szintes, generált kazamata (a szerver és a böngésző ugyanazt állítja elő) ──
-   Szintenként 60×44 mező: 10–14 terem folyosókkal; lépcső fel (első terem) és le (utolsó terem).
-   Szörnyek a termekben (mélyebben erősebbek), a 2., 4., 6. és 8. szinten főellenség a lefelé vezető lépcső előtt.
-   Gyűjtőhelyek a falak mentén (érc, szén, gomba, csalán, levendula, gyökér, ritkán kristály) — a szakmák hasznára. */
+   12-05, 2. változat: óriási szintek, sok terem és 1 mező széles, kanyargós folyosók (a folyosón álló szörny elállja az utat,
+   csak legyőzve lehet továbbmenni). Nagyobb főellenség-terem: a lefelé vezető lépcső egy kis fülkében van, amit a főellenség
+   őriz. Eldugott pihenőhelyek (zsákutca végén): tűzrakóhely (főzés) és alkimista asztal (bájitalfőzés), pihenés.
+   Méretezés: egy irányba a pálya széléig, harcokkal együtt legalább ~20 perc. */
 
 export const DEPTH = 8;
-const W = 60, H = 44;
+const W = 210, H = 150;
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 
-/* szörnycsapatok szintenként (a combat-data.js ENEMIES-ből) */
 const POOLS = [
   null,
-  [["slime", "slime"], ["gomba", "slime"], ["denever", "denever"], ["slime", "gomba", "slime"]],
-  [["kigyo", "denever"], ["gomba", "gomba"], ["lang"], ["denever", "kigyo"]],
+  [["slime", "slime"], ["gomba", "slime"], ["denever", "denever"], ["slime", "gomba", "slime"], ["gomba"]],
+  [["kigyo", "denever"], ["gomba", "gomba"], ["lang"], ["denever", "kigyo"], ["slime", "slime", "slime"]],
   [["lang", "lang"], ["kisertet"], ["kigyo", "kigyo"], ["lang", "denever", "denever"]],
   [["csontvaz", "kisertet"], ["kisertet", "kisertet"], ["csontvaz"], ["lang", "csontvaz"]],
   [["csontvaz", "csontvaz"], ["kuklopsz"], ["kisertet", "csontvaz", "lang"]],
@@ -21,7 +21,7 @@ const POOLS = [
   [["kuklopsz", "kuklopsz", "kisertet"], ["csontvaz", "csontvaz", "csontvaz"], ["kuklopsz", "kisertet", "kisertet"]],
 ];
 const BOSSES = { 2: ["oriasslime", "slime", "slime"], 4: ["oriasbeka", "kigyo"], 6: ["tengu", "denever", "denever"], 8: ["oriasszellem", "kisertet", "kisertet"] };
-/* gyűjtőhelyek: kód → mi teremhet ott (a mélyebb szinteken bővebb) */
+const GUARDS = { 1: ["slime", "gomba", "slime"], 3: ["lang", "kisertet", "lang"], 5: ["kuklopsz", "csontvaz"], 7: ["kuklopsz", "kuklopsz", "kisertet"] };   // ahol nincs főellenség: erős őrcsapat
 export const NODES = {
   o: { name: "Vasérc-ér",    item: "vaserc", skill: "smith" },
   r: { name: "Rézérc-ér",    item: "rezerc", skill: "smith" },
@@ -35,63 +35,103 @@ export const NODES = {
 const NODE_POOL = n => ["o", "o", "s", "g", "g", "c", "f", ...(n >= 2 ? ["r", "v"] : []), ...(n >= 4 ? ["r", "s", "k"] : []), ...(n >= 6 ? ["k", "o"] : [])];
 
 export function genFloor(n) {
-  const r = rng(7919 * n + 1234);
+  const r = rng(7919 * n + 4321);
   const ri = (a, b) => a + Math.floor(r() * (b - a + 1));
   const grid = Array.from({ length: H }, () => Array(W).fill("#"));
   const rooms = [];
-  for (let tries = 0; rooms.length < 10 + (n % 5) && tries < 400; tries++) {
-    const w = ri(6, 13), h = ri(5, 9), x = ri(2, W - w - 3), y = ri(2, H - h - 3);
-    if (rooms.some(o => x < o.x + o.w + 2 && x + w + 2 > o.x && y < o.y + o.h + 2 && y + h + 2 > o.y)) continue;
-    rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1) });
+  const fits = (x, y, w, h, pad = 3) => x > 1 && y > 1 && x + w < W - 2 && y + h < H - 2 && !rooms.some(o => x < o.x + o.w + pad && x + w + pad > o.x && y < o.y + o.h + pad && y + h + pad > o.y);
+  // a bejárat-terem bal oldalon, a főellenség-terem a túlsó végén, nagyobb
+  const entry = { x: 3, y: ri(H / 2 - 8, H / 2 + 2), w: 8, h: 7, kind: "entry" }; rooms.push(entry);
+  const boss = { x: W - 24, y: ri(10, H - 30), w: 19, h: 15, kind: "boss" }; rooms.push(boss);
+  for (let tries = 0; rooms.length < 150 && tries < 12000; tries++) {
+    const w = ri(5, 11), h = ri(4, 8), x = ri(2, W - w - 3), y = ri(2, H - h - 3);
+    if (fits(x, y, w, h)) rooms.push({ x, y, w, h, kind: "room" });
   }
-  rooms.sort((a, b) => (a.cx + a.cy * 0.7) - (b.cx + b.cy * 0.7));          // nagyjából bal-fentről jobb-lentre
-  for (const o of rooms) for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) grid[y][x] = ".";
-  const corridor = (a, b) => {                                              // L alakú, 2 széles folyosó
-    let x = a.cx, y = a.cy;
-    const horizFirst = r() < 0.5;
-    const stepX = () => { while (x !== b.cx) { x += Math.sign(b.cx - x); grid[y][x] = "."; if (grid[y + 1]) grid[y + 1][x] = "."; } };
-    const stepY = () => { while (y !== b.cy) { y += Math.sign(b.cy - y); grid[y][x] = "."; grid[y][x + 1] = "."; } };
-    if (horizFirst) { stepX(); stepY(); } else { stepY(); stepX(); }
+  for (const o of rooms) { o.cx = o.x + (o.w >> 1); o.cy = o.y + (o.h >> 1); for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) grid[y][x] = "."; }
+  // összekötés: minimális feszítőfa (közelségi gráf) + néhány kör, 1 mező széles, kanyargós folyosókkal
+  const edges = [], inTree = new Set([0]), dist = (a, b) => Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy);
+  while (inTree.size < rooms.length) {
+    let best = null;
+    for (const i of inTree) for (let j = 0; j < rooms.length; j++) if (!inTree.has(j)) { const d = dist(rooms[i], rooms[j]); if (!best || d < best[2]) best = [i, j, d]; }
+    edges.push(best); inTree.add(best[1]);
+  }
+  for (let k = 0; k < 10; k++) { const a = ri(0, rooms.length - 1), b = ri(0, rooms.length - 1); if (a !== b && dist(rooms[a], rooms[b]) < 40) edges.push([a, b, 0]); }
+  const corridors = [];
+  const door = (o, tx, ty) => {   // a terem szélén egy pont a cél felé
+    const x = Math.max(o.x, Math.min(o.x + o.w - 1, tx)), y = Math.max(o.y, Math.min(o.y + o.h - 1, ty));
+    return [x, y];
   };
-  for (let i = 1; i < rooms.length; i++) corridor(rooms[i - 1], rooms[i]);
-  for (let i = 0; i < 3; i++) corridor(rooms[ri(0, rooms.length - 1)], rooms[ri(0, rooms.length - 1)]);   // pár kerülőút
-  const first = rooms[0], last = rooms[rooms.length - 1];
-  const up = [first.x + 1, first.y + 1], down = [last.x + last.w - 2, last.y + last.h - 2];
+  for (const [i, j] of edges) {
+    const a = rooms[i], b = rooms[j];
+    let [x, y] = door(a, b.cx, b.cy); const [tx, ty] = door(b, a.cx, a.cy);
+    const cells = [];
+    const horizFirst = r() < 0.5;
+    const go = (dx, dy) => { x += dx; y += dy; if (grid[y][x] === "#") { grid[y][x] = ","; cells.push([x, y]); } };
+    const mid = horizFirst ? ri(Math.min(x, tx), Math.max(x, tx)) : ri(Math.min(y, ty), Math.max(y, ty));   // egy plusz kanyar
+    if (horizFirst) { while (x !== mid) go(Math.sign(mid - x), 0); while (y !== ty) go(0, Math.sign(ty - y)); while (x !== tx) go(Math.sign(tx - x), 0); }
+    else { while (y !== mid) go(0, Math.sign(mid - y)); while (x !== tx) go(Math.sign(tx - x), 0); while (y !== ty) go(0, Math.sign(ty - y)); }
+    if (cells.length) corridors.push(cells);
+  }
+  // a lépcső-fülke a főellenség-terem jobb falában, 1 mező széles bejárattal
+  const alcove = [boss.x + boss.w, boss.cy];
+  grid[alcove[1]][alcove[0]] = ","; grid[alcove[1]][alcove[0] + 1] = ".";
+  const up = [entry.x + 1, entry.y + 1], down = [alcove[0] + 1, alcove[1]];
+  for (const [dx, dy] of [[0, -1], [0, 1], [1, 0], [1, -1], [1, 1]]) grid[down[1] + dy][down[0] + dx] = "#";   // a fülke csak a főellenségen át érhető el
   grid[up[1]][up[0]] = "U"; grid[down[1]][down[0]] = "D";
 
+  // eldugott pihenőhelyek: kis termek egy hosszú zsákutca végén
+  const rests = [];
+  for (let t = 0; t < 900 && rests.length < 5; t++) {
+    const x = ri(4, W - 10), y = ri(4, H - 9);
+    if (!fits(x, y, 5, 4, 4)) continue;
+    // a legközelebbi folyosó- vagy termezőhöz vezető ösvény (legalább 6 hosszú)
+    let best = null;
+    for (let yy = 1; yy < H - 1; yy++) for (let xx = 1; xx < W - 1; xx++) if (grid[yy][xx] === "," ) { const d = Math.abs(xx - (x + 2)) + Math.abs(yy - (y + 2)); if (d >= 6 && d < 18 && (!best || d < best[2])) best = [xx, yy, d]; }
+    if (!best) continue;
+    const room = { x, y, w: 5, h: 4, kind: "rest" }; rooms.push(room);
+    for (let yy = y; yy < y + 4; yy++) for (let xx = x; xx < x + 5; xx++) grid[yy][xx] = ".";
+    let px = x + 2, py = y + 2;
+    while (px !== best[0]) { px += Math.sign(best[0] - px); if (grid[py][px] === "#") grid[py][px] = ","; }
+    while (py !== best[1]) { py += Math.sign(best[1] - py); if (grid[py][px] === "#") grid[py][px] = ","; }
+    rests.push({ x: x + 1, y: y + 1, fire: [x + 1, y + 1], alch: [x + 3, y + 1] });
+  }
+
   const occupied = new Set([`${up}`, `${down}`]);
-  const free = (x, y) => grid[y]?.[x] === "." && !occupied.has(`${x},${y}`);
-  // szörnyek: a második teremtől, termenként 1–2
-  const mobs = [];
-  const pool = POOLS[n];
-  rooms.slice(1).forEach((o, i) => {
-    for (let k = 0; k < (o.w * o.h > 60 ? 2 : 1); k++) {
-      for (let t = 0; t < 20; t++) {
-        const x = ri(o.x + 1, o.x + o.w - 2), y = ri(o.y + 1, o.y + o.h - 2);
-        if (!free(x, y) || Math.abs(x - down[0]) + Math.abs(y - down[1]) < 3) continue;
-        const pack = pool[ri(0, pool.length - 1)];
-        mobs.push({ id: `m${n}_${mobs.length}`, kind: pack[0], x, y, pack, scale: 1 + 0.22 * (n - 1) });
-        occupied.add(`${x},${y}`); break;
-      }
-    }
-  });
-  if (BOSSES[n]) {   // főellenség a lefelé vezető lépcső előtt
-    const bx = Math.max(last.x, down[0] - 2), by = down[1];
-    occupied.add(`${bx},${by}`);
-    mobs.push({ id: `m${n}_boss`, kind: BOSSES[n][0], x: bx, y: by, pack: BOSSES[n], boss: true, respawn: 900, scale: 1 });
-  }
-  // gyűjtőhelyek: falhoz simuló padló-mezőkön
-  const nodes = [];
-  const np = NODE_POOL(n);
-  for (let t = 0; t < 900 && nodes.length < 26 + n * 2; t++) {
-    const x = ri(1, W - 2), y = ri(1, H - 2);
+  const free = (x, y) => (grid[y]?.[x] === "." || grid[y]?.[x] === ",") && !occupied.has(`${x},${y}`);
+  const mobs = [], pool = POOLS[n], scale = 1 + 0.22 * (n - 1);
+  // folyosó-őrök: minden legalább 5 hosszú folyosó közepén áll egy csapat — elállja az utat
+  for (const cells of corridors) {
+    if (cells.length < 5) continue;
+    const [x, y] = cells[cells.length >> 1];
     if (!free(x, y)) continue;
-    const walls = ["#"].includes(grid[y - 1][x]) + ["#"].includes(grid[y + 1][x]) + ["#"].includes(grid[y][x - 1]) + ["#"].includes(grid[y][x + 1]);
-    if (walls < 1 || walls > 2) continue;
-    const type = np[ri(0, np.length - 1)];
-    nodes.push({ x, y, type }); occupied.add(`${x},${y}`);
+    const pack = pool[ri(0, pool.length - 1)];
+    mobs.push({ id: `m${n}_${mobs.length}`, kind: pack[0], x, y, pack, scale, block: true, respawn: 600 });
+    occupied.add(`${x},${y}`);
   }
-  return { n, w: W, h: H, grid, up, down, mobs, nodes, rooms };
+  // termekben is akad szörny (ezeket ki lehet kerülni)
+  for (const o of rooms) if (o.kind === "room" && r() < 0.45) {
+    for (let t = 0; t < 15; t++) {
+      const x = ri(o.x + 1, o.x + o.w - 2), y = ri(o.y + 1, o.y + o.h - 2);
+      if (!free(x, y)) continue;
+      const pack = pool[ri(0, pool.length - 1)];
+      mobs.push({ id: `m${n}_${mobs.length}`, kind: pack[0], x, y, pack, scale, respawn: 300 }); occupied.add(`${x},${y}`); break;
+    }
+  }
+  // a lépcső-fülke bejáratát a főellenség (vagy egy erős őrcsapat) állja el
+  const bossPack = BOSSES[n] || GUARDS[n];
+  mobs.push({ id: `m${n}_boss`, kind: bossPack[0], x: alcove[0], y: alcove[1], pack: bossPack, boss: !!BOSSES[n], block: true, respawn: BOSSES[n] ? 900 : 600, scale: BOSSES[n] ? 1 : scale + 0.2 });
+  occupied.add(`${alcove}`);
+  // gyűjtőhelyek: falhoz simuló teremmezőkön
+  const nodes = [], np = NODE_POOL(n);
+  for (let t = 0; t < 16000 && nodes.length < 130 + n * 6; t++) {
+    const x = ri(1, W - 2), y = ri(1, H - 2);
+    if (grid[y][x] !== "." || occupied.has(`${x},${y}`)) continue;
+    const walls = (grid[y - 1][x] === "#") + (grid[y + 1][x] === "#") + (grid[y][x - 1] === "#") + (grid[y][x + 1] === "#");
+    if (walls !== 1) continue;
+    nodes.push({ x, y, type: np[ri(0, np.length - 1)] }); occupied.add(`${x},${y}`);
+  }
+  for (const rs of rests) { occupied.add(`${rs.fire}`); occupied.add(`${rs.alch}`); }
+  return { n, w: W, h: H, grid, up, down, mobs, nodes, rooms, rests };
 }
 
 /* térkép-objektum a városi rendszerhez (blocked/portal/spawn), és a szörnylista */
@@ -101,12 +141,15 @@ export function buildDepth(entrance) {
   floors.forEach((f, i) => {
     const id = `melyseg${f.n}`;
     const nodeAt = new Map(f.nodes.map(q => [`${q.x},${q.y}`, q]));
+    const restAt = new Set(f.rests.flatMap(q => [`${q.fire}`, `${q.alch}`]));
     const prev = floors[i - 1], next = floors[i + 1];
     maps[id] = {
-      id, kind: "dungeon", name: `Mélykazamata – ${f.n}. szint`, depth: f.n, w: f.w, h: f.h, grid: f.grid, npcs: [], nodes: f.nodes,
+      id, kind: "dungeon", name: `Mélykazamata – ${f.n}. szint`, depth: f.n, w: f.w, h: f.h, grid: f.grid, npcs: [], nodes: f.nodes, rests: f.rests,
+      spots: f.rests.flatMap(q => [{ x: q.fire[0], y: q.fire[1], action: "rest:fire", label: "🔥 Tábortűz" }, { x: q.alch[0], y: q.alch[1], action: "rest:alch", label: "⚗️ Alkimista asztal" }]),
       spawn: [f.up[0] + 1, f.up[1]],
-      blocked: (x, y) => x < 0 || y < 0 || x >= f.w || y >= f.h || f.grid[y][x] === "#" || nodeAt.has(`${x},${y}`),
+      blocked: (x, y) => x < 0 || y < 0 || x >= f.w || y >= f.h || f.grid[y][x] === "#" || nodeAt.has(`${x},${y}`) || restAt.has(`${x},${y}`),
       node: (x, y) => nodeAt.get(`${x},${y}`) || null,
+      nearRest: (x, y) => f.rests.some(q => Math.abs(q.fire[0] - x) + Math.abs(q.fire[1] - y) <= 2 || Math.abs(q.alch[0] - x) + Math.abs(q.alch[1] - y) <= 2),
       portal: (x, y) => {
         if (x === f.up[0] && y === f.up[1]) return prev ? { map: `melyseg${prev.n}`, x: prev.down[0] - 1, y: prev.down[1], dir: "left" } : { ...entrance };
         if (x === f.down[0] && y === f.down[1] && next) return { map: `melyseg${next.n}`, x: next.up[0] + 1, y: next.up[1], dir: "right" };

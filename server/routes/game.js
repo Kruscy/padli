@@ -13,7 +13,7 @@ import multer from "multer";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";   // harcmotor (a városi szerver WebSocketjén fut)
-import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice } from "../../public/js/game/combat-data.js";
+import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL } from "../../public/js/game/combat-data.js";
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
@@ -37,8 +37,14 @@ function shopHere(uid) {
   if (w.map === "town" && ARUS && Math.abs(w.x - ARUS.x) + Math.abs(w.y - ARUS.y) <= 2) return "piac";
   throw err(400, "Itt nincs bolt.");
 }
-/* munkahely: a konyha a saját otthonod, a többi a ház */
+/* munkahely: a konyha a saját otthonod, a többi a ház; a kazamata pihenőhelyén főzni és bájitalt főzni is lehet */
 const stationMap = (station, uid) => station === "konyha" ? `home:${uid}` : station;
+function atStation(uid, station) {
+  const w = at(uid);
+  if (w.map === stationMap(station, uid)) return w;
+  if ((station === "konyha" || station === "bajitalbolt") && MAPS[w.map]?.nearRest?.(w.x, w.y)) return w;
+  throw err(409, "Ezt itt nem lehet.");
+}
 
 router.use(requireLogin, (req, res, next) => gameAllowed(req.session.user) ? next() : res.status(403).json({ error: "A város még épül." }));
 
@@ -218,6 +224,20 @@ function gatherDeep(uid, w, x, y) {
   });
 }
 
+/* Pihenés a kazamata pihenőhelyén: teljes gyógyulás neked és a társaidnak (5 percenként) */
+const restAt = new Map();
+router.post("/rest", handle((req, uid) => {
+  const w = at(uid);
+  if (!MAPS[w.map]?.nearRest?.(w.x, w.y)) throw err(400, "Itt nem lehet pihenni.");
+  if (Date.now() - (restAt.get(uid) || 0) < 5 * 60e3) throw err(400, "Nemrég pihentél. Pár perc múlva újra lehet.");
+  restAt.set(uid, Date.now());
+  return tx(uid, async (c, pl) => {
+    await c.query(`UPDATE game_players SET hp = NULL, mp = NULL, hp_at = now() WHERE user_id = $1`, [uid]);
+    await c.query(`UPDATE game_mercs SET hp = NULL, mp = NULL WHERE user_id = $1`, [uid]);
+    return { ...(await state(c, pl)), msg: "A tűz mellett kipihented magad: teljes életerő és mana — a társaidnak is." };
+  });
+}));
+
 /* ── Profil: harci értékek, pontok elosztása, képességek erősítése ── */
 async function profileView(c, pl) {
   const L = combatLevel(pl.combat_xp), cls = pl.class || "harcos";
@@ -293,6 +313,47 @@ router.post("/mercs/dismiss", handle((req, uid) => tx(uid, async (c, pl) => {
   return { ...(await mercView(c, pl)), msg: "Elbocsátottad. (A kifizetett napokat nem adja vissza.)" };
 })));
 
+/* ── A Céhmester különleges megbízásai (Céhház, emelet) ── */
+async function specialView(c, pl) {
+  const uid = pl.user_id, L = combatLevel(pl.combat_xp);
+  const { rows: [{ b }] } = await c.query(`SELECT count(*)::int b FROM game_bounties WHERE user_id = $1 AND status = 'done'`, [uid]);
+  const { rows: [{ o }] } = await c.query(`SELECT count(*)::int o FROM game_orders WHERE user_id = $1 AND status = 'done'`, [uid]);
+  const { rows } = await c.query(`SELECT quest, stage FROM game_quests WHERE user_id = $1 AND quest LIKE 'ceh%'`, [uid]);
+  const st = Object.fromEntries(rows.map(r => [r.quest, r.stage]));
+  return { level: L, bounties: b, orders: o, coins: pl.coins, list: SPECIAL.map(s => {
+    const checks = [
+      { label: `Harci szint: ${s.req.level}.`, ok: L >= s.req.level, have: L },
+      { label: `Teljesített szörnyvadász-megbízás: ${s.req.bounties}`, ok: b >= s.req.bounties, have: b },
+      { label: `Teljesített városi megbízás: ${s.req.orders}`, ok: o >= s.req.orders, have: o },
+      ...(s.req.prev ? [{ label: `Előtte: „${SPECIAL.find(x => x.id === s.req.prev).name}”`, ok: (st[s.req.prev] || 0) >= 3 }] : []),
+      { label: `Előleg: ${moneyText(s.req.fee)}`, ok: pl.coins >= s.req.fee },
+    ];
+    return { id: s.id, name: s.name, desc: s.desc, boss: s.boss, floor: s.floor, reward: s.reward, stage: st[s.id] || 0, checks, ready: checks.every(x => x.ok) };
+  }) };
+}
+const atMester = uid => { const w = at(uid, "cehhaz2"), n = MAPS.cehhaz2.npcs[0]; if (Math.abs(w.x - n.x) + Math.abs(w.y - n.y) > 3) throw err(400, "Menj közelebb a Céhmesterhez."); };
+router.get("/special", handle((req, uid) => tx(uid, async (c, pl) => specialView(c, pl))));
+router.post("/special/accept", handle((req, uid) => { atMester(uid); return tx(uid, async (c, pl) => {
+  const s = SPECIAL.find(x => x.id === req.body.id); if (!s) throw err(400, "Nincs ilyen megbízás.");
+  const v = (await specialView(c, pl)).list.find(x => x.id === s.id);
+  if (v.stage > 0) throw err(400, "Ezt már elvállaltad.");
+  const miss = v.checks.find(x => !x.ok); if (miss) throw err(400, `Még nem vagy rá méltó. Hiányzik: ${miss.label}`);
+  await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, s.req.fee]); pl.coins -= s.req.fee;
+  await setQuest(c, uid, s.id, 1);
+  return { ...(await specialView(c, pl)), msg: `Elvállaltad: „${s.name}”. A Mélykazamata ${s.floor}. szintjén vár. Sok szerencsét!` };
+}); }));
+router.post("/special/claim", handle((req, uid) => { atMester(uid); return tx(uid, async (c, pl) => {
+  const s = SPECIAL.find(x => x.id === req.body.id); if (!s) throw err(400, "Nincs ilyen megbízás.");
+  const q = await questStage(c, uid, s.id);
+  if (q.stage !== 2) throw err(400, q.stage === 3 ? "Ezt már kifizettem." : "Előbb győzd le!");
+  await c.query(`UPDATE game_players SET coins = coins + $2, combat_xp = combat_xp + $3 WHERE user_id = $1`, [uid, s.reward.coins, s.reward.xp]);
+  for (const [it, n] of Object.entries(s.reward.items || {})) await c.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1, $2, 0, $3)
+    ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + $3`, [uid, it, n]);
+  pl.coins += s.reward.coins; pl.combat_xp += s.reward.xp;
+  await setQuest(c, uid, s.id, 3);
+  return { ...(await specialView(c, pl)), msg: `A Céhmester elismerően bólint: +${moneyText(s.reward.coins)}, +${s.reward.xp} harci tapasztalat.` };
+}); }));
+
 /* ── Szörnyvadász-tábla (Céhház): „győzz le N szörnyet / egy főellenséget” ── */
 const BOUNTY_KINDS = Object.keys(ENEMIES).filter(k => !ENEMIES[k].quest);
 async function refillBounties(c, pl) {
@@ -339,7 +400,7 @@ router.post("/bounties/claim", handle((req, uid) => { at(uid, "cehhaz"); return 
 router.post("/craft/start", handle((req, uid) => {
   const id = req.body.recipe, r = RECIPES[id];
   if (!r) throw err(400, "Ismeretlen recept.");
-  at(uid, stationMap(r.station, uid));
+  atStation(uid, r.station);
   return tx(uid, async (c, pl) => {
     if (lvl(pl, skillOf(id)) < r.lvl) throw err(400, `Ehhez ${r.lvl}. szint kell.`);
     for (const [it, n] of Object.entries(r.in)) {
@@ -358,7 +419,7 @@ router.post("/craft/finish", handle((req, uid) => {
   if (!job || job.uid !== uid) throw err(400, "Ez a munka már lezárult.");
   crafts.delete(req.body.token);
   const r = RECIPES[job.recipe];
-  at(uid, stationMap(r.station, uid));
+  atStation(uid, r.station);
   const scores = (Array.isArray(req.body.scores) ? req.body.scores : []).slice(0, r.stages.length).map(v => Math.max(0, Math.min(100, Number(v) || 0)));
   if (scores.length !== r.stages.length) throw err(400, "Hiányos eredmény.");
   if (Date.now() - job.start < r.stages.length * 2500) throw err(400, "Túl gyors volt, próbáld újra.");

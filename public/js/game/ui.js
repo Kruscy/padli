@@ -1,8 +1,8 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD } from "./craft-data.js?v=20261205v";
-import { runStages } from "./minigames.js?v=20261205v";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261205v";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205v";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD } from "./craft-data.js?v=20261205w";
+import { runStages } from "./minigames.js?v=20261205w";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261205w";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205w";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -527,6 +527,44 @@ export function refreshProfileButton() {
   el.innerHTML = f ? `<img src="${A}${f}" alt="Profil">` : "👤";
 }
 
+/* ── A Céhmester különleges megbízásai ── */
+export async function openSpecial() {
+  let r;
+  try { r = await fetch("/api/game/special").then(x => x.json()); } catch { return toast("Nem sikerült betölteni.", true); }
+  const body = panel("⚔️ Különleges megbízások", `<p class="gmuted">Harci szint: ${r.level} · szörnyvadász-megbízás: ${r.bounties} · városi megbízás: ${r.orders} · nálad: ${money(r.coins)}</p>` +
+    r.list.map(s => {
+      const bossName = ENEMIES[s.boss]?.name || s.boss;
+      const rw = `${money(s.reward.coins)} · ${s.reward.xp} harci XP${Object.entries(s.reward.items || {}).map(([it, n]) => ` · ${n}× ${esc(ITEMS[it]?.name || it)}`).join("")}`;
+      const status = s.stage === 3 ? `<small class="okc">✅ Teljesítve</small>`
+        : s.stage === 2 ? `<div class="gbtns" style="justify-content:flex-start"><button type="button" data-claim="${s.id}">🏆 Jelentem a győzelmet</button></div>`
+        : s.stage === 1 ? `<small>⏳ Folyamatban: győzd le — ${esc(bossName)}, Mélykazamata ${s.floor}. szint</small>`
+        : `<small>${s.checks.map(c => `${c.ok ? "✅" : "❌"} ${esc(c.label)}${c.have != null && !c.ok ? ` (most: ${c.have})` : ""}`).join("<br>")}</small>
+           <div class="gbtns" style="justify-content:flex-start"><button type="button" data-accept="${s.id}" ${s.ready ? "" : "disabled"}>Elvállalom</button></div>`;
+      return `<div class="merc ${s.stage === 3 ? "hired" : ""}"><div class="gname"><b>${esc(s.name)}</b> <small>Célpont: ${esc(bossName)} · ${s.floor}. szint</small>
+        <small>${esc(s.desc)}</small><small class="gstages">Jutalom: ${rw}</small>${status}</div></div>`;
+    }).join(""));
+  body.onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    try {
+      if (b.dataset.accept) { if (!confirm("Az előleget nem kapod vissza. Elvállalod?")) return; toast((await api("special/accept", { id: b.dataset.accept })).msg); }
+      if (b.dataset.claim) toast((await api("special/claim", { id: b.dataset.claim })).msg);
+      loadState(); openSpecial();
+    } catch (er) { toast(er.message, true); }
+  };
+}
+
+/* ── Pihenőhely a kazamatában: tábortűz (pihenés, főzés) és üst (bájitalfőzés) ── */
+function openRest(kind) {
+  if (kind === "alch") return openCraft("bajitalbolt");
+  const body = panel("🔥 Tábortűz", `<p class="gmuted">Eldugott pihenőhely. A tűz mellett kipihenheted magad (a társaid is), és nyárson-bográcsban főzhetsz.</p>
+    <div class="gbtns"><button type="button" data-r="rest">😴 Pihenek (teljes gyógyulás)</button><button type="button" data-r="cook">🍳 Főzök</button></div>`);
+  body.onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.r === "cook") return openCraft("konyha");
+    try { toast((await api("rest")).msg); closePanel(); } catch (er) { toast(er.message, true); }
+  };
+}
+
 /* ── Toborzó: felbérelhető kalandorok a Céhházban ── */
 export async function openMercs(focus = null) {
   let r;
@@ -597,9 +635,11 @@ export function runAction(action) {
   else if (kind === "pixel") openPixelEditor();
   else if (action === "bounties") openBounties();
   else if (kind === "merc") openMercs(arg);
+  else if (action === "special") openSpecial();
+  else if (kind === "rest") openRest(arg);
   else if (action === "profile") openProfile();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261205v").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261205v").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261205w").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261205w").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

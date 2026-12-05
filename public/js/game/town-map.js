@@ -1,4 +1,4 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261205v";
+import { buildDepth } from "./dungeon-gen.js?v=20261205w";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -43,7 +43,7 @@ const HOUSES = [
   { x: 49, y: 6,  sprite: [128, 0, 64, 48], door: 1, name: "Üzletsor", id: "shop", private: true },
   { x: 57, y: 8,  sprite: [304, 0, 64, 48], door: 2, name: "Lakóház", id: "home", private: true },
   { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
-  { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },   // kőboltív: a 8 szintes kazamata bejárata
+  { x: 42, y: 2,  sprite: [0, 0, 48, 48], img: "cave", door: 1, name: "Barlang", id: "melyseg1" },   // a város északi szélén: a 8 szintes Mélykazamata bejárata
 ];
 for (const hs of HOUSES) {
   hs.w = hs.sprite[2] / 16; hs.h = hs.sprite[3] / 16;
@@ -250,44 +250,32 @@ MAPS.fogado2.name = "Fogadó – emelet";
 /* a titkos szörny: csak a küldetésen lévő játékosnak látszik, a keleti erdő szélén */
 export const FENEVAD = { x: 61, y: 32 };
 
-/* ── Céhcsarnok: Céhmester, hirdetőtáblák, a kazamata lépcsője, felbérelhető kalandorok ── */
+/* ── Céhcsarnok: a pultnál a Céhmester asszisztense, hirdetőtáblák, felbérelhető kalandorok; lépcső az emeleti irodába ── */
 const merc = (id, name, x, y, dir) => ({ id: `merc-${id}`, name, x, y, dir, sprite: `merc-${id}`, color: "#1d4ed8", action: `merc:${id}` });
 MAPS.cehhaz = makeHall("cehhaz", { w: 21, h: 13, wall: "green", floor: "green", house: "cehhaz",
-  items: [[1, 1, E.BIGSHELF], [6, 1, E.DRESSER], [13, 1, E.WIDESHELF], [9, 3, E.LONGTABLE], [16, 1, E.PLANT], [19, 1, STAIRS_DOWN, true],
+  items: [[1, 1, E.BIGSHELF], [6, 1, E.DRESSER], [13, 1, E.WIDESHELF], [9, 3, E.LONGTABLE], [16, 1, E.PLANT], [19, 1, STAIRS_UP, true],
           [4, 7, E.LONGTABLE], [13, 7, E.LONGTABLE], [4, 6, E.STOOL], [6, 6, E.STOOL], [13, 6, E.STOOL], [15, 6, E.STOOL],
           [1, 10, E.CHEST], [19, 10, E.PLANT], [1, 6, E.PLANT], [8, 10, E.RUG, true], [12, 10, E.RUG, true]],
-  npcs: [{ id: "cehmester", name: "Céhmester", x: 10, y: 2, dir: "down", sprite: "Inspector", color: "#0f766e", talk: "cehmester" },
+  npcs: [{ id: "cehasszisztens", name: "Ilka, a céh titkára", x: 10, y: 2, dir: "down", sprite: "Woman", color: "#0f766e", talk: "cehasszisztens" },
          merc("brokk", "Brokk", 3, 5, "down"), merc("liora", "Liora", 7, 5, "down"), merc("kael", "Kael", 12, 5, "down"),
          merc("vira", "Vira", 17, 5, "down"), merc("morgana", "Morgana", 4, 9, "right"), merc("drakos", "Drakos", 16, 9, "left")],
   spots: [{ x: 4, y: 2, action: "bounties", label: "🗡️ Szörnytábla" }, { x: 15, y: 3, action: "orders", label: "📜 Megbízások" }],
-  portals: [{ x: 19, y: 1, to: { map: "kazamata1", x: 13, y: 14, dir: "up" } }] });
+  portals: [{ x: 19, y: 1, to: { map: "cehhaz2", x: 10, y: 1, dir: "left" } }] });
 MAPS.cehhaz.name = "Céhház";
+/* Emelet: a Céhmester irodája — különleges megbízások */
+MAPS.cehhaz2 = makeHall("cehhaz2", { w: 13, h: 9, wall: "green", floor: "green", door: false, house: "cehhaz",
+  items: [[1, 1, E.BIGSHELF], [4, 1, E.WIDESHELF], [5, 3, E.LONGTABLE], [11, 1, STAIRS_DOWN, true], [1, 6, E.CHEST], [10, 6, E.PLANT], [1, 4, E.PLANT],
+          [8, 1, E.DRESSER], [5, 6, E.RUG, true]],
+  npcs: [{ id: "cehmester", name: "Céhmester", x: 6, y: 2, dir: "down", sprite: "Inspector", color: "#0f766e", talk: "cehmester" }],
+  portals: [{ x: 11, y: 1, to: { map: "cehhaz", x: 18, y: 1, dir: "left" } }] });
+MAPS.cehhaz2.name = "Céhház – a Céhmester irodája";
 
-/* ── Kazamata (a Céhház lejáratán át): szörnyek, a végén főellenség ──
-   MOBS: a harcmotor (server/lib/battle.js) kezeli, ki él és mikor éled újra; a pack a harcba kerülő ellenségek. */
-MAPS.kazamata1 = makeHall("kazamata1", { w: 26, h: 16, wall: "brown", floor: "green", door: true,
-  exitTo: { map: "cehhaz", x: 18, y: 1, dir: "left" },
-  items: [[2, 2, E.CRATE], [3, 2, E.CRATE], [22, 2, E.CRATE], [23, 13, E.CHEST], [8, 7, E.POT], [17, 7, E.POT], [12, 4, E.POT], [13, 4, E.POT],
-          [5, 8, E.CRATE], [20, 8, E.CRATE], [1, 13, E.POT]],
-  npcs: [] });
-MAPS.kazamata1.name = "Kazamata – első szint";
 /* ── A Mélykazamata 8 szintje (generált, lásd dungeon-gen.js) ── */
 const DEPTH = buildDepth({ map: "town", x: 43, y: 5, dir: "down" });
 Object.assign(MAPS, DEPTH.maps);
 ROOM_SPAWN.melyseg1 = { x: DEPTH.maps.melyseg1.spawn[0], y: DEPTH.maps.melyseg1.spawn[1] };
 export const MOBS = {
   ...DEPTH.mobs,
-  kazamata1: [
-    { id: "k1a", kind: "slime", x: 5, y: 4, pack: ["slime", "slime"] },
-    { id: "k1b", kind: "gomba", x: 10, y: 3, pack: ["gomba", "slime"] },
-    { id: "k1c", kind: "denever", x: 17, y: 4, pack: ["denever", "denever"] },
-    { id: "k1d", kind: "kigyo", x: 21, y: 5, pack: ["kigyo"] },
-    { id: "k1e", kind: "lang", x: 6, y: 11, pack: ["lang", "lang"] },
-    { id: "k1f", kind: "kisertet", x: 11, y: 11, pack: ["kisertet", "csontvaz"] },
-    { id: "k1g", kind: "csontvaz", x: 17, y: 11, pack: ["csontvaz", "csontvaz"] },
-    { id: "k1h", kind: "kuklopsz", x: 22, y: 11, pack: ["kuklopsz"] },
-    { id: "k1boss", kind: "demonkuklopsz", x: 12, y: 2, pack: ["demonkuklopsz", "kisertet"], boss: true, respawn: 600 },
-  ],
 };
 
 /* „home:5” → a minta (MAPS.home) */
