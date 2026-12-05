@@ -11,7 +11,7 @@ import { pool } from "../db.js";
 const players = new Map();
 /* Privát szobák bútorai (mapId → foglalt mezők) — a game.js tölti be belépéskor és frissíti elhelyezéskor */
 export const extraBlocked = new Map();
-export const roomHooks = { onEnter: null, onLeave: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
+export const roomHooks = { onEnter: null, onLeave: null, canEnter: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
 const dirty = new Set();
 const MAX_PLAYERS = 60;
 
@@ -67,6 +67,11 @@ export function attachGame(ws, getUser) {
       if (portal && MAPS[portal.map]) {           // ajtó: át a másik helyszínre
         // privát ház/bolt: mindenkinek a saját példánya („home:<id>”)
         const target = portal.private ? `${portal.map}:${p.id}` : portal.map;
+        // zárt ajtó (pl. titkos bolt jelszó nélkül)
+        if (roomHooks.canEnter) {
+          const deny = await roomHooks.canEnter(target, p.id).catch(() => "Zárva.");
+          if (deny) { send(ws, { t: "g:toast", text: deny }); return send(ws, { t: "g:pos", x: p.x, y: p.y }); }
+        }
         if (roomHooks.onEnter) await roomHooks.onEnter(target, p.id).catch(e => console.error("[város] szoba betöltése:", e.message));
         toMap(p.map, { t: "g:leave", id: p.id }, ws);
         dirty.delete(p);

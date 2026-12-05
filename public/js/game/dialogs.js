@@ -91,6 +91,32 @@ export const DIALOGS = {
       pa: { text: "Kukkants csak! De a tűzhöz ne nyúlj.", next: null },
     },
   },
+  titkos_kalandor: {
+    start: "a",
+    nodes: {
+      a: { text: "...Csukd be az ajtót. Halkabban. Nem akarom, hogy a fél fogadó hallja.", mood: "titokzatos", next: "b" },
+      b: { text: "Egy fenevad ólálkodik a keleti erdő szélén. Holdfényes éjszakákon jön elő. Kell valaki, aki nem fél tőle.", choices: [
+        { label: "🗡️ Mesélj a küldetésről", action: "quest:fenevad" },
+        { label: "Ki vagy te egyáltalán?", next: "ki" },
+        { label: "Majd máskor.", next: "pa" },
+      ] },
+      ki: { text: "Valaki, aki sok szörnyet látott már. A nevem nem számít. A fogadós tudja, hol talál, ha baj van.", mood: "titokzatos", next: "b" },
+      pa: { text: "Ne beszélj rólam senkinek.", next: null },
+    },
+  },
+  arnyarus: {
+    start: "a",
+    nodes: {
+      a: { text: "Holdfény... jól mondtad. Lépj be, és ne nyúlj semmihez, amíg nem mondom.", mood: "titokzatos", next: "b" },
+      b: { text: "Nálam olyat találsz, amit máshol nem. És megveszem, amit mások nem mernek.", choices: [
+        { label: "🕯️ Mutasd az árudat", action: "shop:titkosbolt" },
+        { label: "Honnan vannak ezek?", next: "honnan" },
+        { label: "Megyek is.", next: "pa" },
+      ] },
+      honnan: { text: "Kérdezz kevesebbet, és vásárolj többet. A fenevadak trófeáiért jól fizetek.", next: "b" },
+      pa: { text: "Az ajtót halkan csukd be magad után.", next: null },
+    },
+  },
   arus: {
     start: "a",
     nodes: {

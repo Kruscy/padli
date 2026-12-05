@@ -1,11 +1,11 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf } from "./town-map.js?v=20261205m";
-import { DIALOGS } from "./dialogs.js?v=20261205m";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast } from "./ui.js?v=20261205l";
-import { FURNITURE } from "./craft-data.js?v=20261205i";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205l";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205n";
+import { DIALOGS } from "./dialogs.js?v=20261205n";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205n";
+import { FURNITURE } from "./craft-data.js?v=20261205n";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205n";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -18,7 +18,7 @@ const IMG = {};
 const loadImg = (key, src) => new Promise(res => { const i = new Image(); i.onload = () => { IMG[key] = i; res(); }; i.onerror = () => res(); i.src = src; });
 const SPRITES = new Set([...TOWN.looks, ...Object.values(MAPS).flatMap(m => m.npcs.map(n => n.sprite))]);
 const ready = Promise.all([
-  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement", "TilesetWallSimple", "TilesetInteriorFloor"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
+  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement", "TilesetWallSimple", "TilesetInteriorFloor", "TilesetBed"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
   ...[...SPRITES].map(n => loadImg("c:" + n, `${A}chars/${n}.png`)),
 ]);
 
@@ -108,7 +108,7 @@ function buildRoom(g, OBJECTS, room) {
     tile("TilesetWallSimple", wx + cx, wy + cy, x, y);
   }
   if (room.exit) g.drawImage(IMG.TilesetElement, 96, 160, 16, 16, ex * T, (ey - 1) * T, T, T);   // lábtörlő a kijárat előtt
-  for (const [x, y, sp, walk, src] of room.items) OBJECTS.push({ img: src === "h" ? "TilesetHouse" : "TilesetElement", s: sp, x: x * T, y: y * T, base: walk ? y - 0.5 : y + sp[3] / 16 - 1 });
+  for (const [x, y, sp, walk, src] of room.items) OBJECTS.push({ img: src === "h" ? "TilesetHouse" : src === "b" ? "TilesetBed" : "TilesetElement", s: sp, x: x * T, y: y * T, base: walk ? y - 0.5 : y + sp[3] / 16 - 1 });
 }
 
 /* ── Alak: 16×16-os kockák a karakterlapon; oszlop = irány, sor = járás-fázis (0–3) ── */
@@ -171,6 +171,7 @@ function connect() {
     }
     else if (m.t === "g:join") { addOther(m.p); updateCount(); log(`${m.p.name} ${cur.kind === "town" ? "megérkezett" : "bejött"}.`, true); }
     else if (m.t === "g:leave") { const o = others.get(m.id); if (o) log(`${o.name} elment.`, true); others.delete(m.id); updateCount(); }
+    else if (m.t === "g:toast") { toast(m.text, true); waitPortal = 0; }
     else if (m.t === "g:purse") { purse = { x: m.x, y: m.y, amount: m.amount, t0: performance.now() + 250 }; }
     else if (m.t === "g:look") {
       if (me && m.id === me.id) me.sprite = m.sprite;
@@ -325,6 +326,11 @@ cv.addEventListener("pointerdown", e => {
     if (Math.abs(sp.x - me.x) + Math.abs(sp.y - me.y) <= 1) { runAction(sp.action); return; }
     path = findPath(sp.x, sp.y); spotAfter = sp; talkAfter = null; portalAfter = null; return;
   }
+  // a fenevad (küldetésen): ha elég közel vagy, indul a vadászat
+  if (cur.kind === "town" && gameState()?.quests?.fenevad?.stage === 2 && tx === FENEVAD.x && ty === FENEVAD.y) {
+    if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 2) { runAction("quest:fenevad:hunt"); return; }
+    path = findPath(tx, ty); talkAfter = null; portalAfter = null; return;
+  }
   const n = npcAtTile(tx, ty);
   if (n && canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); return; }
   // virág / bokor a városban: szedés (mellette állva azonnal, különben odamegy)
@@ -467,7 +473,14 @@ function render(now) {
   const list = [];
   const vx0 = camX / S - 64, vy0 = camY / S - 64, vx1 = (camX + W) / S + 64, vy1 = (camY + H) / S + 64;
   const dyn = [];
-  if (curId.startsWith("home:")) for (const r of gameState()?.home || []) { const f = FURNITURE[r.item]; if (f) dyn.push({ img: "TilesetElement", s: f.s, x: r.x * T, y: r.y * T, base: f.walk ? r.y - 0.5 : r.y + f.s[3] / 16 - 1 }); }
+  if (curId.startsWith("home:")) for (const r of gameState()?.home || []) {
+    const f = FURNITURE[r.item]; if (!f) continue;
+    let img = f.src === "h" ? "TilesetHouse" : "TilesetElement", s = f.s;
+    if (f.img) { img = "i:" + f.img; if (!(img in IMG)) { IMG[img] = null; loadImg(img, `${A}${f.img}`); } s = [0, 0, f.draw[0], f.draw[1]]; }
+    dyn.push({ img, s, x: r.x * T, y: r.y * T, base: f.walk ? r.y - 0.5 : r.y + f.s[3] / 16 - 1, dw: f.s[2], dh: f.s[3] });
+  }
+  // a titkos szörny: csak a küldetésen lévőnek, a keleti erdő szélén
+  if (cur.kind === "town" && gameState()?.quests?.fenevad?.stage === 2) list.push({ base: FENEVAD.y + .01, x: FENEVAD.x, y: FENEVAD.y, sprite: "Fenevad", dir: "down", name: "Holdfény-fenevad", npc: { name: "Holdfény-fenevad" }, frame: Math.floor(now / 400) % 2 });
   for (const o of [...B.objects, ...dyn]) if (o.x < vx1 && o.x + o.s[2] > vx0 && o.y < vy1 && o.y + o.s[3] > vy0) list.push({ base: o.base, obj: o });
   const walkFrame = Math.floor(now / 110) % 4;
   for (const n of cur.npcs) list.push({ base: n.y + .01, x: n.x, y: n.y, sprite: n.sprite, dir: n.dir, name: n.name, npc: n, frame: 0 });
@@ -496,7 +509,8 @@ function render(now) {
   for (const c of list) {
     if (c.obj) {
       const o = c.obj;
-      ctx.drawImage(IMG[o.img], o.s[0], o.s[1], o.s[2], o.s[3], Math.round(o.x * S - camX), Math.round(o.y * S - camY), o.s[2] * S, o.s[3] * S);
+      if (!IMG[o.img]) continue;
+      ctx.drawImage(IMG[o.img], o.s[0], o.s[1], o.s[2], o.s[3], Math.round(o.x * S - camX), Math.round(o.y * S - camY), (o.dw || o.s[2]) * S, (o.dh || o.s[3]) * S);
       if (o.label) tags.push({ house: true, text: o.label, cx: (o.x + o.lw * T / 2) * S - camX, y: o.y * S - camY });
       continue;
     }
@@ -522,7 +536,7 @@ function render(now) {
       const x = sx + (ex - sx) * k, y = sy + (ey - sy) * k - Math.sin(Math.PI * k) * 40 * S;
       if (!IMG.purse) loadImg("purse", `${A}items/purse.png`);
       if (IMG.purse) ctx.drawImage(IMG.purse, x - 8 * S, y - 8 * S, 16 * S, 16 * S);
-    } else if (t >= D && !purse.shown) { purse.shown = true; toast(`💰 A Fogadós utánad dobta az erszényt: +${purse.amount} bronz!`); }
+    } else if (t >= D && !purse.shown) { purse.shown = true; toast(`💰 A Fogadós utánad dobta az erszényt: +${purse.amount} bronz!`); loadState(); }
     if (t > 2200) purse = null;
   }
   if (placing) { ctx.fillStyle = "rgba(0,0,0,.6)"; const msg = "🛋️ Koppints a padlóra, ahová a bútor kerüljön"; const w = ctx.measureText(msg).width + fs * 2; ctx.fillRect(W / 2 - w / 2, fs * 8, w, fs * 2); ctx.fillStyle = "#fde68a"; ctx.fillText(msg, W / 2, fs * 9.4); }

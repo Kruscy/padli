@@ -1,6 +1,6 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText } from "./craft-data.js?v=20261205i";
-import { runStages } from "./minigames.js?v=20261205i";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD } from "./craft-data.js?v=20261205n";
+import { runStages } from "./minigames.js?v=20261205n";
 import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205h";
 
 const $ = id => document.getElementById(id);
@@ -82,7 +82,7 @@ export async function openBag() {
 export async function openShop(shopId) {
   await loadState();
   const shop = SHOPS[shopId]; if (!shop || !S) return;
-  const TITLES = { kovacsmuhely: "🛒 Kovács boltja", bajitalbolt: "🛒 Bájitalbolt", piac: "🧺 Piac", asztalos: "🛒 Asztalos boltja" };
+  const TITLES = { kovacsmuhely: "🛒 Kovács boltja", bajitalbolt: "🛒 Bájitalbolt", piac: "🧺 Piac", asztalos: "🛒 Asztalos boltja", titkosbolt: "🕯️ Titkos bolt" };
   const body = panel(TITLES[shopId] || "🛒 Bolt", "");
   const tabs = document.createElement("div"); tabs.className = "gtabs";
   tabs.innerHTML = `<button type="button" data-t="buy" class="on">Vásárlás</button><button type="button" data-t="sell">Eladás</button>`;
@@ -448,6 +448,44 @@ export async function placeFurniture(item, x, y) {
   try { await api("home/place", { item, x, y }); toast("A helyére került!"); return true; } catch (e) { toast(e.message, true); return false; }
 }
 
+/* ── Titkos küldetés: a Holdfény-fenevad ── */
+export async function openQuestFenevad() {
+  await loadState(); if (!S) return;
+  const st = S.quests?.fenevad?.stage || 0;
+  const need = Object.entries(QUEST_FENEVAD.need).map(([it, [n, q]]) => `<div class="glog">${icon(it, 20)} ${n}× ${esc(ITEMS[it].name)} (legalább ${"★".repeat(q)}) — nálad: ${have(it, q)}</div>`).join("");
+  const steps = [
+    "Elvállalod a küldetést",
+    "Hozz felszerelést a kalandornak",
+    "Vadászd le a Holdfény-fenevadat a keleti erdő szélén (délkeleten, a fák között)",
+    "Vidd hírét a kalandornak",
+  ];
+  let html = `<p class="gmuted">Titkos küldetés: a Holdfény-fenevad</p>${steps.map((t, i) => `<div class="glog">${i < st ? "✅" : i === st ? "👉" : "▫️"} ${t}</div>`).join("")}`;
+  let btn = "";
+  if (st === 0) btn = `<button type="button" data-q="accept">Elvállalom</button>`;
+  else if (st === 1) { html += `<h4>A kalandor ezt kéri</h4>${need}`; btn = `<button type="button" data-q="deliver">Átadom a felszerelést</button>`; }
+  else if (st === 2) html += `<p>🗝️ A titkos bolt jelszava: <b>„Holdfény”</b>. Az emeleten, a harmadik ajtó mögött.</p><p>A fenevad a keleti erdő szélén ólálkodik, délkeleten. Koppints rá, ha elég közel lopóztál!</p>`;
+  else if (st === 3) btn = `<button type="button" data-q="report">Jelentést teszek</button>`;
+  else html += `<p>✨ Teljesítetted. A kalandor majd szól, ha újabb munkája lesz.</p>`;
+  const body = panel("🗡️ Titkos küldetés", `${html}<div class="gbtns">${btn}</div>`);
+  body.onclick = async e => {
+    const b = e.target.closest("button[data-q]"); if (!b) return;
+    try { const j = await api(`quest/fenevad/${b.dataset.q}`, {}); toast(j.msg); openQuestFenevad(); } catch (er) { toast(er.message, true); }
+  };
+}
+export async function huntFenevad() {
+  let start;
+  try { start = await api("quest/fenevad/hunt/start", {}); } catch (e) { return toast(e.message, true); }
+  busy = true;
+  const box = panel("🐺 A Holdfény-fenevad!", "");
+  $("gpClose").hidden = true; box.classList.add("mg");
+  const scores = await runStages(box, {}, start.stages);
+  busy = false; $("gpClose").hidden = false; box.classList.remove("mg");
+  try {
+    const j = await api("quest/fenevad/hunt/finish", { token: start.token, scores });
+    panel(j.hunt.won ? "🏆 Győzelem!" : "💨 Elmenekült...", `<div class="gresult">${j.hunt.won ? icon("fenevadkoponya", 64) : ""}<h3>${esc(j.msg)}</h3><p>Átlag: ${j.hunt.avg} pont</p></div>`);
+  } catch (e) { toast(e.message, true); closePanel(); }
+}
+
 /* A párbeszéd-választások műveletei */
 export function runAction(action) {
   const [kind, arg] = action.split(":");
@@ -460,6 +498,8 @@ export function runAction(action) {
   else if (kind === "look") openCreator({ barber: true });
   else if (kind === "photo") openPhotoRequest();
   else if (kind === "pixel") openPixelEditor();
-  else if (action === "inn:start") import("./inn.js?v=20261205l").then(m => m.startShift());
+  else if (action === "quest:fenevad") openQuestFenevad();
+  else if (action === "quest:fenevad:hunt") huntFenevad();
+  else if (action === "inn:start") import("./inn.js?v=20261205n").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); });

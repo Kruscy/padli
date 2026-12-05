@@ -1,6 +1,6 @@
 /* ── Mini-játékok a készítéshez: mindegyik 0–100 pontot ad, ebből lesz a minőség (craft-data.js qualityOf) ──
    Telefonon a nagy gombbal, gépen szóközzel is játszható. A szerver ellenőrzi az eltelt időt is. */
-import { ITEMS, STAGE_NAMES } from "./craft-data.js?v=20261205i";
+import { ITEMS, STAGE_NAMES } from "./craft-data.js?v=20261205n";
 
 const HELP = {
   heat: "Tartsd a vasat a zöld sávban! Nyomkodd a fújtatót, de ne hevítsd túl.",
@@ -18,8 +18,11 @@ const HELP = {
   saw: "Fűrészelj! Húzd felváltva előre-hátra, egyenletesen.",
   plane: "Gyalulj egyenletes erővel: tartsd a nyomást a zöld sávban.",
   sand: "Csiszold simára: nyomkodd, amíg a felület a zöld sávba ér. Túl ne csiszold!",
+  sneak: "Lopakodj! Tartsd a lépteid zaját a zöld sávban: ha túl hangos vagy, megneszel.",
+  trap: "Állítsd élesre a csapdát, amikor a szerkezet a jelölt sávba ér!",
+  strike: "Most! Sújts le, amikor a jel a zöld sávban van! 5 csapás.",
 };
-const BTN = { heat: "🔥 Fújtató", hammer: "🔨 Ütés", quench: "💧 Bele!", grind: "🥣 Őrlés", dry: "✋ Most!", distill: "🔥 Láng",
+const BTN = { strike: "⚔️ Csapás", heat: "🔥 Fújtató", hammer: "🔨 Ütés", quench: "💧 Bele!", grind: "🥣 Őrlés", dry: "✋ Most!", distill: "🔥 Láng",
   fry: "🔥 Láng", cook: "🔥 Láng", bake: "🧤 Kiveszem!", plane: "🪵 Tolás", sand: "🧽 Csiszolás" };
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -244,6 +247,9 @@ export async function runStages(root, recipe, stages) {
     else if (st === "bake") s = await timingGame(area, ctl, { dur: 5500, color: v => `hsl(${45 - v * 0.3}, ${60 + v * 0.3}%, ${80 - v * 0.55}%)`, label: BTN.bake });
     else if (st === "sand") s = await grindGame(area, ctl, BTN.sand, "#d6b38a");
     else if (st === "chop") s = await chopGame(area, ctl);
+    else if (st === "sneak") s = await holdGame(area, ctl, { dur: 6500, decay: 20, push: 9, zone: [30, 50], drift: 10, label: "👣 Lépés", color: () => "#334155" });
+    else if (st === "trap") s = await timingGame(area, ctl, { dur: 3600, color: v => `hsl(${200 - v}, 60%, ${30 + v * 0.3}%)`, label: "🪤 Most!" });
+    else if (st === "strike") s = await hammerGame(area, ctl);
     else if (st === "knead") s = await alternateGame(area, ctl, ["👊 Bal", "👊 Jobb"]);
     else if (st === "saw") s = await alternateGame(area, ctl, ["⬅️ Húz", "➡️ Tol"]);
     scores.push(s);

@@ -81,6 +81,13 @@ export const ITEMS = {
   komod:      { name: "Komód",        icon: "f-dresser.png", value: 58 },
   viragtarto: { name: "Virágtartó",   icon: "f-plant.png", value: 14 },
   szonyeg:    { name: "Szőnyeg",      icon: "f-rug.png", value: 12 },
+  // ── titkos bolt és a fenevad-vadászat
+  fenevadkoponya: { name: "Holdfény-fenevad koponyája", icon: "skull.png", filter: "sepia(.4) hue-rotate(60deg)", value: 400, trophy: true },
+  rubin:      { name: "Sárkányvér-rubin",  icon: "gem-red.png", value: 300 },
+  ametiszt:   { name: "Árnyék-ametiszt",   icon: "gem-purple.png", value: 260 },
+  tuztekercs: { name: "Tűztekercs",        icon: "scroll-fire.png", value: 180 },
+  aranykehely:{ name: "Aranykehely",       icon: "cup-gold.png", value: 500 },
+  szobor:     { name: "Rejtélyes szobor",  icon: "f-statue.png", value: 650 },
 };
 
 /* Receptek. station: hol készül (a szoba azonosítója); stages: a mini-játékok sorrendje;
@@ -163,6 +170,10 @@ export const FURNITURE = {
   hosszuasztal: { s: [32, 160, 48, 16] }, lada: { s: [16, 144, 16, 16] }, polc: { s: [160, 112, 32, 32] },
   konyvespolc: { s: [128, 112, 32, 32] }, szekreny: { s: [16, 112, 16, 32] }, komod: { s: [96, 112, 32, 32] },
   viragtarto: { s: [0, 112, 16, 32] }, szonyeg: { s: [96, 160, 16, 16], walk: true },
+  // ritkaságok a titkos boltból (más képforrásból: „h” = TilesetHouse, img = tárgyikon)
+  szobor: { s: [48, 240, 32, 32], src: "h" },
+  aranykehely: { s: [0, 0, 16, 16], img: "items/cup-gold.png", draw: [24, 24] },       // 1 mezőt foglal, a 24 px-es ikont rajzoljuk bele
+  fenevadkoponya: { s: [0, 0, 16, 16], img: "items/skull.png", draw: [24, 24] },
 };
 
 /* Bérelhető bolt típusai: mit lehet benne árulni (és a vevők mit keresnek) */
@@ -189,11 +200,19 @@ export const SHOPS = {
   bajitalbolt:  { npc: "bajitalos", buy: ["levendula", "csalan", "mez", "forrasviz", "uvegcse", "kamilla", "csipkebogyo", "gyogyital", "energiaital"], markup: 1.6, takes: ["alch"] },
   piac:         { npc: "arus", buy: ["liszt", "tojas", "tej", "hagyma", "paprika", "paradicsom", "krumpli", "hus", "kolbasz", "gomba", "alma", "cukor", "kenyer"], markup: 1.5, takes: ["cook"] },
   asztalos:     { npc: "asztalos", buy: ["fa", "deszka", "szog"], markup: 1.3, takes: ["wood"] },
+  titkosbolt:   { npc: "arnyarus", buy: ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "szerencse", "tisztanlatas"], markup: 1.2, takes: ["trophy", "rare"] },
 };
 /* Tárgy-kategória (szakma): recept szerint; a nyersanyagokat a boltjuk szerint */
 const RAW_CAT = { vaserc: "smith", rezerc: "smith", szen: "smith", fa: "wood",
   levendula: "alch", csalan: "alch", mez: "alch", forrasviz: "alch", uvegcse: "alch", kamilla: "alch", csipkebogyo: "alch" };
-export const catOf = item => RECIPES[item] ? STATION_SKILL[RECIPES[item].station] : (RAW_CAT[item] || (SHOPS.piac.buy.includes(item) ? "cook" : "smith"));
+export const catOf = item => ITEMS[item]?.trophy ? "trophy" : ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor"].includes(item) ? "rare"
+  : RECIPES[item] ? STATION_SKILL[RECIPES[item].station] : (RAW_CAT[item] || (SHOPS.piac.buy.includes(item) ? "cook" : "smith"));
+
+/* ── Titkos küldetés: a Holdfény-fenevad ── */
+export const QUEST_FENEVAD = {
+  need: { kard: [1, 2], gyogyital: [2, 1], tisztanlatas: [1, 1] },   // tárgy: [darab, legalább ★]
+  hunt: ["sneak", "trap", "strike", "strike"], win: 55, reward: 250,
+};
 export const buyPrice = (shopId, item) => Math.max(1, Math.round(ITEMS[item].value * (ITEMS[item].gather || RECIPES[item] ? SHOPS[shopId].markup : 1)));
 export const sellPrice = (item, q) => Math.max(1, Math.floor(ITEMS[item].value * (q ? 0.5 + 0.13 * q : 0.5)));
 
@@ -223,4 +242,4 @@ export function qualityOf(scores) {
 }
 export const STAGE_NAMES = { heat: "Hevítés", hammer: "Kalapálás", quench: "Edzés", grind: "Őrlés", dry: "Szárítás", mix: "Keverés", distill: "Lepárlás",
   chop: "Szeletelés", fry: "Sütés serpenyőben", cook: "Főzés", bake: "Sütés a kemencében", knead: "Dagasztás",
-  saw: "Fűrészelés", plane: "Gyalulás", sand: "Csiszolás" };
+  saw: "Fűrészelés", plane: "Gyalulás", sand: "Csiszolás", sneak: "Lopakodás", trap: "Csapda", strike: "Csapás" };

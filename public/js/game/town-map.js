@@ -195,7 +195,7 @@ MAPS.shop = makePrivate("shop", { w: 13, h: 9, wall: "light", floor: "tan",
   items: [[1, 1, E.WIDESHELF], [3, 1, E.WIDESHELF], [8, 1, E.WIDESHELF], [10, 1, E.WIDESHELF], [4, 4, E.COUNTER], [11, 6, E.PLANT], [1, 6, E.PLANT]],
   spots: [{ x: 5, y: 3, action: "shop:manage", label: "📋 Pult" }] });
 /* ── Nagy fogadó: földszint + emelet (létrával), vendégekkel — a felszolgálós memóriajáték helyszíne ── */
-function makeHall(id, { w, h, wall, floor, items, npcs, spots = [], portals = [], door = true }) {
+function makeHall(id, { w, h, wall, floor, items, npcs, spots = [], portals = [], door = true, exitTo = null }) {
   const hs = HOUSES.find(x => x.id === "fogado");
   const exit = [Math.floor(w / 2), h - 1];
   const bl = new Set();
@@ -204,6 +204,7 @@ function makeHall(id, { w, h, wall, floor, items, npcs, spots = [], portals = []
   if (door) bl.delete(`${exit[0]},${exit[1]}`);
   for (const [x, y, sp, walk] of items) if (!walk) for (let dy = 0; dy < sp[3] / 16; dy++) for (let dx = 0; dx < sp[2] / 16; dx++) bl.add(`${x + dx},${y + dy}`);
   for (const n of npcs) bl.add(`${n.x},${n.y}`);
+  for (const p of portals) bl.delete(`${p.x},${p.y}`);      // a falba vágott ajtók átjárhatók
   const outside = [hs.x + hs.door, hs.y + hs.h];
   return {
     id, kind: "room", name: hs.name, w, h, npcs, looks: LOOKS, wall: WALLS[wall], floor: FLOORS[floor], items, exit: door ? exit : null, spots,
@@ -211,7 +212,8 @@ function makeHall(id, { w, h, wall, floor, items, npcs, spots = [], portals = []
     blocked: (x, y) => x < 0 || y < 0 || x >= w || y >= h || bl.has(`${x},${y}`),
     portal: (x, y) => {
       const p = portals.find(q => q.x === x && q.y === y); if (p) return { ...p.to };
-      return door && x === exit[0] && y === exit[1] ? { map: "town", x: outside[0], y: outside[1], dir: "down" } : null;
+      if (!door || x !== exit[0] || y !== exit[1]) return null;
+      return exitTo ? { ...exitTo } : { map: "town", x: outside[0], y: outside[1], dir: "down" };
     },
   };
 }
@@ -225,14 +227,29 @@ MAPS.fogado = makeHall("fogado", { w: 19, h: 11, wall: "orange", floor: "tan",
   npcs: [{ id: "fogados", name: "Fogadós", x: 2, y: 2, dir: "down", sprite: "Monk", color: "#f59e0b", talk: "fogados", innCounter: true },
          guest(1, 7, 2, "down", "Villager"), guest(2, 12, 2, "down", "OldMan2"), guest(3, 7, 8, "up", "Woman"), guest(4, 12, 8, "up", "Villager5")],
   portals: [{ x: 17, y: 2, to: { map: "fogado2", x: 16, y: 2, dir: "left" } }] });
-MAPS.fogado2 = makeHall("fogado2", { w: 19, h: 11, wall: "orange", floor: "tan", door: false,
-  items: [[1, 1, E.BIGSHELF], [5, 1, E.PLANT], [9, 1, E.DRESSER],
-          [3, 4, E.LONGTABLE], [9, 4, E.LONGTABLE], [3, 8, E.LONGTABLE], [9, 8, E.LONGTABLE],
-          [3, 3, E.STOOL], [5, 3, E.STOOL], [9, 3, E.STOOL], [11, 3, E.STOOL], [3, 7, E.STOOL], [5, 7, E.STOOL], [9, 7, E.STOOL], [11, 7, E.STOOL],
-          [14, 7, E.CHEST], [1, 8, E.PLANT], [17, 2, STAIRS_DOWN, true]],
-  npcs: [guest(5, 4, 3, "down", "Noble"), guest(6, 10, 3, "down", "Princess"), guest(7, 4, 7, "down", "Villager3"), guest(8, 10, 7, "down", "Monk")],
-  portals: [{ x: 17, y: 2, to: { map: "fogado", x: 16, y: 2, dir: "left" } }] });
+/* Emelet: folyosó négy ajtóval → vendégszobák, a Rejtélyes kalandor szobája, és a (jelszóval nyíló) titkos bolt */
+const DOOR = [128, 208, 16, 16];
+const BED = { red: [0, 48, 32, 48], blue: [112, 48, 32, 48], green: [112, 0, 32, 48], single: [80, 48, 16, 32] };
+const ROOM_DOORS = [["vendegszoba1", 3], ["kalandorszoba", 7], ["titkosbolt", 11], ["vendegszoba2", 15]];
+MAPS.fogado2 = makeHall("fogado2", { w: 19, h: 8, wall: "orange", floor: "tan", door: false,
+  items: [...ROOM_DOORS.map(([, x]) => [x, 0, DOOR, true]), [17, 1, STAIRS_DOWN, true],
+          [1, 1, E.PLANT], [5, 1, E.STOOL], [9, 1, E.PLANT], [13, 1, E.STOOL], [6, 5, E.LONGTABLE], [10, 5, E.LONGTABLE], [1, 5, E.CHEST], [16, 5, E.PLANT],
+          [3, 3, E.RUG, true], [7, 3, E.RUG, true], [11, 3, E.RUG, true], [15, 3, E.RUG, true]],
+  npcs: [],
+  portals: [{ x: 17, y: 1, to: { map: "fogado", x: 16, y: 2, dir: "left" } },
+            ...ROOM_DOORS.map(([id, x]) => ({ x, y: 0, to: { map: id, x: 4, y: 5, dir: "up" } }))] });
+const room = (id, name, items, npcs, x) => { const m = makeHall(id, { w: 9, h: 7, wall: "orange", floor: "tan", items, npcs, exitTo: { map: "fogado2", x, y: 1, dir: "down" } }); m.name = name; return m; };
+MAPS.vendegszoba1 = room("vendegszoba1", "Vendégszoba", [[1, 1, BED.red, false, "b"], [4, 1, E.CAB], [7, 1, E.PLANT], [6, 4, E.CHEST]], [], 3);
+MAPS.kalandorszoba = room("kalandorszoba", "A kalandor szobája", [[6, 1, BED.blue, false, "b"], [1, 1, E.WIDESHELF], [3, 1, E.CRATE], [1, 4, E.CHEST]],
+  [{ id: "titkos_kalandor", name: "Rejtélyes kalandor", x: 4, y: 2, dir: "down", sprite: "NinjaDark", color: "#334155", talk: "titkos_kalandor" }], 7);
+MAPS.titkosbolt = room("titkosbolt", "Titkos bolt", [[1, 1, E.BIGSHELF], [6, 1, E.BIGSHELF], [3, 3, E.COUNTER], [1, 4, E.CRATE], [7, 4, E.CRATE], [3, 1, E.POT]],
+  [{ id: "arnyarus", name: "Árnyárus", x: 4, y: 2, dir: "down", sprite: "SorcererBlack", color: "#581c87", talk: "arnyarus" }], 11);
+MAPS.vendegszoba2 = room("vendegszoba2", "Vendégszoba", [[6, 1, BED.green, false, "b"], [1, 1, BED.single, false, "b"], [3, 1, E.DRAWERS], [1, 5, E.PLANT]], [], 15);
+/* a titkos bolt ajtaja zárva, amíg a kalandor nem árulja el a jelszót (a szerver ellenőrzi: roomHooks.canEnter) */
+export const LOCKED = { titkosbolt: "Zárva. Bentről valaki suttog: „Jelszó?”" };
 MAPS.fogado2.name = "Fogadó – emelet";
+/* a titkos szörny: csak a küldetésen lévő játékosnak látszik, a keleti erdő szélén */
+export const FENEVAD = { x: 61, y: 32 };
 
 /* „home:5” → a minta (MAPS.home) */
 export const mapOf = id => MAPS[String(id).split(":")[0]];

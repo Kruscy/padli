@@ -13,8 +13,8 @@ import multer from "multer";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
-import { MAPS } from "../../public/js/game/town-map.js";
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText } from "../../public/js/game/craft-data.js";
+import { MAPS, LOCKED, FENEVAD } from "../../public/js/game/town-map.js";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
 const START_KIT = { vaserc: 4, szen: 2, fa: 1, kamilla: 3, forrasviz: 1, uvegcse: 1 };
@@ -117,7 +117,9 @@ async function state(c, pl) {
   const { rows: home } = await c.query(`SELECT id, item, x, y FROM game_home_items WHERE user_id = $1 ORDER BY id`, [pl.user_id]);
   const { rows: [shop] } = await c.query(`SELECT type, rented_until, cash, sold_total FROM game_shops WHERE user_id = $1`, [pl.user_id]);
   const { rows: [helper] } = await c.query(`SELECT name, sprite, hired_until, queue, busy_recipe, busy_until, made FROM game_helpers WHERE user_id = $1`, [pl.user_id]);
-  return { coins: pl.coins, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until,
+  const { rows: qrows } = await c.query(`SELECT quest, stage, data FROM game_quests WHERE user_id = $1`, [pl.user_id]);
+  const quests = Object.fromEntries(qrows.map(q => [q.quest, { stage: q.stage, ...q.data }]));
+  return { coins: pl.coins, quests, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until,
            home, shop: shop || null, helper: helper || null,
            items, orders, ordersDone: done, gathered: cool.map(r => r.spot) };
 }
@@ -626,6 +628,82 @@ router.post("/helper/clear", handle((req, uid) => {
     return { ...(await shopView(c, uid)), state: await state(c, pl) };
   });
 }));
+
+/* ── Titkos küldetés: a Holdfény-fenevad (Rejtélyes kalandor, a fogadó emeletén) ──
+   0 → elvállal (1) → leadja a felszerelést (2; ekkor megkapja a titkos bolt jelszavát, és megjelenik a szörny)
+   → levadássza a mini-játékokkal (3; trófea) → jelentést tesz (4; jutalom). */
+async function questStage(c, uid, q) {
+  const { rows: [r] } = await c.query(`SELECT stage, data FROM game_quests WHERE user_id = $1 AND quest = $2`, [uid, q]);
+  return r || { stage: 0, data: {} };
+}
+const setQuest = (c, uid, q, stage, data = {}) => c.query(`INSERT INTO game_quests (user_id, quest, stage, data) VALUES ($1,$2,$3,$4)
+  ON CONFLICT (user_id, quest) DO UPDATE SET stage = $3, data = game_quests.data || $4, updated_at = now()`, [uid, q, stage, data]);
+roomHooks.canEnter = async (target, uid) => {
+  if (!LOCKED[target]) return null;
+  const { rows: [r] } = await pool.query(`SELECT stage FROM game_quests WHERE user_id = $1 AND quest = 'fenevad'`, [uid]);
+  return (r?.stage || 0) >= 2 ? null : LOCKED[target];
+};
+const KALANDOR = MAPS.kalandorszoba.npcs[0];
+const atKalandor = uid => { const w = at(uid, "kalandorszoba"); if (Math.abs(w.x - KALANDOR.x) + Math.abs(w.y - KALANDOR.y) > 2) throw err(400, "Menj közelebb a kalandorhoz."); };
+router.post("/quest/fenevad/accept", handle((req, uid) => { atKalandor(uid); return tx(uid, async (c, pl) => {
+  const q = await questStage(c, uid, "fenevad");
+  if (q.stage > 0) throw err(400, "Ezt már elvállaltad.");
+  await setQuest(c, uid, "fenevad", 1);
+  return { ...(await state(c, pl)), msg: "Elvállaltad a titkos küldetést!" };
+}); }));
+router.post("/quest/fenevad/deliver", handle((req, uid) => { atKalandor(uid); return tx(uid, async (c, pl) => {
+  const q = await questStage(c, uid, "fenevad");
+  if (q.stage !== 1) throw err(400, "Most nem ezt kéri.");
+  for (const [it, [n, minQ]] of Object.entries(QUEST_FENEVAD.need)) {
+    const { rows: [{ s }] } = await c.query(`SELECT COALESCE(sum(qty), 0)::int s FROM game_items WHERE user_id = $1 AND item = $2 AND q >= $3`, [uid, it, minQ]);
+    if (s < n) throw err(400, `Még hiányzik: ${n}× ${ITEMS[it].name} (legalább ${"★".repeat(minQ)})`);
+  }
+  for (const [it, [n, minQ]] of Object.entries(QUEST_FENEVAD.need)) await takeItem(c, uid, it, n, minQ);
+  await setQuest(c, uid, "fenevad", 2);
+  return { ...(await state(c, pl)), msg: "A kalandor elárulta a fenevad rejtekét és a titkos bolt jelszavát!" };
+}); }));
+const FENEVAD_COOLDOWN = 5 * 60e3;
+router.post("/quest/fenevad/hunt/start", handle((req, uid) => {
+  const w = at(uid, "town");
+  if (Math.abs(w.x - FENEVAD.x) + Math.abs(w.y - FENEVAD.y) > 2) throw err(400, "Közelebb kell lopakodnod.");
+  return tx(uid, async (c, pl) => {
+    const q = await questStage(c, uid, "fenevad");
+    if (q.stage !== 2) throw err(400, "Itt nincs semmi... csak a szél.");
+    if (q.data?.escapedAt && Date.now() - q.data.escapedAt < FENEVAD_COOLDOWN) throw err(400, "A fenevad elmenekült. Várj egy kicsit, amíg visszatér...");
+    for (const [t, v] of crafts) if (v.uid === uid) crafts.delete(t);
+    const token = crypto.randomBytes(12).toString("hex");
+    crafts.set(token, { uid, recipe: "__fenevad", start: Date.now() });
+    return { token, stages: QUEST_FENEVAD.hunt };
+  });
+}));
+router.post("/quest/fenevad/hunt/finish", handle((req, uid) => {
+  const job = crafts.get(String(req.body.token || ""));
+  if (!job || job.uid !== uid || job.recipe !== "__fenevad") throw err(400, "Ez a vadászat már lezárult.");
+  crafts.delete(req.body.token);
+  const st = QUEST_FENEVAD.hunt;
+  const scores = (Array.isArray(req.body.scores) ? req.body.scores : []).slice(0, st.length).map(v => Math.max(0, Math.min(100, Number(v) || 0)));
+  if (scores.length !== st.length || Date.now() - job.start < st.length * 2500) throw err(400, "Túl gyors volt, próbáld újra.");
+  const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  return tx(uid, async (c, pl) => {
+    const q = await questStage(c, uid, "fenevad");
+    if (q.stage !== 2) throw err(400, "Ez a vadászat már lezárult.");
+    if (avg < QUEST_FENEVAD.win) {
+      await setQuest(c, uid, "fenevad", 2, { escapedAt: Date.now() });
+      return { ...(await state(c, pl)), hunt: { won: false, avg }, msg: "A fenevad elmenekült az erdőbe! Pár perc múlva visszatér." };
+    }
+    await addItem(c, uid, "fenevadkoponya", 3, 1);
+    await setQuest(c, uid, "fenevad", 3, { huntedAt: Date.now() });
+    return { ...(await state(c, pl)), hunt: { won: true, avg }, msg: "Legyőzted a Holdfény-fenevadat! Vidd hírét a kalandornak." };
+  });
+}));
+router.post("/quest/fenevad/report", handle((req, uid) => { atKalandor(uid); return tx(uid, async (c, pl) => {
+  const q = await questStage(c, uid, "fenevad");
+  if (q.stage !== 3) throw err(400, "Még nem végeztél a fenevaddal.");
+  await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, QUEST_FENEVAD.reward]);
+  pl.coins += QUEST_FENEVAD.reward;
+  await setQuest(c, uid, "fenevad", 4);
+  return { ...(await state(c, pl)), msg: `A kalandor elismerően biccent: +${moneyText(QUEST_FENEVAD.reward)}. A koponyát megtarthatod... vagy eladhatod az Árnyárusnak.` };
+}); }));
 
 /* ── Fogadó: felszolgálós memóriajáték ──
    A vendég „elmondja” a rendelést (színes tételek sorban felvillannak), a pultnál ugyanabban a sorrendben kell
