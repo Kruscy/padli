@@ -3,7 +3,7 @@
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
 import { TOWN, MAPS, mapOf } from "./town-map.js?v=20261205i";
 import { DIALOGS } from "./dialogs.js?v=20261205i";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast } from "./ui.js?v=20261205j";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast } from "./ui.js?v=20261205k";
 import { FURNITURE } from "./craft-data.js?v=20261205i";
 
 const T = 16, STEP_MS = 150;

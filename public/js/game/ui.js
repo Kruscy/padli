@@ -349,6 +349,7 @@ export async function openPhotoRequest() {
 
 /* ── Saját bolt (a pultnál) ── */
 let shopLastId = 0;
+const segedId = name => String(name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");   // „Gergő” → „gergo”
 export const shopEventsSince = () => shopLastId;
 export async function pollShop() {          // a boltban állva 4 mp-enként: új vevők (a town.js animálja)
   const r = await fetch(`/api/game/shop?after=${shopLastId}`).then(x => x.ok ? x.json() : null).catch(() => null);
@@ -400,7 +401,7 @@ export async function openShopManager(tab = "polc") {
     else {
       const hl = sk => Math.max(1, Math.floor((S.skills?.[sk]?.lvl || 1) / 2));
       const allowed = Object.keys(RECIPES).filter(id => RECIPES[id].lvl <= hl(skillOf(id)));
-      html += `<div class="grow"><img class="gface pixel" src="/assets/game/faces/${hp.sprite}.png" alt=""><div class="gname">${esc(hp.name)}<small>Még ${Math.round((new Date(hp.hired_until) - Date.now()) / 3600e3)} óráig dolgozik · ${hp.busy_recipe ? `épp: ${esc(ITEMS[hp.busy_recipe].name)}` : "ráér"}</small>
+      html += `<div class="grow"><img class="gface" src="${A}portraits/seged-${segedId(hp.name)}-alap.webp" data-fb="/assets/game/faces/${hp.sprite}.png" alt=""><div class="gname">${esc(hp.name)}<small>Még ${Math.round((new Date(hp.hired_until) - Date.now()) / 3600e3)} óráig dolgozik · ${hp.busy_recipe ? `épp: ${esc(ITEMS[hp.busy_recipe].name)}` : "ráér"}</small>
         <small>Szintje: ${Object.entries(SKILLS).map(([k, v]) => `${v.icon} ${hl(k)}`).join(" ")}</small></div></div>
         <h4>Munkasor</h4>${(hp.queue || []).map(q => `<div class="glog">${icon(q.recipe, 18)} ${esc(ITEMS[q.recipe].name)} × ${q.count}</div>`).join("") || '<p class="gmuted">Üres a sor.</p>'}
         <div class="grow"><select id="gHRecipe">${allowed.map(id => `<option value="${id}">${esc(RECIPES[id].title || ITEMS[id].name)}</option>`).join("")}</select>
@@ -410,6 +411,7 @@ export async function openShopManager(tab = "polc") {
     }
   }
   const body = panel("🏪 Saját bolt", html);
+  body.querySelectorAll("img.gface[data-fb]").forEach(img => img.addEventListener("error", () => { if (img.dataset.fb) { img.src = img.dataset.fb; img.dataset.fb = ""; img.classList.add("pixel"); } }));
   const go = async (path, data, msgOk) => { try { const j = await api(path, data); if (j.msg || msgOk) toast(j.msg || msgOk); openShopManager(tab); } catch (e) { toast(e.message, true); } };
   body.onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
