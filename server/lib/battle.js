@@ -213,7 +213,9 @@ function damage(attacker, target, { stat, pow, el, crit = 0, score = null }) {
   if (target.status.aldott) d *= 0.8;
   if (target.defending) d *= 0.5;
   if (target.side === "party" && target.cls === "harcos") d *= 0.9;   // harcos kasztképesség: 10% sebzéselnyelés
-  d -= target.def * (stat === "mag" ? 0.3 : 0.6);
+  // a játékosok védekezése arányosan csökkent (a régi levonás miatt a gyenge szörnyek mindenkit csak 1-gyel sebeztek)
+  if (target.side === "party") d *= stat === "mag" ? 60 / (60 + target.def) : 30 / (30 + target.def);
+  else d -= target.def * (stat === "mag" ? 0.3 : 0.6);
   return { dmg: Math.max(1, Math.round(d)), crit: isCrit, mult: elemMult(el, target.el) };
 }
 function applyStatus(t, s, ev) {
