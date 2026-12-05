@@ -1,8 +1,8 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261205z";
-import { runStages } from "./minigames.js?v=20261205z";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261205z";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205z";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206a";
+import { runStages } from "./minigames.js?v=20261206a";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206a";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206a";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -336,33 +336,32 @@ export async function openPixelEditor({ first = false } = {}) {
   refresh();
 }
 
-/* Saját fotóból avatar: feltöltés → a képkészítő gépen készül el, Ascyra értesítést kap */
+/* Saját avatar a honlapi profilképből (fotófeltöltés nincs): a képkészítő gépen készül el, Ascyra értesítést kap */
 export async function openPhotoRequest() {
   await loadState(); if (!S) return;
-  if (S.avatarRequestPending) return panel("📷 Saját avatar", `<p>Már készül egy avatarod a feltöltött képedből. Ha elkészül, értesítést kapsz, és itt a Borbélynál választhatsz közülük.</p>`);
+  if (S.avatarRequestPending) return panel("✨ Saját avatar", `<p>Már készül a saját avatarod a profilképedből. Ha elkészül, értesítést kapsz, és itt a Borbélynál választhatsz közülük.</p>`);
+  const site = (await fetch("/api/game/avatar/site").then(x => x.json()).catch(() => ({}))).avatar;
+  if (!site) return panel("✨ Saját avatar", `<p>A saját avatar a honlapi profilképedből készül, de még nincs profilképed. Állíts be egyet a <a href="/settings.html" target="_blank">profilodban</a>, és utána gyere vissza!</p>`);
   const opt = o => Object.entries(o).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("");
   const a = S.avatar || {};
-  panel("📷 Saját avatar fotóból", `<p class="gmuted">Tölts fel egy képet magadról (vagy egy figuráról), és rajzolunk belőle egy anime-portrét a választott fajjal és kaszttal. Nem azonnal készül el: amint lehet, megcsináljuk, és értesítünk.</p>
+  panel("✨ Saját avatar a profilképedből", `<div style="display:flex;gap:12px;align-items:center"><img src="${esc(site)}" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:12px">
+    <p class="gmuted">A honlapi profilképedről leolvassuk a jellegzetességeket (haj, szem, szemüveg…), és rajzolunk belőle egy, a többi karakterhez illő, derékig érő portrét a választott fajjal és kaszttal. Nem azonnal készül el: ha kész, értesítünk, és választhatsz a változatok közül.</p></div>
     <form id="gPhotoForm" class="gform">
-      <label>Kép <input type="file" name="photo" accept="image/*" required></label>
       <label>Nem <select name="gender">${opt(GENDERS)}</select></label>
       <label>Faj <select name="race">${opt(RACES)}</select></label>
       <label>Kaszt <select name="class">${opt(CLASSES)}</select></label>
       <label>Megjegyzés (nem kötelező) <input type="text" name="note" maxlength="200" placeholder="pl. legyen hosszú a hajam"></label>
-      <label class="gcheck"><input type="checkbox" name="consent" value="1" required> A kép rólam készült, vagy van engedélyem a használatára, és elmúltam 18 éves.</label>
-      <button type="submit">Feltöltöm</button>
+      <button type="submit">Elkészíttetem</button>
     </form>`);
   const f = $("gPhotoForm");
   for (const k of ["gender", "race", "class"]) if (a[k]) f.elements[k].value = a[k];
   f.onsubmit = async e => {
     e.preventDefault();
-    const fd = new FormData(f);
-    const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = "Feltöltés…";
+    const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = "Küldés…";
     try {
-      const r = await fetch("/api/game/avatar/request", { method: "POST", body: fd });
-      const j = await r.json(); if (!r.ok) throw new Error(j.error || "Hiba történt.");
+      const j = await api("avatar/request", Object.fromEntries(new FormData(f)));
       S = j; hud(); toast(j.msg || "Elküldve!"); closePanel();
-    } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "Feltöltöm"; }
+    } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "Elkészíttetem"; }
   };
 }
 
@@ -673,7 +672,7 @@ export function runAction(action) {
   else if (kind === "rest") openRest(arg);
   else if (action === "profile") openProfile();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261205z").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261205z").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206a").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206a").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

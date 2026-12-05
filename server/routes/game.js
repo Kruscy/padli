@@ -9,7 +9,6 @@ import fs from "fs";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
 import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks } from "../lib/game-town.js";
-import multer from "multer";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";   // harcmotor (a városi szerver WebSocketjén fut)
@@ -610,7 +609,9 @@ router.post("/avatar/choose", handle(async (req, uid) => {
     await c.query(`INSERT INTO avatar_history (user_id, art_id, race, class, gender) VALUES ($1, $2, $3, $4, $5)`, [uid, art.id, race, cls, gender]);
     Object.assign(pl, { race, class: cls, gender, avatar_art_id: art.id, sprite_file: sprite, coins: pl.coins - (first ? 0 : LOOK_PRICE) });
     setLook(uid, sprite);
-    return { ...(await state(c, pl)), msg: first ? "Üdv Towniában!" : "Új külső, új élet!" };
+    // első karakter: a honlapi profilképből automatikusan készül egy saját portré is (választható lesz a Borbélynál)
+    if (first) queueSiteAvatar(uid, race, cls, gender, 1).catch(() => {});
+    return { ...(await state(c, pl)), msg: first ? "Üdv Towniában! A profilképedből is készül egy saját portré — ha kész, a Borbélynál választhatod." : "Új külső, új élet!" };
   });
 }));
 
@@ -635,34 +636,50 @@ router.post("/avatar/pixel", handle(async (req, uid) => {
 }));
 
 // saját fotó → avatar (a képkészítő gépen, amikor be van kapcsolva); Ascyra értesítést kap
-const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
-router.post("/avatar/request", photoUpload.single("photo"), handle(async (req, uid) => {
-  at(uid, "borbely");
-  const { race, class: cls, gender } = req.body;
-  if (!validCombo(race, cls, gender)) throw err(400, "Válassz fajt, kasztot és nemet.");
-  if (req.body.consent !== "1") throw err(400, "Erősítsd meg, hogy a képet használhatjuk.");
-  if (!req.file) throw err(400, "Nincs kép kiválasztva.");
-  const { rows: [{ n }] } = await pool.query(`SELECT count(*)::int n FROM avatar_requests WHERE user_id = $1 AND status = 'pending'`, [uid]);
-  if (n) throw err(400, "Már van egy készülő kérésed. Ha elkészült, kérhetsz újat.");
+/* Saját avatar a honlapi profilképből (12-05: fotófeltöltés megszűnt). A képkészítő a profilképről leolvassa a külső
+   jegyeket (haj, szem, szemüveg…), és a katalógussal azonos beállítással rajzol egy derékig érő portrét a választott fajjal/kaszttal. */
+async function siteAvatarFile(uid) {
+  const { rows: [u] } = await pool.query(`SELECT avatar FROM users WHERE id = $1`, [uid]);
+  let url = String(u?.avatar || "");
+  if (!url) return null;
+  if (url.startsWith("/uploads/") && !url.includes("..")) url = `http://127.0.0.1:${process.env.PORT || 3000}${url}`;
+  else if (!/^https:\/\/[a-z.]*padlizsanfansub\.hu\//.test(url)) return null;   // csak a saját oldalunkról
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000) }).catch(() => null);
+  if (!r?.ok) return null;
+  const buf = Buffer.from(await r.arrayBuffer());
   let jpg;
-  try {   // újrakódolás: csak valódi kép mehet át, metaadatok (pl. GPS) nélkül
-    jpg = await sharp(req.file.buffer, { limitInputPixels: 50e6 }).rotate().resize({ width: 1216, height: 1216, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
-  } catch { throw err(400, "Ez nem értelmezhető kép."); }
+  try { jpg = await sharp(buf, { limitInputPixels: 50e6 }).rotate().flatten({ background: "#ffffff" }).resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 92 }).toBuffer(); }
+  catch { return null; }
   const photo = `/srv/padli-avatar/uploads/${uid}-${Date.now()}.jpg`;
   fs.writeFileSync(photo, jpg, { mode: 0o600 });
-  const note = String(req.body.note || "").slice(0, 200);
+  return photo;
+}
+export async function queueSiteAvatar(uid, race, cls, gender, variants = 2, note = "") {
+  const { rows: [{ n }] } = await pool.query(`SELECT count(*)::int n FROM avatar_requests WHERE user_id = $1 AND status = 'pending'`, [uid]);
+  if (n) throw err(400, "Már készül egy saját avatarod. Ha elkészült, kérhetsz újat.");
+  const photo = await siteAvatarFile(uid);
+  if (!photo) throw err(400, "Nincs profilképed a honlapon (vagy nem olvasható). Állíts be egyet a profilodban, és utána kérd újra!");
   const { rows: [r] } = await pool.query(`INSERT INTO avatar_requests (user_id, photo, race, class, gender, note) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
     [uid, photo, race, cls, gender, note]);
   const prompt = [GENDERS[gender].tag, RACES[race].tag, CLASSES[cls].tag, "anime style portrait", BG].join(", ");
-  for (let i = 0; i < 4; i++) {
-    await pool.query(`INSERT INTO game_art (kind, race, class, gender, prompt, negative, seed, init_image, owner_user_id, request_id, priority, attrs)
-                      VALUES ('custom',$1,$2,$3,$4,$5,-1,$6,$7,$8,5,'{}')`, [race, cls, gender, prompt, ART_NEG, photo, uid, r.id]);
-  }
-  const who = req.session.user.username;
+  for (let i = 0; i < variants; i++) await pool.query(`INSERT INTO game_art (kind, race, class, gender, prompt, negative, seed, init_image, owner_user_id, request_id, priority, attrs)
+    VALUES ('custom',$1,$2,$3,$4,$5,-1,$6,$7,$8,5,'{}')`, [race, cls, gender, prompt, ART_NEG, photo, uid, r.id]);
+  console.log(`[avatar] saját avatar a profilképből #${r.id}: user ${uid}`);
+  const { rows: [u] } = await pool.query(`SELECT username FROM users WHERE id = $1`, [uid]);
   await pool.query(`INSERT INTO notifications (user_id, type, message, link) VALUES (5, 'avatar_request', $1, '/jatek.html')`,
-    [`Új avatar vár elkészítésre: ${who} feltöltött egy képet (${RACES[race].name}, ${CLASSES[cls].name}, ${GENDERS[gender].name}). Kapcsold be a képkészítő gépet!`]);
-  console.log(`[avatar] új fotós kérés #${r.id}: ${who}`);
-  return tx(uid, async (c, pl) => ({ ...(await state(c, pl)), msg: "Megkaptuk! Amint elkészül, értesítünk." }));
+    [`Saját avatar készül ${u?.username || uid} profilképéből (${RACES[race].name}, ${CLASSES[cls].name}, ${GENDERS[gender].name}). Ha a képkészítő gép ki van kapcsolva, kapcsold be!`]).catch(() => {});
+  return r.id;
+}
+router.get("/avatar/site", handle(async (req, uid) => {
+  const { rows: [u] } = await pool.query(`SELECT avatar FROM users WHERE id = $1`, [uid]);
+  return { avatar: u?.avatar || null };
+}));
+router.post("/avatar/request", handle(async (req, uid) => {
+  at(uid, "borbely");
+  const { race, class: cls, gender } = req.body;
+  if (!validCombo(race, cls, gender)) throw err(400, "Válassz fajt, kasztot és nemet.");
+  await queueSiteAvatar(uid, race, cls, gender, 3, String(req.body.note || "").slice(0, 200));
+  return tx(uid, async (c, pl) => ({ ...(await state(c, pl)), msg: "Készül a saját avatarod a profilképedből! Ha elkészült, értesítünk, és itt választhatsz közülük." }));
 }));
 
 /* ── Evés: jóllakottan +20% tapasztalat (az étel értékétől függő ideig, legfeljebb 3 óra) ── */
