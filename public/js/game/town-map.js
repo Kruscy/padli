@@ -1,4 +1,4 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261206a";
+import { buildDepth } from "./dungeon-gen.js?v=20261206c";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -251,15 +251,18 @@ MAPS.fogado2.name = "Fogadó – emelet";
 export const FENEVAD = { x: 61, y: 32 };
 
 /* ── Céhcsarnok: a pultnál a Céhmester asszisztense, hirdetőtáblák, felbérelhető kalandorok; lépcső az emeleti irodába ── */
+const BOARD = { szorny: [0, 0, 32, 32], megbizas: [32, 0, 32, 32], bolt: [64, 0, 32, 32] };   // TilesetBoards.png (falra akasztott hirdetőtáblák)
 const merc = (id, name, x, y, dir) => ({ id: `merc-${id}`, name, x, y, dir, sprite: `merc-${id}`, color: "#1d4ed8", action: `merc:${id}` });
 MAPS.cehhaz = makeHall("cehhaz", { w: 21, h: 13, wall: "green", floor: "green", house: "cehhaz",
   items: [[1, 1, E.BIGSHELF], [6, 1, E.DRESSER], [13, 1, E.WIDESHELF], [9, 3, E.LONGTABLE], [16, 1, E.PLANT], [19, 1, STAIRS_UP, true],
           [4, 7, E.LONGTABLE], [13, 7, E.LONGTABLE], [4, 6, E.STOOL], [6, 6, E.STOOL], [13, 6, E.STOOL], [15, 6, E.STOOL],
-          [1, 10, E.CHEST], [19, 10, E.PLANT], [1, 6, E.PLANT], [8, 10, E.RUG, true], [12, 10, E.RUG, true]],
+          [1, 10, E.CHEST], [19, 10, E.PLANT], [1, 6, E.PLANT], [8, 10, E.RUG, true], [12, 10, E.RUG, true],
+          [3, 0, BOARD.szorny, false, "n"], [8, 0, BOARD.megbizas, false, "n"], [11, 0, BOARD.bolt, false, "n"]],
   npcs: [{ id: "cehasszisztens", name: "Ilka, a céh titkára", x: 10, y: 2, dir: "down", sprite: "Woman", color: "#0f766e", talk: "cehasszisztens" },
          merc("brokk", "Brokk", 3, 5, "down"), merc("liora", "Liora", 7, 5, "down"), merc("kael", "Kael", 12, 5, "down"),
          merc("vira", "Vira", 17, 5, "down"), merc("morgana", "Morgana", 4, 9, "right"), merc("drakos", "Drakos", 16, 9, "left")],
-  spots: [{ x: 4, y: 2, action: "bounties", label: "🗡️ Szörnytábla" }, { x: 15, y: 3, action: "orders", label: "📜 Megbízások" }, { x: 6, y: 3, action: "guildreq", label: "🏪 Bolti kérések" }],
+  spots: [{ x: 4, y: 1, action: "bounties", label: "🗡️ Szörnytábla", board: true }, { x: 9, y: 1, action: "orders", label: "📜 Megbízások", board: true },
+          { x: 12, y: 1, action: "guildreq", label: "🏪 Bolti kérések", board: true }],
   portals: [{ x: 19, y: 1, to: { map: "cehhaz2", x: 10, y: 1, dir: "left" } }] });
 MAPS.cehhaz.name = "Céhház";
 /* Emelet: a Céhmester irodája — különleges megbízások */

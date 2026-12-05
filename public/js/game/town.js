@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206a";
-import { DIALOGS } from "./dialogs.js?v=20261206a";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206a";
-import { FURNITURE } from "./craft-data.js?v=20261206a";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206a";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206a";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206a";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206c";
+import { DIALOGS } from "./dialogs.js?v=20261206c";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206c";
+import { FURNITURE } from "./craft-data.js?v=20261206c";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206c";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206c";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206c";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -20,7 +20,7 @@ const IMG = {};
 const loadImg = (key, src) => new Promise(res => { const i = new Image(); i.onload = () => { IMG[key] = i; res(); }; i.onerror = () => res(); i.src = src; });
 const SPRITES = new Set([...TOWN.looks, ...Object.values(MAPS).flatMap(m => m.npcs.map(n => n.sprite))]);
 const ready = Promise.all([
-  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement", "TilesetWallSimple", "TilesetInteriorFloor", "TilesetBed", "TilesetCamp"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
+  ...["TilesetFloor", "TilesetWater", "TilesetHouse", "TilesetNature", "TilesetElement", "TilesetWallSimple", "TilesetInteriorFloor", "TilesetBed", "TilesetCamp", "TilesetBoards"].map(n => loadImg(n, `${A}tiles/${n}.png`)),
   ...[...SPRITES].map(n => loadImg("c:" + n, `${A}chars/${n}.png`)),
 ]);
 
@@ -145,7 +145,7 @@ function buildRoom(g, OBJECTS, room) {
     tile("TilesetWallSimple", wx + cx, wy + cy, x, y);
   }
   if (room.exit) g.drawImage(IMG.TilesetElement, 96, 160, 16, 16, ex * T, (ey - 1) * T, T, T);   // lábtörlő a kijárat előtt
-  for (const [x, y, sp, walk, src] of room.items) OBJECTS.push({ img: src === "h" ? "TilesetHouse" : src === "b" ? "TilesetBed" : "TilesetElement", s: sp, x: x * T, y: y * T, base: walk ? y - 0.5 : y + sp[3] / 16 - 1 });
+  for (const [x, y, sp, walk, src] of room.items) OBJECTS.push({ img: src === "h" ? "TilesetHouse" : src === "b" ? "TilesetBed" : src === "n" ? "TilesetBoards" : "TilesetElement", s: sp, x: x * T, y: y * T, base: walk ? y - 0.5 : y + sp[3] / 16 - 1 });
 }
 
 /* ── Alak: 16×16-os kockák a karakterlapon; oszlop = irány, sor = járás-fázis (0–3) ── */
@@ -599,7 +599,7 @@ function render(now) {
     const w = ctx.measureText(sp.label).width + fs;
     ctx.fillStyle = "rgba(124,58,237,.85)"; ctx.fillRect(cx - w / 2, y - fs * .2, w, fs * 1.4);
     ctx.fillStyle = "#fff"; ctx.fillText(sp.label, cx, y + fs * .9);
-    ctx.strokeStyle = "rgba(250,204,21,.7)"; ctx.lineWidth = S; ctx.strokeRect(sp.x * T * S - camX + S, sp.y * T * S - camY + fs * 1.4, (T - 2) * S, (T - 2) * S - fs * 1.4);
+    if (!sp.board) ctx.strokeStyle = "rgba(250,204,21,.7)", ctx.lineWidth = S, ctx.strokeRect(sp.x * T * S - camX + S, sp.y * T * S - camY + fs * 1.4, (T - 2) * S, (T - 2) * S - fs * 1.4);
   }
   if (purse && cur.kind === "town") {          // az erszény ívben repül felénk
     const t = now - purse.t0 - 500, D = 900;
