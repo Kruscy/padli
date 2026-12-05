@@ -67,6 +67,25 @@
   .gitem .n { position: absolute; top: 4px; right: 6px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
   .gitem .q { display: block; color: #fbbf24; font-size: 12px; min-height: 14px; }
   .gitem small { display: block; font-size: 11px; color: #d6d3d1; line-height: 1.2; }
+  button.gitem { color: inherit; font: inherit; cursor: pointer; }
+  .gitem.on { border-color: #a855f7; box-shadow: 0 0 0 2px #a855f7 inset; }
+  .ginfo { display: flex; gap: 12px; align-items: flex-start; background: #1c140e; border: 1px solid #a855f7; border-radius: 10px; padding: 10px; margin: 8px 0; }
+  .ginfo b { font-size: 16px; } .ginfo small { display: block; color: #e7e5e4; font-size: 13px; margin-top: 3px; line-height: 1.35; }
+  .gvit { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; margin-bottom: 8px; font-weight: 700; font-size: 13px; }
+  .gxp.hp span { background: linear-gradient(90deg, #dc2626, #f87171); } .gxp.mp span { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+  .gbeds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+  .gbed { position: relative; background: #3b2412; border: 1px solid #5b3a1e; border-radius: 8px; padding: 6px 2px 8px; text-align: center; min-height: 52px; font-size: 12px; overflow: hidden; }
+  .gbed small { display: block; color: #e7e5e4; } .gbed.empty { color: #a8a29e; } .gbed.locked { opacity: .35; display: flex; align-items: center; justify-content: center; }
+  .gbed.ripe { border-color: #22c55e; box-shadow: 0 0 0 1px #22c55e inset; }
+  .gbed i { position: absolute; left: 0; bottom: 0; height: 3px; background: #22c55e; }
+  .gtag { display: inline-block; background: #166534; color: #dcfce7; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 700; margin-left: 4px; }
+  .gtag.dim { background: #44403c; color: #d6d3d1; }
+  .grank { font-weight: 800; color: #fbbf24; min-width: 24px; }
+  .grow.me { border-color: #a855f7; }
+  .gcheck { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 8px 0; }
+  .gsleep { position: fixed; inset: 0; z-index: 90; background: #000; display: flex; align-items: center; justify-content: center; font-size: 64px; animation: gsleep 2.6s ease forwards; pointer-events: none; }
+  @keyframes gsleep { 0% { opacity: 0; } 30%, 60% { opacity: 1; } 100% { opacity: 0; } }
+  .gform input[type=number], .gform input[type=time] { background: #0c0a09; color: #fff; border: 1px solid #57534e; border-radius: 8px; padding: 8px; font-size: 15px; }
   .grow, .gorder { display: flex; align-items: center; gap: 10px; background: #2a1f17; border: 1px solid #4a3520; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
   .grow.locked { opacity: .5; }
   .gorder.accepted { border-color: #ca8a04; }
@@ -315,6 +334,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261206m"></script>
+<script type="module" src="/js/game/town.js?v=20261206n"></script>
 </body>
 </html>

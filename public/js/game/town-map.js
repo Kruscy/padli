@@ -1,5 +1,5 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261206m";
-import { FARM_SPOTS } from "./craft-data.js?v=20261206m";
+import { buildDepth } from "./dungeon-gen.js?v=20261206n";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261206n";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -45,8 +45,7 @@ const HOUSES = [
   { x: 57, y: 8,  sprite: [304, 0, 64, 48], door: 2, name: "Lakóház", id: "home", private: true },
   { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
   { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },
-  { x: 44, y: 23, sprite: [48, 128, 48, 32], door: 1, name: "Tanya", id: "tanya" },   // 12-05: Gyuri gazda tanyája (Gazdálkodás)   // kőboltív a város északi szélén: a 8 szintes kazamata bejárata
-];
+];   // a Mélykazamata: kőboltív a város északi szélén (8 szint). A Tanya (12-05) a keleti kapun túl van, lásd lent.
 for (const hs of HOUSES) {
   hs.w = hs.sprite[2] / 16; hs.h = hs.sprite[3] / 16;
   const dx = hs.x + hs.door, fromY = hs.y + hs.h;
@@ -60,6 +59,10 @@ for (const hs of HOUSES) {
   set(dx + 1, fromY, "s");
   rect(hs.x, hs.y, hs.w, hs.h, "H");
 }
+
+// keleti kapu: a főút kifut az erdőn át a Tanyára
+rect(W - 2, 17, 2, 2, "p");
+set(W - 3, 16, "s");
 
 // tó délen sziklákkal, bokros kert délkeleten
 rect(14, 26, 6, 5, "w");
@@ -84,6 +87,7 @@ for (const [x, y] of [[12, 10], [35, 12], [42, 15], [8, 14], [12, 21], [41, 21],
 const NPCS = [
   { id: "padli", name: "Padli", x: 24, y: 21, dir: "down", sprite: "Padli", color: "#7c3aed", talk: "padli" },
   { id: "arus", name: "Piaci árus", x: 58, y: 22, dir: "down", sprite: "Villager4", color: "#16a34a", talk: "arus" },
+  { id: "ingatlanos", name: "Irén, az ingatlanos", x: 61, y: 12, dir: "down", sprite: "Noble", color: "#0369a1", talk: "ingatlanos" },
 ];
 
 // játékos-kinézetek (a szerver: felhasználó-azonosító % 8)
@@ -99,7 +103,10 @@ export const TOWN = {
   w: W, h: H, grid, houses: HOUSES, npcs: NPCS, looks: LOOKS,
   spawn: [24, 23],
   blocked: (x, y) => x < 0 || y < 0 || x >= W || y >= H || BLOCK.has(grid[y][x]) || npcAt.has(`${x},${y}`),
-  portal: (x, y) => { const hs = DOORS.get(`${x},${y}`); return hs ? { map: hs.id, private: !!hs.private, ...(ROOM_SPAWN[hs.id] || { x: 6, y: 7 }), dir: "up" } : null; },
+  portal: (x, y) => {
+    if (x === W - 1 && (y === 17 || y === 18)) return { map: "tanya", x: 1, y: y - 4, dir: "right" };   // keleti kapu → Tanya
+    const hs = DOORS.get(`${x},${y}`); return hs ? { map: hs.id, private: !!hs.private, ...(ROOM_SPAWN[hs.id] || { x: 6, y: 7 }), dir: "up" } : null;
+  },
 };
 
 /* ── Belső terek (13×9 mező; fal körben, kijárat az alsó fal közepén) ──
@@ -190,9 +197,11 @@ function makePrivate(id, { w, h, wall, floor, items, spots, npcs = [] }) {
     portal: (x, y) => (x === exit[0] && y === exit[1]) ? { map: "town", x: outside[0], y: outside[1], dir: "down" } : null,
   };
 }
+const BED = { red: [0, 48, 32, 48], blue: [112, 48, 32, 48], green: [112, 0, 32, 48], single: [80, 48, 16, 32] };
 MAPS.home = makePrivate("home", { w: 15, h: 10, wall: "orange", floor: "tan",
-  items: [[1, 1, E.COUNTER], [4, 1, E.POT], [5, 1, E.CAB]],
-  spots: [{ x: 2, y: 2, action: "craft:konyha", label: "🍳 Tűzhely" }, { x: 13, y: 2, action: "home:edit", label: "🛋️ Berendezés" }] });
+  items: [[1, 1, E.COUNTER], [4, 1, E.POT], [5, 1, E.CAB], [10, 1, BED.blue, false, "b"]],
+  spots: [{ x: 2, y: 2, action: "craft:konyha", label: "🍳 Tűzhely" }, { x: 13, y: 2, action: "home:edit", label: "🛋️ Berendezés" },
+          { x: 10, y: 4, action: "sleep", label: "🛏️ Alvás" }] });
 MAPS.shop = makePrivate("shop", { w: 13, h: 9, wall: "light", floor: "tan",
   items: [[1, 1, E.WIDESHELF], [3, 1, E.WIDESHELF], [8, 1, E.WIDESHELF], [10, 1, E.WIDESHELF], [4, 4, E.COUNTER], [11, 6, E.PLANT], [1, 6, E.PLANT]],
   spots: [{ x: 5, y: 3, action: "shop:manage", label: "📋 Pult" }] });
@@ -230,7 +239,6 @@ MAPS.fogado = makeHall("fogado", { w: 19, h: 11, wall: "orange", floor: "tan",
   portals: [{ x: 17, y: 2, to: { map: "fogado2", x: 16, y: 2, dir: "left" } }] });
 /* Emelet: folyosó négy ajtóval → vendégszobák, a Rejtélyes kalandor szobája, és a (jelszóval nyíló) titkos bolt */
 const DOOR = [128, 208, 16, 16];
-const BED = { red: [0, 48, 32, 48], blue: [112, 48, 32, 48], green: [112, 0, 32, 48], single: [80, 48, 16, 32] };
 const ROOM_DOORS = [["vendegszoba1", 3], ["kalandorszoba", 7], ["titkosbolt", 11], ["vendegszoba2", 15]];
 MAPS.fogado2 = makeHall("fogado2", { w: 19, h: 8, wall: "orange", floor: "tan", door: false,
   items: [...ROOM_DOORS.map(([, x]) => [x, 0, DOOR, true]), [17, 1, STAIRS_DOWN, true],
@@ -238,16 +246,20 @@ MAPS.fogado2 = makeHall("fogado2", { w: 19, h: 8, wall: "orange", floor: "tan", 
           [3, 3, E.RUG, true], [7, 3, E.RUG, true], [11, 3, E.RUG, true], [15, 3, E.RUG, true]],
   npcs: [],
   portals: [{ x: 17, y: 1, to: { map: "fogado", x: 16, y: 2, dir: "left" } },
-            ...ROOM_DOORS.map(([id, x]) => ({ x, y: 0, to: { map: id, x: 4, y: 5, dir: "up" } }))] });
-const room = (id, name, items, npcs, x) => { const m = makeHall(id, { w: 9, h: 7, wall: "orange", floor: "tan", items, npcs, exitTo: { map: "fogado2", x, y: 1, dir: "down" } }); m.name = name; return m; };
-MAPS.vendegszoba1 = room("vendegszoba1", "Vendégszoba", [[1, 1, BED.red, false, "b"], [4, 1, E.CAB], [7, 1, E.PLANT], [6, 4, E.CHEST]], [], 3);
+            ...ROOM_DOORS.map(([id, x]) => ({ x, y: 0, to: { map: id, x: 4, y: 5, dir: "up", ...(id.startsWith("vendegszoba") ? { private: true } : {}) } }))] });
+const room = (id, name, items, npcs, x, spots = []) => { const m = makeHall(id, { w: 9, h: 7, wall: "orange", floor: "tan", items, npcs, spots, exitTo: { map: "fogado2", x, y: 1, dir: "down" } }); m.name = name; return m; };
+/* vendégszobák (12-05): a Fogadósnál lehet kivenni egy éjszakára; mindenkinek a sajátja („vendegszoba1:<id>”) */
+MAPS.vendegszoba1 = room("vendegszoba1", "Vendégszoba", [[1, 1, BED.red, false, "b"], [4, 1, E.CAB], [7, 1, E.PLANT], [6, 4, E.CHEST]], [], 3,
+  [{ x: 2, y: 4, action: "sleep", label: "🛏️ Alvás" }]);
 MAPS.kalandorszoba = room("kalandorszoba", "A kalandor szobája", [[6, 1, BED.blue, false, "b"], [1, 1, E.WIDESHELF], [3, 1, E.CRATE], [1, 4, E.CHEST]],
   [{ id: "titkos_kalandor", name: "Rejtélyes kalandor", x: 4, y: 2, dir: "down", sprite: "NinjaDark", color: "#334155", talk: "titkos_kalandor" }], 7);
 MAPS.titkosbolt = room("titkosbolt", "Titkos bolt", [[1, 1, E.BIGSHELF], [6, 1, E.BIGSHELF], [3, 3, E.COUNTER], [1, 4, E.CRATE], [7, 4, E.CRATE], [3, 1, E.POT]],
   [{ id: "arnyarus", name: "Árnyárus", x: 4, y: 2, dir: "down", sprite: "SorcererBlack", color: "#581c87", talk: "arnyarus" }], 11);
-MAPS.vendegszoba2 = room("vendegszoba2", "Vendégszoba", [[6, 1, BED.green, false, "b"], [1, 1, BED.single, false, "b"], [3, 1, E.DRAWERS], [1, 5, E.PLANT]], [], 15);
+MAPS.vendegszoba2 = room("vendegszoba2", "Vendégszoba", [[6, 1, BED.green, false, "b"], [1, 1, BED.single, false, "b"], [3, 1, E.DRAWERS], [1, 5, E.PLANT]], [], 15,
+  [{ x: 6, y: 4, action: "sleep", label: "🛏️ Alvás" }]);
 /* a titkos bolt ajtaja zárva, amíg a kalandor nem árulja el a jelszót (a szerver ellenőrzi: roomHooks.canEnter) */
-export const LOCKED = { titkosbolt: "Zárva. Bentről valaki suttog: „Jelszó?”" };
+export const LOCKED = { titkosbolt: "Zárva. Bentről valaki suttog: „Jelszó?”",
+  vendegszoba1: "Zárva. Szobát a Fogadósnál, lent a pultnál lehet kivenni.", vendegszoba2: "Zárva. Szobát a Fogadósnál, lent a pultnál lehet kivenni." };
 MAPS.fogado2.name = "Fogadó – emelet";
 /* a titkos szörny: csak a küldetésen lévő játékosnak látszik, a keleti erdő szélén */
 export const FENEVAD = { x: 61, y: 32 };
@@ -268,13 +280,6 @@ MAPS.cehhaz = makeHall("cehhaz", { w: 21, h: 13, wall: "green", floor: "green", 
   portals: [{ x: 19, y: 1, to: { map: "cehhaz2", x: 10, y: 1, dir: "left" } }] });
 MAPS.cehhaz.name = "Céhház";
 /* Emelet: a Céhmester irodája — különleges megbízások */
-/* Tanya (12-05): Gyuri gazda udvara; a gyűjtőhelyek a craft-data FARM_SPOTS-ból */
-MAPS.tanya = makeHall("tanya", { w: 21, h: 13, wall: "green", floor: "green", house: "tanya",
-  items: [[2, 5, E.PLANT], [4, 6, E.CRATE], [12, 7, E.POT], [15, 7, E.POT], [1, 10, E.CRATE], [19, 10, E.CRATE], [14, 9, E.LONGTABLE]],
-  npcs: [{ id: "gazda", name: "Gyuri gazda", x: 10, y: 9, dir: "down", sprite: "Villager", color: "#65a30d", talk: "gazda" }],
-  spots: [...Object.entries(FARM_SPOTS).map(([id, f]) => ({ x: f.x, y: f.y, action: `farm:${id}`, label: f.label })),
-          { x: 15, y: 9, action: "craft:tanya", label: "🌾 Munkapad" }] });
-ROOM_SPAWN.tanya = { x: 10, y: 11 };
 MAPS.cehhaz2 = makeHall("cehhaz2", { w: 13, h: 9, wall: "green", floor: "green", door: false, house: "cehhaz",
   items: [[1, 1, E.BIGSHELF], [4, 1, E.WIDESHELF], [5, 3, E.LONGTABLE], [11, 1, STAIRS_DOWN, true], [1, 6, E.CHEST], [10, 6, E.PLANT], [1, 4, E.PLANT],
           [8, 1, E.DRESSER], [5, 6, E.RUG, true]],
@@ -289,6 +294,66 @@ ROOM_SPAWN.melyseg1 = { x: DEPTH.maps.melyseg1.spawn[0], y: DEPTH.maps.melyseg1.
 export const MOBS = {
   ...DEPTH.mobs,
 };
+
+/* ── Tanya (12-05): Gyuri gazda birtoka a keleti kapun túl — szabad ég alatt, a város grafikájával ──
+   Közös gyűjtőhelyek (FARM_SPOTS), bérföld 16 ágyással (FARM_BEDS; mindenki a sajátját látja), munkapad, siló, víztorony. */
+{
+  const FW = 44, FH = 28;
+  const g = Array.from({ length: FH }, () => Array(FW).fill("g"));
+  const st = (x, y, c) => { if (x >= 0 && y >= 0 && x < FW && y < FH) g[y][x] = c; };
+  const rc = (x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) st(x, y, c); };
+  for (let x = 0; x < FW; x++) { st(x, 0, "t"); st(x, 1, "t"); st(x, FH - 1, "t"); st(x, FH - 2, "t"); }
+  for (let y = 0; y < FH; y++) { st(0, y, "t"); st(1, y, "t"); st(FW - 1, y, "t"); st(FW - 2, y, "t"); }
+  let sd = 5; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 30; i++) st(2 + Math.floor(rn() * (FW - 4)), 2 + Math.floor(rn() * (FH - 4)), "f");
+  rc(0, 13, 32, 2, "p");                       // út a nyugati kaputól a portáig
+  rc(25, 8, 1, 5, "p");                        // a gazda háza elé
+  rc(11, 15, 1, 2, "p");                       // le a bérföldre
+  rc(26, 15, 1, 3, "p");                       // le a közös veteményesre
+  rc(7, 17, 9, 9, "d");                        // bérföld (felszántva)
+  for (let x = 6; x <= 16; x++) if (x !== 11) st(x, 16, "n");   // sövény a bérföld körül
+  for (let y = 17; y <= 25; y++) { st(6, y, "n"); st(16, y, "n"); }
+  rc(26, 18, 13, 3, "d");                      // közös veteményes (Gyuri földje)
+  rc(3, 8, 3, 2, "w");                         // kacsaúsztató a kút mellett
+  for (const [x, y] of [[4, 4], [7, 4], [3, 6], [21, 10], [40, 13], [20, 23], [30, 24], [39, 23], [22, 18]]) st(x, y, "t");
+  for (const [x, y] of [[3, 20], [5, 22], [3, 23]]) st(x, y, "x");
+  const houses = [{ x: 24, y: 5, sprite: [0, 0, 64, 48], door: 1, name: "Gyuri gazda háza", id: "gazdahaz" },
+                  { x: 9, y: 3, sprite: [48, 128, 48, 32], door: 1, name: "Tyúkól", id: "tyukol", nodoor: true }];
+  const deco = [
+    { img: "TilesetHouse", s: [304, 48, 48, 96], x: 33, y: 3, label: "Siló" },
+    { img: "TilesetHouse", s: [256, 96, 48, 80], x: 37, y: 4, label: "Víztorony" },
+    { img: "TilesetHouse", s: [256, 176, 32, 32], x: 17, y: 4 },               // szénaboglya a legelőn
+    { img: "TilesetElement", s: [32, 160, 48, 16], x: 28, y: 9 },              // munkapad
+    { img: "TilesetHouse", s: [256, 208, 16, 16], x: 31, y: 9 }, { img: "TilesetHouse", s: [272, 208, 16, 16], x: 32, y: 9 },   // termény-kosarak
+    { img: "i:items/honey.png", s: [0, 0, 16, 16], x: 14, y: 5, dw: 16, dh: 16 },
+  ];
+  for (const hs of houses) { hs.w = hs.sprite[2] / 16; hs.h = hs.sprite[3] / 16; rc(hs.x, hs.y, hs.w, hs.h, "H"); }
+  for (const d of deco) { d.w = d.s[2] / 16; d.h = d.s[3] / 16; rc(d.x, d.y, d.w, d.h, "H"); }
+  const npcs = [{ id: "gazda", name: "Gyuri gazda", x: 23, y: 9, dir: "down", sprite: "Villager", color: "#65a30d", talk: "gazda" }];
+  const npcSet = new Set(npcs.map(n => `${n.x},${n.y}`));
+  const spots = [...Object.entries(FARM_SPOTS).map(([id, f]) => ({ x: f.x, y: f.y, action: `farm:${id}`, label: f.label })),
+    { x: 29, y: 10, action: "craft:tanya", label: "🌾 Munkapad" },
+    { x: 10, y: 15, action: "farmmgr", label: "🧑‍🌾 Bérföld" },
+    { x: 38, y: 9, action: "farmtower", label: "💧 Víztorony" },
+    ...FARM_BEDS.map((b, i) => ({ x: b.x, y: b.y, action: `plot:${i}`, label: null, bed: i }))];
+  const FBLOCK = new Set(["t", "w", "H", "n", "b", "l", "s", "c", "x"]);
+  MAPS.tanya = {
+    id: "tanya", kind: "town", name: "Gyuri gazda tanyája", w: FW, h: FH, grid: g, houses, deco, npcs, looks: LOOKS, spots, beds: FARM_BEDS,
+    spawn: [2, 13],
+    blocked: (x, y) => x < 0 || y < 0 || x >= FW || y >= FH || FBLOCK.has(g[y][x]) || npcSet.has(`${x},${y}`),
+    portal: (x, y) => {
+      if (x === 0 && (y === 13 || y === 14)) return { map: "town", x: W - 2, y: y + 4, dir: "left" };
+      if (x === 25 && y === 7) return { map: "gazdahaz", x: 6, y: 7, dir: "up" };     // Gyuri gazda háza
+      return null;
+    },
+  };
+  /* a gazda háza belülről: konyha, kamra, Marika néni */
+  MAPS.gazdahaz = makeHall("gazdahaz", { w: 13, h: 9, wall: "brown", floor: "tan", house: "fogado", exitTo: { map: "tanya", x: 25, y: 8, dir: "down" },
+    items: [[1, 1, E.COUNTER], [4, 1, E.POT], [5, 1, E.CAB], [8, 1, E.WIDESHELF], [10, 1, BED.single, false, "b"], [5, 4, E.LONGTABLE], [5, 3, E.STOOL], [7, 3, E.STOOL],
+            [1, 6, E.CRATE], [2, 6, E.CRATE], [11, 6, E.PLANT], [1, 4, E.CHEST], [9, 6, E.RUG, true]],
+    npcs: [{ id: "marika", name: "Marika néni", x: 3, y: 3, dir: "down", sprite: "OldWoman", color: "#be185d", talk: "marika" }] });
+  MAPS.gazdahaz.name = "Gyuri gazda háza";
+}
 
 /* „home:5” → a minta (MAPS.home) */
 export const mapOf = id => MAPS[String(id).split(":")[0]];

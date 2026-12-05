@@ -12,12 +12,14 @@ import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, p
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";   // harcmotor (a városi szerver WebSocketjén fut)
-import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL } from "../../public/js/game/combat-data.js";
+import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL, BATTLE_ITEMS } from "../../public/js/game/combat-data.js";
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
 import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD,
-  STOCKED, WORKSHOPS, GATHERED, shopItems, STOCK_BASE, STOCK_LOW, STOCK_WANT, commissionFee, guildPay, commissionNeed } from "../../public/js/game/craft-data.js";
+  STOCKED, WORKSHOPS, GATHERED, shopItems, STOCK_BASE, STOCK_LOW, STOCK_WANT, commissionFee, guildPay, commissionNeed,
+  CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
+  JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
 const START_KIT = { vaserc: 4, szen: 2, fa: 1, kamilla: 3, forrasviz: 1, uvegcse: 1 };
@@ -105,6 +107,9 @@ async function refillOrders(c, pl) {
 }
 
 async function state(c, pl) {
+  await helperTick(c, pl);   // előbb a háttérmunkák (segéd, gyártás, béres), hogy a táska már a friss állapotot mutassa
+  await jobTick(c, pl);
+  await farmTick(c, pl);
   await refillOrders(c, pl);
   const { rows: items } = await c.query(`SELECT item, q, qty FROM game_items WHERE user_id = $1 AND qty > 0 ORDER BY item, q`, [pl.user_id]);
   const { rows: orders } = await c.query(`SELECT id, giver, item, qty, min_q, reward, xp, status, expires_at FROM game_orders
@@ -119,7 +124,6 @@ async function state(c, pl) {
                pixel: pl.sprite_opts || null, attrs: ar?.attrs || {} };
   }
   const { rows: [{ pend }] } = await c.query(`SELECT count(*)::int pend FROM avatar_requests WHERE user_id = $1 AND status = 'pending'`, [pl.user_id]);
-  await helperTick(c, pl);
   const { rows: [staleInn] } = await c.query(`SELECT 1 FROM game_inn_shift WHERE user_id = $1 AND updated_at < now() - interval '30 minutes'`, [pl.user_id]);
   if (staleInn && !INN_MAPS.has(wherePlayer(pl.user_id)?.map)) { const got = await innPayout(c, pl.user_id); pl.coins += got; }
   const skills = Object.fromEntries(Object.entries(XPCOL).map(([k, col]) => [k, { xp: pl[col], lvl: levelOf(pl[col]) }]));
@@ -128,8 +132,13 @@ async function state(c, pl) {
   const { rows: [helper] } = await c.query(`SELECT name, sprite, hired_until, queue, busy_recipe, busy_until, made FROM game_helpers WHERE user_id = $1`, [pl.user_id]);
   const { rows: qrows } = await c.query(`SELECT quest, stage, data FROM game_quests WHERE user_id = $1`, [pl.user_id]);
   const quests = Object.fromEntries(qrows.map(q => [q.quest, { stage: q.stage, ...q.data }]));
+  const { rows: helperShelf } = await c.query(`SELECT autoshelf FROM game_helpers WHERE user_id = $1`, [pl.user_id]);
+  if (helper) helper.autoshelf = helperShelf[0]?.autoshelf !== false;
+  const { rows: jobs } = await c.query(`SELECT id, recipe, total, done, start_at, next_at, dest, status, note, made, earned, updated_at FROM game_jobs
+    WHERE user_id = $1 AND (status = 'run' OR updated_at > now() - interval '24 hours') ORDER BY (status = 'run') DESC, id DESC LIMIT 12`, [pl.user_id]);
   return { coins: pl.coins, quests, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until,
-           home, shop: shop || null, helper: helper || null,
+           home, shop: shop || null, helper: helper || null, homeBought: !!pl.home_bought, innKeyUntil: pl.inn_key_until, vit: vitals(pl),
+           farm: await farmView(c, pl), jobs,
            items, orders, ordersDone: done, gathered: cool.map(r => r.spot) };
 }
 
@@ -181,7 +190,7 @@ router.post("/sell", handle((req, uid) => {
     await c.query(`UPDATE game_items SET qty = qty - $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q, qty]);
     await c.query(`DELETE FROM game_items WHERE user_id = $1 AND qty = 0`, [uid]);
     const gain = sellPrice(item, q) * qty;
-    if (STOCKED.includes(sid) && shopItems(sid).includes(item)) { await npcDaily(c); await stockAdd(c, sid, item, qty); }
+    if (STOCKED.includes(sid) && shopItems(sid).includes(item)) { await npcDaily(c); await stockAdd(c, sid, item, qty); await contrib(c, sid, uid, qty, gain); }
     await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, gain]);
     pl.coins += gain;
     return { ...(await state(c, pl)), msg: `+${moneyText(gain)}` };
@@ -254,6 +263,7 @@ router.post("/guildreq/deliver", handle((req, uid) => {
     await takeItem(c, uid, item, n);
     await stockAdd(c, sid, item, n);
     const gain = r.pay * n;
+    await contrib(c, sid, uid, n, gain);
     await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, gain]); pl.coins += gain;
     return { ...(await state(c, pl)), list: await guildRequests(c), msg: `A céh átvette (${ITEMS[item].name} ×${n}) és kifizette: +${moneyText(gain)}` };
   });
@@ -370,7 +380,7 @@ async function profileView(c, pl) {
   }
   const { rows: [art] } = pl.avatar_art_id ? await c.query(`SELECT file FROM game_art WHERE id = $1`, [pl.avatar_art_id]) : { rows: [] };
   return { level: L, xp: pl.combat_xp, cls, race: pl.race, el: RACE_ELEMENT[pl.race || "ember"], art: art?.file || null,
-           hp: pl.hp == null ? st.hp : Math.min(st.hp, pl.hp), mp: pl.mp == null ? st.mp : Math.min(st.mp, pl.mp),
+           hp: vitals(pl).hp, mp: vitals(pl).mp,
            stats: st, alloc: pl.stat_alloc || {}, ranks: pl.skill_ranks || {}, free: pointsFree(L, pl.stat_alloc || {}, pl.skill_ranks || {}),
            skills: Object.keys(CSKILLS).filter(id => CSKILLS[id].cls === cls || CSKILLS[id].cls === "*"), unlocked: skillsFor(cls, L), weapon, armor };
 }
@@ -802,7 +812,12 @@ router.post("/eat", handle((req, uid) => {
     const { rows: [u] } = await c.query(`UPDATE game_players SET fed_until = LEAST(GREATEST(COALESCE(fed_until, now()), now()) + make_interval(mins => $2), now() + interval '3 hours')
                                           WHERE user_id = $1 RETURNING fed_until`, [uid, mins]);
     pl.fed_until = u.fed_until;
-    return { ...(await state(c, pl)), msg: `Finom volt! Jóllakottan +20% tapasztalatot kapsz.` };
+    const bi = BATTLE_ITEMS[item]; let extra = "";
+    if (bi?.heal && !playerObj(uid)?.inBattle) {
+      const v = vitals(pl), h = Math.min(v.maxhp - v.hp, Math.round(v.maxhp * bi.heal * (1 + 0.15 * Math.max(0, r.q - 1))));
+      if (h > 0) { await c.query(`UPDATE game_players SET hp = $2, mp = $3, hp_at = now() WHERE user_id = $1`, [uid, v.hp + h, v.mp]); pl.hp = v.hp + h; pl.mp = v.mp; pl.hp_at = new Date(); extra = ` ❤️ +${h} életerő.`; }
+    }
+    return { ...(await state(c, pl)), msg: `Finom volt! Jóllakottan +20% tapasztalatot kapsz.${extra}` };
   });
 }));
 
@@ -939,7 +954,7 @@ router.post("/shop/stock", handle((req, uid) => {
     await simulateShop(c, uid);
     const { rows: [sh] } = await c.query(`SELECT type, rented_until FROM game_shops WHERE user_id = $1`, [uid]);
     if (!sh || new Date(sh.rented_until) < new Date()) throw err(400, "Előbb béreld ki a boltot.");
-    if (catOf(item) !== SHOP_TYPES[sh.type].skill || !RECIPES[item]) throw err(400, "Ez nem illik ebbe a boltba.");
+    if (!RECIPES[item]) throw err(400, "Csak készített árut lehet kirakni.");
     const { rows: [have] } = await c.query(`SELECT qty FROM game_items WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q]);
     if (!have || have.qty < qty) throw err(400, "Nincs ennyi nálad.");
     await c.query(`UPDATE game_items SET qty = qty - $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q, qty]);
@@ -1001,7 +1016,7 @@ async function helperTick(c, pl) {
       const r = RECIPES[busy], skill = skillOf(busy);
       const score = Math.max(0, Math.min(100, ((pl.skill_avg?.[skill] ?? 60) * 0.5) + (Math.random() * 16 - 8)));
       const q = qualityOf([score]);
-      if (q) { await addItem(c, pl.user_id, busy, q, r.out); made[busy] = (made[busy] || 0) + r.out; }
+      if (q) { await helperOutput(c, pl.user_id, h, busy, q, r.out); made[busy] = (made[busy] || 0) + r.out; }
       busy = null;
     }
     if (busy || !queue.length) break;
@@ -1050,6 +1065,13 @@ router.post("/helper/queue", handle((req, uid) => {
     return { ...(await shopView(c, uid)), state: await state(c, pl) };
   });
 }));
+router.post("/helper/autoshelf", handle((req, uid) => {
+  inShop(uid);
+  return tx(uid, async (c, pl) => {
+    await c.query(`UPDATE game_helpers SET autoshelf = $2 WHERE user_id = $1`, [uid, !!req.body.on]);
+    return { ...(await shopView(c, uid)), state: await state(c, pl), msg: req.body.on ? "A segéd a kész árut egyből a polcra teszi." : "A segéd a kész árut a táskádba teszi." };
+  });
+}));
 router.post("/helper/clear", handle((req, uid) => {
   inShop(uid);
   return tx(uid, async (c, pl) => {
@@ -1068,6 +1090,15 @@ async function questStage(c, uid, q) {
 const setQuest = (c, uid, q, stage, data = {}) => c.query(`INSERT INTO game_quests (user_id, quest, stage, data) VALUES ($1,$2,$3,$4)
   ON CONFLICT (user_id, quest) DO UPDATE SET stage = $3, data = game_quests.data || $4, updated_at = now()`, [uid, q, stage, data]);
 roomHooks.canEnter = async (target, uid) => {
+  const base = String(target).split(":")[0];
+  if (base === "home") {
+    const { rows: [h] } = await pool.query(`SELECT home_bought FROM game_players WHERE user_id = $1`, [uid]);
+    return h?.home_bought ? null : `Ez a lakás még eladó (${moneyText(HOME_PRICE)}). Irén, az ingatlanos itt áll a ház mellett — tőle veheted meg.`;
+  }
+  if (base.startsWith("vendegszoba")) {
+    const { rows: [h] } = await pool.query(`SELECT inn_key_until > now() AS ok FROM game_players WHERE user_id = $1`, [uid]);
+    return h?.ok ? null : LOCKED[base];
+  }
   if (!LOCKED[target]) return null;
   const { rows: [r] } = await pool.query(`SELECT stage FROM game_quests WHERE user_id = $1 AND quest = 'fenevad'`, [uid]);
   return (r?.stage || 0) >= 2 ? null : LOCKED[target];
@@ -1117,7 +1148,7 @@ async function innPayout(c, uid) {
   return sh.wallet;
 }
 roomHooks.onLeave = async (from, to, uid) => {
-  if (!INN_MAPS.has(from) || INN_MAPS.has(to)) return null;   // csak a fogadóból ki az utcára
+  if (!INN_MAPS.has(from) || to !== "town") return null;   // csak a fogadóból ki az utcára
   const c = await pool.connect();
   try { await c.query("BEGIN"); const purse = await innPayout(c, uid); await c.query("COMMIT"); return purse ? { purse } : null; }
   catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
@@ -1224,5 +1255,354 @@ router.post("/bakery/finish", handle((req, uid) => {
              msg: `A Pék néni megsimogatja a fejed: +${moneyText(reward)}${levelUp ? " — és nagyobb kemencét kapsz!" : ""}` };
   });
 }));
+
+/* ══ 12-05 (este): lakhatás, italok bárhol, bérföld, gyártási rend, beszállítók ══ */
+
+/* életerő/mana most (a harcok között percenként 3%-ot töltődik, mint a harcmotorban) */
+function vitals(pl) {
+  const st = applyAlloc(statsFor(pl.class || "harcos", combatLevel(pl.combat_xp)), pl.stat_alloc || {});
+  const mins = pl.hp_at ? (Date.now() - new Date(pl.hp_at)) / 60e3 : 999;
+  return { hp: pl.hp == null ? st.hp : Math.min(st.hp, Math.round(pl.hp + st.hp * 0.03 * mins)),
+           mp: pl.mp == null ? st.mp : Math.min(st.mp, Math.round(pl.mp + st.mp * 0.03 * mins)), maxhp: st.hp, maxmp: st.mp };
+}
+const defaultShelfPrice = (item, q) => Math.round(ITEMS[item].value * (1.3 + 0.2 * q));
+/* a segéd kész áruja: ha kéri és él a bérlet, egyből a polcra (alapáron), különben a táskába */
+async function helperOutput(c, uid, h, item, q, n) {
+  if (h.autoshelf !== false) {
+    const { rows: [sh] } = await c.query(`SELECT 1 FROM game_shops WHERE user_id = $1 AND rented_until > now()`, [uid]);
+    if (sh) {
+      await c.query(`INSERT INTO game_shop_stock (user_id, item, q, qty, price) VALUES ($1,$2,$3,$4,$5)
+                     ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_shop_stock.qty + $4`, [uid, item, q, n, defaultShelfPrice(item, q)]);
+      return;
+    }
+  }
+  await addItem(c, uid, item, q, n);
+}
+
+/* ── Bájitalok bárhol (harcon kívül is): gyógyítás, mana ── */
+router.post("/use", handle((req, uid) => {
+  const item = String(req.body.item || ""), bi = BATTLE_ITEMS[item];
+  if (!bi || ITEMS[item]?.food) throw err(400, "Ezt nem lehet így használni.");
+  if (!bi.heal && !bi.mana) throw err(400, "Ez a főzet csak harc közben hat (a harci menü „Tárgy” gombjával).");
+  if (playerObj(uid)?.inBattle) throw err(400, "Harc közben a harci menüből használd.");
+  return tx(uid, async (c, pl) => {
+    const { rows: [r] } = await c.query(`SELECT q FROM game_items WHERE user_id = $1 AND item = $2 AND qty > 0 ORDER BY q DESC LIMIT 1`, [uid, item]);
+    if (!r) throw err(400, "Nincs nálad ilyen.");
+    const v = vitals(pl), qm = 1 + 0.15 * Math.max(0, r.q - 1);
+    const h = bi.heal ? Math.min(v.maxhp - v.hp, Math.round(v.maxhp * bi.heal * qm)) : 0;
+    const m = bi.mana ? Math.min(v.maxmp - v.mp, Math.round(v.maxmp * bi.mana)) : 0;
+    if (h <= 0 && m <= 0) throw err(400, bi.heal ? "Teljes az életerőd, kár lenne elpazarolni." : "Tele van a manád.");
+    await takeItem(c, uid, item, 1, r.q);
+    await c.query(`UPDATE game_players SET hp = $2, mp = $3, hp_at = now() WHERE user_id = $1`, [uid, v.hp + h, v.mp + m]);
+    Object.assign(pl, { hp: v.hp + h, mp: v.mp + m, hp_at: new Date() });
+    return { ...(await state(c, pl)), msg: `${ITEMS[item].name}: ${h ? `❤️ +${h} életerő` : ""}${h && m ? ", " : ""}${m ? `🔷 +${m} mana` : ""} (${v.hp + h}/${v.maxhp})` };
+  });
+}));
+
+/* ── Saját ház: Irén, az ingatlanos adja el (a Lakóház mellett) ── */
+const INGATLANOS = MAPS.town.npcs.find(n => n.id === "ingatlanos");
+router.post("/home/buy", handle((req, uid) => {
+  const w = at(uid, "town");
+  if (Math.abs(w.x - INGATLANOS.x) + Math.abs(w.y - INGATLANOS.y) > 3) throw err(400, "Menj oda Irénhez, az ingatlanoshoz.");
+  return tx(uid, async (c, pl) => {
+    if (pl.home_bought) throw err(400, "Már a tiéd a lakás.");
+    if (pl.coins < HOME_PRICE) throw err(400, `A lakás ára ${moneyText(HOME_PRICE)}. Nálad: ${moneyText(pl.coins)}.`);
+    await c.query(`UPDATE game_players SET coins = coins - $2, home_bought = true WHERE user_id = $1`, [uid, HOME_PRICE]);
+    pl.coins -= HOME_PRICE; pl.home_bought = true;
+    return { ...(await state(c, pl)), msg: "🔑 Gratulálok, a tiéd a lakás! Van benne konyha és egy kényelmes ágy — bármikor kialhatod magad." };
+  });
+}));
+
+/* ── Fogadói szoba egy éjszakára (a kulcs 12 óráig, egy alvásra jó) ── */
+const FOGADOS = MAPS.fogado.npcs.find(n => n.id === "fogados");
+router.post("/inn/room", handle((req, uid) => {
+  const w = at(uid, "fogado");
+  if (Math.abs(w.x - FOGADOS.x) + Math.abs(w.y - FOGADOS.y) > 3) throw err(400, "Állj a pulthoz, a Fogadós elé.");
+  return tx(uid, async (c, pl) => {
+    if (pl.inn_key_until && new Date(pl.inn_key_until) > new Date()) throw err(400, "Már van kulcsod: fent az emeleten, az első vagy a negyedik ajtó.");
+    if (pl.coins < INN_ROOM_PRICE) throw err(400, `Egy éjszaka ${moneyText(INN_ROOM_PRICE)}.`);
+    await c.query(`UPDATE game_players SET coins = coins - $2, inn_key_until = now() + interval '12 hours' WHERE user_id = $1`, [uid, INN_ROOM_PRICE]);
+    pl.coins -= INN_ROOM_PRICE; pl.inn_key_until = new Date(Date.now() + 12 * 3600e3);
+    return { ...(await state(c, pl)), msg: "🗝️ Itt a kulcs! Fent az emeleten az első vagy a negyedik ajtó a tiéd — egy alvás erejéig." };
+  });
+}));
+
+/* ── Alvás: a saját ágyadban bármikor, a fogadói szobában a kulccsal (egyszer); te és a társaid is teljesen kipihenitek magatokat ── */
+router.post("/sleep", handle((req, uid) => {
+  const w = at(uid), [base, owner] = String(w.map).split(":");
+  const inn = base.startsWith("vendegszoba");
+  if (!(inn || base === "home") || +owner !== uid) throw err(400, "Itt nem tudsz aludni.");
+  const bed = MAPS[base].spots?.find(sp => sp.action === "sleep");
+  if (!bed || Math.abs(w.x - bed.x) + Math.abs(w.y - bed.y) > 1) throw err(400, "Menj az ágyhoz.");
+  if (playerObj(uid)?.inBattle) throw err(400, "Harc közben nem lehet aludni!");
+  return tx(uid, async (c, pl) => {
+    if (inn) {
+      const u = await c.query(`UPDATE game_players SET inn_key_until = NULL WHERE user_id = $1 AND inn_key_until > now()`, [uid]);
+      if (!u.rowCount) throw err(400, "Lejárt a szobád. A Fogadósnál újra kiveheted.");
+      pl.inn_key_until = null;
+    } else if (!pl.home_bought) throw err(400, "Ez nem a te házad.");
+    await c.query(`UPDATE game_players SET hp = NULL, mp = NULL, hp_at = now() WHERE user_id = $1`, [uid]);
+    await c.query(`UPDATE game_mercs SET hp = NULL, mp = NULL, hp_at = now() WHERE user_id = $1`, [uid]);
+    pl.hp = null; pl.mp = null;
+    return { ...(await state(c, pl)), slept: true,
+             msg: inn ? "😴 Jót aludtál a fogadóban: teljes életerő és mana — a társaidnak is. (A szobát visszaadtad.)" : "😴 Kialudtad magad a saját ágyadban: teljes életerő és mana — a társaidnak is." };
+  });
+}));
+
+/* ── Beszállítók: ki tölti a városi boltok készletét (eladás, céhes kérés, gyártási rend) ── */
+async function contrib(c, shop, uid, qty, value) {
+  if (!shop || qty <= 0) return;
+  await c.query(`INSERT INTO game_npc_contrib (shop, user_id, day, qty, value) VALUES ($1, $2, current_date, $3, $4)
+                 ON CONFLICT (shop, user_id, day) DO UPDATE SET qty = game_npc_contrib.qty + $3, value = game_npc_contrib.value + $4`, [shop, uid, qty, value]);
+}
+router.get("/contrib", handle(async (req, uid) => {
+  const shop = String(req.query.shop || "");
+  if (!SHOPS[shop]) throw err(400, "Ismeretlen bolt.");
+  const { rows } = await pool.query(`SELECT k.user_id, u.username, sum(k.qty)::int qty, sum(k.value)::int value, max(k.day) last_day,
+      bool_or(k.day = current_date) today
+    FROM game_npc_contrib k JOIN users u ON u.id = k.user_id
+    WHERE k.shop = $1 AND k.day > current_date - 7 GROUP BY k.user_id, u.username ORDER BY sum(k.value) DESC LIMIT 20`, [shop]);
+  const { rows: jobs } = await pool.query(`SELECT user_id, recipe, total - done AS left FROM game_jobs WHERE status = 'run' AND dest = 'sell'`);
+  const active = {};
+  for (const j of jobs) if (sellShopFor(j.recipe) === shop) (active[j.user_id] ||= []).push({ recipe: j.recipe, left: j.left });
+  const { rows: names } = Object.keys(active).length ? await pool.query(`SELECT id, username FROM users WHERE id = ANY($1)`, [Object.keys(active).map(Number)]) : { rows: [] };
+  const list = rows.map(r => ({ id: r.user_id, name: r.username, qty: r.qty, value: r.value, today: r.today, active: active[r.user_id] || null }));
+  for (const n of names) if (!list.some(r => r.id === n.id)) list.push({ id: n.id, name: n.username, qty: 0, value: 0, today: false, active: active[n.id] });
+  return { list, me: uid };
+}));
+
+/* ── Bérföld (Gazdálkodás): Gyuri gazdától bérelt ágyások; 3. szinttől béres (magától arat és újravet, akkor is, ha nem vagy itt),
+   5. szinttől víztorony (−25% növekedési idő). A termés a táskádba kerül. ── */
+const farmLog = (f, text) => { f.log = [{ at: new Date(), text }, ...(Array.isArray(f.log) ? f.log : [])].slice(0, 15); };
+const hasItem = async (c, uid, item) => (await c.query(`SELECT 1 FROM game_items WHERE user_id = $1 AND item = $2 AND qty > 0 LIMIT 1`, [uid, item])).rowCount > 0;
+async function farmGear(c, uid) { return { can: await hasItem(c, uid, "locsolo"), hoe: await hasItem(c, uid, "kapa") }; }
+const farmLive = f => f && new Date(f.rented_until) > new Date();
+/* egy érett ágyás learatása t időpontban; ha újravetés kell, és van rá pénz, rögtön újravet (t-től nő) */
+async function harvestBed(c, pl, f, b, t, gear, auto) {
+  const L = levelOf(pl.farm_xp || 0), n = cropYield(b.crop, L, gear.hoe), xp = Math.max(1, Math.round((2 + CROPS[b.crop].grow / 5) * (auto ? 0.5 : 1)));
+  await addItem(c, pl.user_id, b.crop, 0, n);
+  await c.query(`UPDATE game_players SET farm_xp = farm_xp + $2 WHERE user_id = $1`, [pl.user_id, xp]);
+  pl.farm_xp = (pl.farm_xp || 0) + xp;
+  const seed = CROPS[b.crop].seed;
+  let replanted = false;
+  if (f.replant && CROPS[b.crop].lvl <= levelOf(pl.farm_xp) && pl.coins >= seed) {
+    const g = cropMinutes(b.crop, { can: gear.can, tower: f.tower });
+    await c.query(`UPDATE game_farm_beds SET planted_at = $3, grow_min = $4 WHERE user_id = $1 AND bed = $2`, [pl.user_id, b.bed, new Date(t), g]);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [pl.user_id, seed]);
+    pl.coins -= seed; b.planted_at = new Date(t); b.grow_min = g; replanted = true;
+  } else await c.query(`DELETE FROM game_farm_beds WHERE user_id = $1 AND bed = $2`, [pl.user_id, b.bed]);
+  return { n, xp, replanted };
+}
+/* a béres munkája: ami beérett (amíg tart a bérlet és a szerződése), learatja és újraveti — akár többször is */
+async function farmTick(c, pl) {
+  const { rows: [f] } = await c.query(`SELECT * FROM game_farms WHERE user_id = $1 FOR UPDATE`, [pl.user_id]);
+  if (!f?.worker_until) return;
+  const until = Math.min(+new Date(f.worker_until), +new Date(f.rented_until), Date.now());
+  const { rows: beds } = await c.query(`SELECT * FROM game_farm_beds WHERE user_id = $1`, [pl.user_id]);
+  if (!beds.length) return;
+  const gear = await farmGear(c, pl.user_id), got = {};
+  for (const b of beds) for (let k = 0; k < 50; k++) {
+    const ripe = +new Date(b.planted_at) + b.grow_min * 60e3;
+    if (ripe > until) break;
+    const r = await harvestBed(c, pl, { ...f, replant: true }, b, ripe, gear, true);
+    got[b.crop] = (got[b.crop] || 0) + r.n;
+    if (!r.replanted) break;
+  }
+  if (Object.keys(got).length) {
+    farmLog(f, `A béres learatott: ${Object.entries(got).map(([k, v]) => `${ITEMS[k].name} ×${v}`).join(", ")}`);
+    await c.query(`UPDATE game_farms SET log = $2 WHERE user_id = $1`, [pl.user_id, JSON.stringify(f.log)]);
+  }
+}
+async function farmView(c, pl) {
+  const { rows: [f] } = await c.query(`SELECT rented_until, worker_until, tower, replant, log FROM game_farms WHERE user_id = $1`, [pl.user_id]);
+  if (!f) return null;
+  const { rows: beds } = await c.query(`SELECT bed, crop, planted_at, grow_min FROM game_farm_beds WHERE user_id = $1 ORDER BY bed`, [pl.user_id]);
+  return { ...f, beds, plots: farmBeds(levelOf(pl.farm_xp || 0)) };
+}
+const atFarm = uid => at(uid, "tanya");
+async function farmOf(c, uid) {
+  const { rows: [f] } = await c.query(`SELECT * FROM game_farms WHERE user_id = $1 FOR UPDATE`, [uid]);
+  if (!farmLive(f)) throw err(400, "Előbb bérelj földet Gyuri gazdától.");
+  return f;
+}
+router.post("/farm/rent", handle((req, uid) => {
+  atFarm(uid);
+  const days = [1, 3, 7].includes(+req.body.days) ? +req.body.days : 1, cost = FARM_RENT * days;
+  return tx(uid, async (c, pl) => {
+    if (pl.coins < cost) throw err(400, `A bérleti díj ${moneyText(cost)}.`);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]); pl.coins -= cost;
+    await c.query(`INSERT INTO game_farms (user_id, rented_until) VALUES ($1, now() + make_interval(days => $2))
+                   ON CONFLICT (user_id) DO UPDATE SET rented_until = GREATEST(game_farms.rented_until, now()) + make_interval(days => $2)`, [uid, days]);
+    return { ...(await state(c, pl)), msg: `🧑‍🌾 „Kezet rá!” — a bérföld még ${days} napig a tiéd.` };
+  });
+}));
+router.post("/farm/plant", handle((req, uid) => {
+  atFarm(uid);
+  const crop = String(req.body.crop || ""), C = CROPS[crop];
+  if (!C) throw err(400, "Ilyen vetőmagja nincs Gyurinak.");
+  const all = !!req.body.all, one = parseInt(req.body.bed);
+  return tx(uid, async (c, pl) => {
+    const f = await farmOf(c, uid), L = levelOf(pl.farm_xp || 0);
+    if (C.lvl > L) throw err(400, `Ehhez ${C.lvl}. szintű Gazdálkodás kell.`);
+    const { rows: used } = await c.query(`SELECT bed FROM game_farm_beds WHERE user_id = $1`, [uid]);
+    const taken = new Set(used.map(r => r.bed)), N = farmBeds(L);
+    const targets = all ? [...Array(N).keys()].filter(i => !taken.has(i)) : [one];
+    if (!all && (one < 0 || one >= N)) throw err(400, `Ez az ágyás még nem a tiéd (most ${N} ágyásod van; szintenként több jár).`);
+    if (!all && taken.has(one)) throw err(400, "Ebben már nő valami.");
+    if (!targets.length) throw err(400, "Nincs üres ágyásod.");
+    const k = Math.min(targets.length, Math.floor(pl.coins / C.seed));
+    if (k < 1) throw err(400, `A vetőmag ${moneyText(C.seed)}.`);
+    const g = cropMinutes(crop, { can: await hasItem(c, uid, "locsolo"), tower: f.tower });
+    for (const i of targets.slice(0, k)) await c.query(`INSERT INTO game_farm_beds (user_id, bed, crop, planted_at, grow_min) VALUES ($1,$2,$3,now(),$4)`, [uid, i, crop, g]);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, C.seed * k]); pl.coins -= C.seed * k;
+    return { ...(await state(c, pl)), msg: `🌱 Elvetve: ${ITEMS[crop].name} × ${k} ágyás (−${moneyText(C.seed * k)}) · ${Math.round(g)} perc múlva érik.` };
+  });
+}));
+router.post("/farm/harvest", handle((req, uid) => {
+  atFarm(uid);
+  const all = !!req.body.all, one = parseInt(req.body.bed);
+  return tx(uid, async (c, pl) => {
+    const f = await farmOf(c, uid), gear = await farmGear(c, uid);
+    const { rows: beds } = await c.query(`SELECT * FROM game_farm_beds WHERE user_id = $1 ${all ? "" : "AND bed = $2"}`, all ? [uid] : [uid, one]);
+    const now = Date.now(), got = {}; let xp = 0, again = 0;
+    for (const b of beds) {
+      if (+new Date(b.planted_at) + b.grow_min * 60e3 > now) continue;
+      const r = await harvestBed(c, pl, f, b, now, gear, false);
+      got[b.crop] = (got[b.crop] || 0) + r.n; xp += r.xp; if (r.replanted) again++;
+    }
+    if (!Object.keys(got).length) throw err(400, all ? "Még semmi sem érett be." : "Ez még nem érett be.");
+    const txt = Object.entries(got).map(([k, v]) => `${ITEMS[k].name} ×${v}`).join(", ");
+    farmLog(f, `Arattál: ${txt}`);
+    await c.query(`UPDATE game_farms SET log = $2 WHERE user_id = $1`, [uid, JSON.stringify(f.log)]);
+    return { ...(await state(c, pl)), msg: `🧺 +${txt} · 🌾 +${xp} XP${again ? ` · ${again} ágyás újravetve` : ""}` };
+  });
+}));
+router.post("/farm/clear", handle((req, uid) => {
+  atFarm(uid);
+  return tx(uid, async (c, pl) => {
+    await farmOf(c, uid);
+    const r = await c.query(`DELETE FROM game_farm_beds WHERE user_id = $1 AND bed = $2`, [uid, parseInt(req.body.bed)]);
+    if (!r.rowCount) throw err(400, "Ez az ágyás üres.");
+    return { ...(await state(c, pl)), msg: "Kigyomláltad az ágyást." };
+  });
+}));
+router.post("/farm/replant", handle((req, uid) => {
+  atFarm(uid);
+  return tx(uid, async (c, pl) => {
+    await farmOf(c, uid);
+    await c.query(`UPDATE game_farms SET replant = $2 WHERE user_id = $1`, [uid, !!req.body.on]);
+    return { ...(await state(c, pl)), msg: req.body.on ? "Aratás után ugyanazt veted újra." : "Aratás után üresen marad az ágyás." };
+  });
+}));
+router.post("/farm/worker", handle((req, uid) => {
+  atFarm(uid);
+  const days = [1, 3, 7].includes(+req.body.days) ? +req.body.days : 1, cost = FARM_WORKER_WAGE * days;
+  return tx(uid, async (c, pl) => {
+    await farmOf(c, uid);
+    if (levelOf(pl.farm_xp || 0) < FARM_WORKER_LVL) throw err(400, `Béres ${FARM_WORKER_LVL}. szintű Gazdálkodástól fogadható.`);
+    if (pl.coins < cost) throw err(400, `A béres bére ${moneyText(cost)}.`);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]); pl.coins -= cost;
+    await c.query(`UPDATE game_farms SET worker_until = GREATEST(COALESCE(worker_until, now()), now()) + make_interval(days => $2) WHERE user_id = $1`, [uid, days]);
+    return { ...(await state(c, pl)), msg: `👨‍🌾 Feri, a béres még ${days} napig gondozza a földedet: arat és újravet, akkor is, ha nem vagy itt.` };
+  });
+}));
+router.post("/farm/tower", handle((req, uid) => {
+  atFarm(uid);
+  return tx(uid, async (c, pl) => {
+    const f = await farmOf(c, uid);
+    if (f.tower) throw err(400, "Már áll a víztornyod.");
+    if (levelOf(pl.farm_xp || 0) < FARM_TOWER.lvl) throw err(400, `A víztoronyhoz ${FARM_TOWER.lvl}. szintű Gazdálkodás kell.`);
+    if (pl.coins < FARM_TOWER.fee) throw err(400, `Az építés díja ${moneyText(FARM_TOWER.fee)}.`);
+    for (const [it, n] of Object.entries(FARM_TOWER.in)) await takeItem(c, uid, it, n);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, FARM_TOWER.fee]); pl.coins -= FARM_TOWER.fee;
+    await c.query(`UPDATE game_farms SET tower = true WHERE user_id = $1`, [uid]);
+    return { ...(await state(c, pl)), msg: "💧 Felépült a víztorony! Mostantól minden 25%-kal gyorsabban nő (a következő vetéstől)." };
+  });
+}));
+
+/* ── Gyártási rend: a munkahelyeden beállított, időzíthető tömeggyártás; a kész áru a táskába vagy egyenesen a városi boltba ── */
+async function jobTick(c, pl) {
+  const { rows: jobs } = await c.query(`SELECT * FROM game_jobs WHERE user_id = $1 AND status = 'run' ORDER BY id FOR UPDATE`, [pl.user_id]);
+  if (!jobs.length) return;
+  const now = Date.now();
+  for (const j of jobs) {
+    const r = RECIPES[j.recipe];
+    if (!r) { await c.query(`UPDATE game_jobs SET status = 'stopped', note = 'Ismeretlen recept', updated_at = now() WHERE id = $1`, [j.id]); continue; }
+    const skill = skillOf(j.recipe), col = XPCOL[skill], dur = jobMins(j.recipe, lvl(pl, skill)) * 60e3;
+    let t = j.next_at ? +new Date(j.next_at) : null, done = j.done, status = "run", note = j.note, earned = j.earned, xp = 0, gain = 0;
+    const made = j.made || {}, shop = j.dest === "sell" ? sellShopFor(j.recipe) : null;
+    for (let k = 0; k < 400; k++) {
+      if (t == null) {                                    // új adag indul
+        if (done >= j.total) { status = "done"; break; }
+        const start = Math.max(+new Date(j.start_at), j.last_end || 0);
+        if (start > now) break;
+        let ok = true;
+        for (const [it, n] of Object.entries(r.in)) {
+          const { rows: [{ s }] } = await c.query(`SELECT COALESCE(sum(qty), 0)::int s FROM game_items WHERE user_id = $1 AND item = $2`, [pl.user_id, it]);
+          if (s < n) { ok = false; note = `Elfogyott: ${ITEMS[it].name}`; break; }
+        }
+        if (!ok) { status = "stopped"; break; }
+        for (const [it, n] of Object.entries(r.in)) await takeItem(c, pl.user_id, it, n);
+        t = start + dur;
+      }
+      if (t > now) break;
+      // kész egy adag
+      const score = Math.max(0, Math.min(100, (pl.skill_avg?.[skill] ?? 60) + (Math.random() * 16 - 8)));
+      const q = qualityOf([score]);
+      if (q) {
+        made[q] = (made[q] || 0) + r.out;
+        if (shop) {
+          const g = sellPrice(j.recipe, q) * r.out; gain += g; earned += g;
+          if (STOCKED.includes(shop) && shopItems(shop).includes(j.recipe)) await stockAdd(c, shop, j.recipe, r.out);
+          await contrib(c, shop, pl.user_id, r.out, g);
+        } else await addItem(c, pl.user_id, j.recipe, q, r.out);
+      } else made.fail = (made.fail || 0) + 1;
+      xp += Math.max(1, Math.round(r.xp * 0.5));
+      done++; j.last_end = t; t = null;
+      if (done >= j.total) { status = "done"; break; }
+    }
+    if (xp) { await c.query(`UPDATE game_players SET ${col} = ${col} + $2 WHERE user_id = $1`, [pl.user_id, xp]); pl[col] = (pl[col] || 0) + xp; }
+    if (gain) { await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [pl.user_id, gain]); pl.coins += gain; }
+    await c.query(`UPDATE game_jobs SET done = $2, next_at = $3, status = $4, note = $5, made = $6, earned = $7, updated_at = now() WHERE id = $1`,
+      [j.id, done, t == null ? null : new Date(t), status, note, made, earned]);
+  }
+}
+router.post("/jobs/add", handle((req, uid) => {
+  const recipe = String(req.body.recipe || ""), r = RECIPES[recipe];
+  if (!r) throw err(400, "Ismeretlen recept.");
+  atStation(uid, r.station);
+  const dest = req.body.dest === "sell" ? "sell" : "bag";
+  let start = req.body.start ? new Date(req.body.start) : new Date();
+  if (isNaN(start)) throw err(400, "Hibás kezdési idő.");
+  if (start < Date.now()) start = new Date();
+  if (start - Date.now() > 24 * 3600e3) throw err(400, "Legfeljebb 24 órával előre lehet ütemezni.");
+  if (dest === "sell" && !sellShopFor(recipe)) throw err(400, "Ezt egyik városi bolt sem veszi át.");
+  return tx(uid, async (c, pl) => {
+    const skill = skillOf(recipe), L = lvl(pl, skill);
+    if (L < JOB_MIN_LVL) throw err(400, `Gyártási rendet ${JOB_MIN_LVL}. szinttől állíthatsz be (most ${L}.).`);
+    if (r.lvl > L) throw err(400, `Ehhez ${r.lvl}. szint kell.`);
+    const count = Math.max(1, Math.min(jobMax(L), parseInt(req.body.count) || 1));
+    const { rows: [{ n }] } = await c.query(`SELECT count(*)::int n FROM game_jobs WHERE user_id = $1 AND status = 'run'`, [uid]);
+    if (n >= 3) throw err(400, "Egyszerre legfeljebb 3 gyártási rend futhat.");
+    await c.query(`INSERT INTO game_jobs (user_id, recipe, total, start_at, dest) VALUES ($1,$2,$3,$4,$5)`, [uid, recipe, count, start, dest]);
+    const mins = Math.round(jobMins(recipe, L) * count);
+    return { ...(await state(c, pl)), msg: `📋 Beállítva: ${count} adag ${ITEMS[recipe].name} (${start - Date.now() > 60e3 ? `kezdés ${start.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Budapest" })}` : "már indul"}, kb. ${mins >= 60 ? `${Math.floor(mins / 60)} óra ${mins % 60} perc` : `${mins} perc`}).` };
+  });
+}));
+router.post("/jobs/cancel", handle((req, uid) => tx(uid, async (c, pl) => {
+  const { rows: [j] } = await c.query(`SELECT * FROM game_jobs WHERE id = $1 AND user_id = $2 AND status = 'run' FOR UPDATE`, [parseInt(req.body.id), uid]);
+  if (!j) throw err(400, "Ez a gyártás már nem fut.");
+  if (j.next_at && new Date(j.next_at) > new Date()) for (const [it, n] of Object.entries(RECIPES[j.recipe]?.in || {})) await addItem(c, uid, it, 0, n);   // a félkész adag anyaga visszajár
+  await c.query(`UPDATE game_jobs SET status = 'stopped', note = 'Leállítottad', next_at = NULL, updated_at = now() WHERE id = $1`, [j.id]);
+  return { ...(await state(c, pl)), msg: "Leállítva; a félkész adag hozzávalóit visszakaptad." };
+})));
+/* percenként: a futó gyártások és a béresek akkor is dolgoznak, ha senki sincs fent */
+setInterval(async () => {
+  try {
+    const { rows } = await pool.query(`SELECT DISTINCT user_id FROM game_jobs WHERE status = 'run' AND COALESCE(next_at, start_at) <= now()
+      UNION SELECT user_id FROM game_farms WHERE worker_until > now() AND rented_until > now()`);
+    for (const { user_id } of rows) await tx(user_id, async (c, pl) => { await jobTick(c, pl); await farmTick(c, pl); }).catch(e => console.error("[játék] háttérmunka:", e.message));
+  } catch (e) { console.error("[játék] háttérmunka:", e.message); }
+}, 60e3).unref();
 
 export default router;

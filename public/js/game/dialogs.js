@@ -17,7 +17,7 @@ export const DIALOGS = {
         { label: "Kik laknak itt?", next: "kik" },
         { label: "Semmi, csak köszöntem.", next: "pa" },
       ] },
-      mit: { text: "Minden házba be tudsz menni: koppints rá, vagy állj az ajtó elé, és lépj be. A Céhházban megbízásokat vállalhatsz, a Kovácsműhelyben kovácsolhatsz, a Bájitalboltban főzhetsz. A virágokról kamillát, a bokrokról csipkebogyót szedhetsz: koppints rájuk! Keleten van a Lakóház, ahol saját otthonod van konyhával, az Üzletsor, ahol boltot bérelhetsz, az Asztalosműhely és a Piac.", next: "b" },
+      mit: { text: "Minden házba be tudsz menni: koppints rá, vagy állj az ajtó elé, és lépj be. A Céhházban megbízásokat vállalhatsz, a Kovácsműhelyben kovácsolhatsz, a Bájitalboltban főzhetsz. A virágokról kamillát, a bokrokról csipkebogyót szedhetsz: koppints rájuk! Keleten van a Lakóház (Irén, az ingatlanos árulja a lakást), az Üzletsor, ahol boltot bérelhetsz, az Asztalosműhely és a Piac — a főúton tovább keletre, az erdőn túl pedig Gyuri gazda tanyája.", next: "b" },
       kik: { text: "A Könyvtáros, a Pék néni, a Fordítómester, a Fogadós, a Kovács, a Bájitalos, a Borbély és a Céhmester. Mindenki a saját házában dolgozik, menj be hozzájuk nyugodtan!", next: "b" },
       pa: { text: "Akkor jó szaladgálást! Itt leszek a szökőkútnál.", mood: "vidam", next: null },
     },
@@ -27,13 +27,43 @@ export const DIALOGS = {
     nodes: {
       a: { text: "Na, egy új arc! Gyuri vagyok, ez itt a tanyám. Innen jön a városba a liszt, a tojás, a tej, a zöldség meg a hús — ha van, aki megtermeli.", next: "b" },
       b: { text: "Mostanában kevés a kéz, és a piacon meg a bájitalboltban kongnak a polcok. Beállsz segíteni?", choices: [
+        { label: "🧑‍🌾 Földet bérelnék / a bérföldem", action: "farmmgr" },
         { label: "Mit lehet itt csinálni?", next: "munka" },
+        { label: "Hogyan megy a bérföld?", next: "berfold" },
         { label: "🌾 Mutasd a munkapadot!", action: "craft:tanya" },
         { label: "Majd máskor.", next: "vissza" },
       ] },
-      munka: { text: "Az udvaron mindent begyűjthetsz: krumplit, hagymát, paprikát, paradicsomot, búzát, cukorrépát, almát; a tyúkólban tojást, a tehéntől tejet, a méhkasból mézet, a kútból vizet, a gödörből homokot. Negyedóra, és újra lehet.", next: "munka2" },
+      munka: { text: "Az udvaron mindent begyűjthetsz: a közös veteményesben krumplit, hagymát, paprikát, paradicsomot, búzát, répát; az almafáról almát, a tyúkólban tojást, a legelőn tejet, a méhkasból mézet, a kútból vizet, a gödörből homokot. Negyedóra, és újra lehet.", next: "munka2" },
       munka2: { text: "A munkapadnál a búzából lisztet őrölsz, a répából cukrot főzöl, és ha már jól megy, a marhát is felhizlalod húsnak. A homokot vidd a kovácsnak: üvegcsét fúj belőle. A piac és a bájitalbolt jól fizet érte, a céh meg még jobban, ha fogy a készlet!", next: "b" },
+      berfold: { text: "A sövényen belül kiadok neked pár ágyást. Vetőmagot tőlem kapsz, olcsón: búzát, krumplit, kamillát, később levendulát, csipkebogyót, gombát is. Amit elvetsz, az pár perc alatt beérik — csak koppints rá, és learatod.", next: "berfold2" },
+      berfold2: { text: "Ha már jól megy, felfogadhatod Ferit, a béresemet: ő magától arat és újravet, akkor is, ha a városban jársz. Aztán, ha nagyon belejössz, víztornyot is építhetünk, attól minden gyorsabban nő!", next: "b" },
       vissza: { text: "Jó, jó. A krumpli nem szalad el.", next: null },
+    },
+  },
+  marika: {
+    start: "a",
+    nodes: {
+      a: { text: "Jaj, vendég! Gyere beljebb, csak a sárt verd le a csizmádról. Marika vagyok, Gyuri felesége. Kérsz egy kis friss kalácsot?", mood: "vidam", next: "b" },
+      b: { text: "Miben segíthetek, aranyom?", choices: [
+        { label: "Mire figyeljek a bérföldön?", next: "tipp" },
+        { label: "🧑‍🌾 A bérföldem", action: "farmmgr" },
+        { label: "Kösz a kalácsot!", next: "pa" },
+      ] },
+      tipp: { text: "Vigyél magadnál locsolókannát, attól gyorsabban nő minden, a kapától meg több terem. A levendula lassú, de a Bájitalos jól fizet érte. Ha meg sok a dolgod a városban, fogadd fel Ferit, ő majd learat helyetted.", next: "b" },
+      pa: { text: "Egészségedre! Gyere máskor is, mindig sütök valamit.", mood: "nevet", next: null },
+    },
+  },
+  ingatlanos: {
+    start: "a",
+    nodes: {
+      a: { text: "Üdvözletem, {nev}! Irén vagyok, az ingatlanos. A Lakóházban van még egy kiadó... akarom mondani, ELADÓ lakás. Saját konyha, saját ágy, saját bútorok!", mood: "vidam", next: "b" },
+      b: { text: "Nos? Meg is nézhetjük, ha megveszi. Ára 2 ezüst 50 bronz — ennél jobb ajánlatot nem kap Towniában!", choices: [
+        { label: "🔑 Megveszem a lakást!", action: "home:buy" },
+        { label: "Mi van benne?", next: "mi" },
+        { label: "Még gondolkodom.", next: "pa" },
+      ] },
+      mi: { text: "Tűzhely, hogy főzhessen; egy kényelmes ágy, ahol bármikor kialhatja magát — és a társai is kipihenik magukat. A bútorokat az Asztalosnál csináltathatja, és úgy rendezi be, ahogy kedve tartja.", next: "b" },
+      pa: { text: "Gondolkodjon csak! De siessen, mert... na jó, nem kapkodják. De akkor is!", next: null },
     },
   },
   konyvtaros: {
@@ -87,6 +117,7 @@ export const DIALOGS = {
       a: { text: "Gyere csak, vándor! Ülj le, a kakaó már forr! Na, mi járatban?", next: "b" },
       b: { text: "Pörög a fogadó, kellene egy ügyes felszolgáló...", choices: [
         { label: "🍺 Felszolgálok!", action: "inn:start" },
+        { label: "🛏️ Kivennék egy szobát éjszakára (15 bronz)", next: "szoba" },
         { label: "Hogyan megy a felszolgálás?", next: "munka" },
         { label: "Kérek egy kakaót!", next: "kakao" },
       ] },
@@ -94,6 +125,10 @@ export const DIALOGS = {
       munka2: { text: "Ha stimmel, kapsz egy tálcát: vidd ki annak, aki rendelte! Minden jó felszolgálás után többet rendelnek. Fent az emeleten is vannak vendégek, a lépcsőn érsz fel.", next: "munka3" },
       munka3: { text: "A borravaló az erszénybe megy. Ha kilépsz az ajtón, utánad dobom, ne félj!", next: "b" },
       kakao: { text: "Tessék! Forró, édes, és ma ingyen van. Holnap már nem!", mood: "nevet", next: null },
+      szoba: { text: "Fent az emeleten van két szép vendégszobám, puha ágyakkal. 15 bronz egy éjszaka: kipihened magad, és a társaid is. A kulcs egy alvásra szól, és ha kiadod, zárom az ajtót!", choices: [
+        { label: "🗝️ Kérem a kulcsot!", action: "inn:room" },
+        { label: "Majd máskor.", next: "b" },
+      ] },
     },
   },
   kovacs: {

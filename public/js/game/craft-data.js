@@ -267,15 +267,57 @@ export const WORKSHOPS = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", a
 export const COMMISSION_TAX = 0.15;
 export const GATHERED = new Set(["vaserc", "rezerc", "szen", "fa", "gomba", "csalan", "levendula", "ametiszt", "kamilla", "csipkebogyo",
   "krumpli", "hagyma", "paprika", "paradicsom", "buza", "cukorrepa", "alma", "tojas", "tej", "mez", "forrasviz", "homok"]);
-/* A Tanya gyűjtőhelyei (Gazdálkodás): x, y a tanya udvarán */
+/* A Tanya (12-05: a város keleti kapuján túl, szabad ég alatt) közös gyűjtőhelyei: x, y a tanya térképén */
 export const FARM_SPOTS = {
-  krumpli:    { label: "🥔 Krumpliföld", x: 2,  y: 2 }, hagyma:  { label: "🧅 Hagyma",   x: 5,  y: 2 },
-  paprika:    { label: "🌶️ Paprika",    x: 8,  y: 2 }, paradicsom: { label: "🍅 Paradicsom", x: 11, y: 2 },
-  buza:       { label: "🌾 Búzatábla",  x: 14, y: 2 }, cukorrepa: { label: "🍠 Cukorrépa", x: 17, y: 2 },
-  alma:       { label: "🍎 Almafa",     x: 2,  y: 6 }, tojas:   { label: "🐔 Tyúkól",   x: 5,  y: 6 },
-  tej:        { label: "🐄 Fejés",      x: 8,  y: 6 }, mez:     { label: "🐝 Méhkas",   x: 12, y: 6 },
-  forrasviz:  { label: "💧 Kút",        x: 15, y: 6 }, homok:   { label: "🏖️ Homok",    x: 18, y: 6 },
+  krumpli:    { label: "🥔 Krumpli",   x: 27, y: 19 }, hagyma:  { label: "🧅 Hagyma",   x: 29, y: 19 },
+  paprika:    { label: "🌶️ Paprika",  x: 31, y: 19 }, paradicsom: { label: "🍅 Paradicsom", x: 33, y: 19 },
+  buza:       { label: "🌾 Búza",      x: 35, y: 19 }, cukorrepa: { label: "🍠 Cukorrépa", x: 37, y: 19 },
+  alma:       { label: "🍎 Almafa",    x: 5,  y: 6 },  tojas:   { label: "🐔 Tyúkól",   x: 10, y: 6 },
+  tej:        { label: "🐄 Fejés",     x: 18, y: 6 },  mez:     { label: "🐝 Méhkas",   x: 14, y: 6 },
+  forrasviz:  { label: "💧 Kút",       x: 6,  y: 10 }, homok:   { label: "🏖️ Homok",    x: 4,  y: 21 },
 };
+/* ── Bérföld (Gazdálkodás): Gyuri gazdától bérelhető ágyások — mindenki a saját vetését látja ugyanazokon a mezőkön ──
+   grow: perc, yield: termés/ágyás, lvl: Gazdálkodás-szint, seed: vetőmag ára (bronz). */
+export const CROPS = {
+  buza:        { grow: 12, yield: 4, lvl: 1 },
+  kamilla:     { grow: 10, yield: 4, lvl: 1 },
+  krumpli:     { grow: 15, yield: 4, lvl: 1 },
+  hagyma:      { grow: 15, yield: 3, lvl: 1 },
+  cukorrepa:   { grow: 20, yield: 3, lvl: 2 },
+  paprika:     { grow: 20, yield: 3, lvl: 2 },
+  paradicsom:  { grow: 20, yield: 3, lvl: 2 },
+  csalan:      { grow: 15, yield: 3, lvl: 2 },
+  csipkebogyo: { grow: 25, yield: 3, lvl: 3 },
+  levendula:   { grow: 30, yield: 2, lvl: 3 },
+  gomba:       { grow: 30, yield: 3, lvl: 4 },
+};
+for (const [id, c] of Object.entries(CROPS)) c.seed = Math.max(1, Math.round(ITEMS[id].value * c.yield * 0.25));
+/* 16 ágyás a bérföldön (4×4, kettesével) */
+export const FARM_BEDS = [];
+for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) FARM_BEDS.push({ x: 8 + 2 * k, y: 18 + 2 * r });
+export const FARM_RENT = 15;          // bronz / nap
+export const FARM_WORKER_WAGE = 20;   // béres: bronz / nap (3. szinttől)
+export const FARM_WORKER_LVL = 3;
+export const FARM_TOWER = { lvl: 5, fee: 300, in: { deszka: 6, vasrud: 4 } };   // víztorony: −25% növekedési idő
+export const farmBeds = L => Math.min(FARM_BEDS.length, 4 + 2 * (L - 1));
+/* növekedési idő percben: locsolókanna a táskában −20%, víztorony −25% */
+export const cropMinutes = (crop, { can = false, tower = false } = {}) => CROPS[crop].grow * (can ? 0.8 : 1) * (tower ? 0.75 : 1);
+/* termés: alap + szintenként (3-asával) +1, kapa a táskában +1 */
+export const cropYield = (crop, L, hoe = false) => CROPS[crop].yield + Math.floor((L - 1) / 3) + (hoe ? 1 : 0);
+
+/* ── Lakhatás: saját ház ára, fogadói szoba egy éjszakára ── */
+export const HOME_PRICE = 250;
+export const INN_ROOM_PRICE = 15;
+
+/* ── Gyártási rend (12-05): a munkahelyeden beállított, időzíthető tömeggyártás (pl. „estére 30 gyógyital”) ──
+   3. szinttől; egy sorban legfeljebb 10 × szint adag; adagonként (lépések × 3 perc) × (1 − 6%/szint, legalább 40%).
+   Minőség: a mini-játékaid átlaga szerint (nem fele, mint a segédé); a tapasztalat a kézi készítés fele. */
+export const JOB_MIN_LVL = 3;
+export const jobMax = L => 10 * L;
+export const jobMinutes = (recipe, L) => RECIPES[recipe].stages.length * 3 * Math.max(0.4, 1 - 0.06 * (L - 1));
+/* melyik városi bolt veszi át (a készletébe): ahol árulják, különben ahol a kategóriáját felvásárolják */
+export const sellShopFor = item => STOCKED.find(s => shopItems(s).includes(item)) || Object.keys(SHOPS).find(s => SHOPS[s].takes.includes(catOf(item))) || null;
+
 /* ami a tanyáról jön: a beszállító csak kis tartalékot hoz belőle, a többit a kalandozók termelik meg */
 export const FARMED = new Set([...Object.keys(FARM_SPOTS), "liszt", "cukor", "hus", "kolbasz", "uvegcse"]);
 export const isMade = item => !!RECIPES[item];

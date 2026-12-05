@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206m";
-import { DIALOGS } from "./dialogs.js?v=20261206m";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206m";
-import { FURNITURE } from "./craft-data.js?v=20261206m";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206m";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206m";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206m";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206n";
+import { DIALOGS } from "./dialogs.js?v=20261206n";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261206n";
+import { FURNITURE, ITEMS } from "./craft-data.js?v=20261206n";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206n";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206n";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206n";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -38,7 +38,7 @@ function autoTile(mask, o) {
   const cx = !Wm ? 0 : !E ? 2 : 1, cy = !N ? 0 : !S ? 2 : 1;
   return [o.x + cx, o.y + cy];
 }
-const groundOf = c => (c === "p" || c === "l" || c === "b") ? "p" : (c === "w" || c === "c") ? "w" : "g";
+const groundOf = c => (c === "p" || c === "l" || c === "b" || c === "d") ? "p" : (c === "w" || c === "c") ? "w" : "g";   // d: felszántott föld (a tanyán)
 
 /* ── Talaj előrenderelése (16 px / mező) + állandó tárgyak listája (mélységi rendezéshez) ── */
 // helyszínenként egyszer: { cv, objects }; objects: { img, s: [sx, sy, sw, sh], x, y (px), base (mező-sor), label? }
@@ -51,15 +51,15 @@ function built(map) {
   (map.kind === "town" ? buildTown : map.kind === "dungeon" ? buildDungeon : buildRoom)(c.getContext("2d"), objects, map);
   return (BUILT[map.id] = { cv: c, objects });
 }
-function buildTown(g, OBJECTS) {
+function buildTown(g, OBJECTS, map) {
   g.imageSmoothingEnabled = false;
   let sd = 11;
   const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const tile = (img, cx, cy, x, y) => g.drawImage(IMG[img], cx * T, cy * T, T, T, x * T, y * T, T, T);
-  const kind = (x, y) => (x < 0 || y < 0 || x >= TOWN.w || y >= TOWN.h) ? null : groundOf(TOWN.grid[y][x]);
+  const kind = (x, y) => (x < 0 || y < 0 || x >= map.w || y >= map.h) ? null : groundOf(map.grid[y][x]);
   const GRASS_DETAIL = [[2, 11], [3, 11], [1, 12], [2, 12], [3, 12], [4, 12]];
-  for (let y = 0; y < TOWN.h; y++) for (let x = 0; x < TOWN.w; x++) {
-    const c = TOWN.grid[y][x], k = groundOf(c);
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    const c = map.grid[y][x], k = groundOf(c);
     const roll = r();
     tile("TilesetFloor", ...(roll < .14 ? GRASS_DETAIL[Math.floor(roll * 100) % GRASS_DETAIL.length] : [0, 12]), x, y);
     if (k !== "g") {
@@ -75,9 +75,9 @@ function buildTown(g, OBJECTS) {
   // állandó tárgyak
   const add = (img, s, px, py, base, extra) => OBJECTS.push({ img, s, x: px, y: py, base, ...extra });
   let statue = false;
-  for (let y = 0; y < TOWN.h; y++) for (let x = 0; x < TOWN.w; x++) {
-    const c = TOWN.grid[y][x], X = x * T, Y = y * T;
-    const border = x < 2 || y < 2 || x >= TOWN.w - 2 || y >= TOWN.h - 2;
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    const c = map.grid[y][x], X = x * T, Y = y * T;
+    const border = x < 2 || y < 2 || x >= map.w - 2 || y >= map.h - 2;
     if (c === "t") {
       if (border) {
         if ((x + y) % 2) continue;                       // a szegélyen minden második mezőre (sűrű erdő)
@@ -92,7 +92,11 @@ function buildTown(g, OBJECTS) {
     else if (c === "l") add("TilesetElement", [64, 0, 16, 16], X, Y, y);
     else if (c === "c" && !statue) { statue = true; add("TilesetHouse", [48, 240, 32, 32], X, Y, y + 1); }
   }
-  for (const hs of TOWN.houses) add(hs.img || "TilesetHouse", hs.sprite, hs.x * T, hs.y * T, hs.y + hs.h - 1, { label: hs.name, lw: hs.w });
+  for (const hs of map.houses) add(hs.img || "TilesetHouse", hs.sprite, hs.x * T, hs.y * T, hs.y + hs.h - 1, { label: hs.name, lw: hs.w });
+  for (const d of map.deco || []) {                 // díszek (siló, víztorony, munkapad…); „i:” = tárgyikon
+    if (d.img.startsWith("i:") && !(d.img in IMG)) { IMG[d.img] = null; loadImg(d.img, `${A}${d.img.slice(2)}`); }
+    add(d.img, d.s, d.x * T, d.y * T, d.y + d.h - 1, d.label ? { label: d.label, lw: d.w } : { dw: d.dw, dh: d.dh });
+  }
 }
 
 /* Mélykazamata: kőpadló, sötét kőfal (padló felé téglasávval), lépcsők, gyűjtőhelyek */
@@ -169,6 +173,7 @@ const keys = [];
 let dialogOpen = false, ws = null, stopReconnect = false;
 let scale = 3, camX = 0, camY = 0, myBubble = null, mapReady = false;
 let cur = TOWN, curId = "town", portalAfter = null, waitPortal = 0, gatherAfter = null, spotAfter = null, placing = null;
+let farmPoll = null;         // a tanyán 20 mp-enként frissül az állapot (a béres arat, a vetés érik)
 let playerAfter = null;      // másik játékos: odamegyünk, és megnyitjuk a karakterlapját
 let customers = [], shopPoll = null, purse = null, mobs = [], mobAfter = null;   // purse: a Fogadós utánunk dobja az erszényt
 setPlaceHandler(item => { placing = item; });
@@ -205,9 +210,11 @@ function connect() {
       if (cur.kind === "dungeon" || cur.kind === "town") explLoad(curId); customers = []; mobs = m.mobs || []; mobAfter = null;
       me = { ...m.you }; myAnim = null; path = []; talkAfter = null; playerAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
-      $("gPlace").textContent = cur.kind === "town" ? "🏘️ Townia" : cur.kind === "dungeon" ? `🕳️ ${cur.name}` : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
+      $("gPlace").textContent = curId === "tanya" ? "🌾 Gyuri gazda tanyája" : cur.kind === "town" ? "🏘️ Townia" : cur.kind === "dungeon" ? `🕳️ ${cur.name}` : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
       clearInterval(shopPoll); shopPoll = null;
       if (curId === "fogado" || curId === "fogado2") loadShift().then(() => innHud(true)); else innHud(false);
+      clearInterval(farmPoll); farmPoll = null;
+      if (curId === "tanya") { loadState(); farmPoll = setInterval(loadState, 20000); }
       if (curId.startsWith("shop:")) { resetShopEvents(); pollShop(); shopPoll = setInterval(async () => { for (const e of await pollShop()) spawnCustomer(e); }, 4000); }
       if (m.t === "g:welcome") { ensureCharacter(); initBattle(o => ws?.readyState === 1 && ws.send(JSON.stringify(o)), m.you.id); }
       updateCount();
@@ -257,7 +264,9 @@ function homeTiles() {
   for (const r of gameState()?.home || []) { const f = FURNITURE[r.item]; if (!f || f.walk) continue; for (let dy = 0; dy < f.s[3] / 16; dy++) for (let dx = 0; dx < f.s[2] / 16; dx++) set.add(`${r.x + dx},${r.y + dy}`); }
   return set;
 }
-const blocked = (x, y) => cur.blocked(x, y) || (curId.startsWith("home:") && homeTiles().has(`${x},${y}`)) || (cur.kind === "dungeon" && mobs.some(q => q.x === x && q.y === y));   // élő szörny elállja az utat
+const HELPER_POS = [8, 3];   // a segéd helye a saját boltban
+const helperHere = () => { const h = curId.startsWith("shop:") && gameState()?.helper; return !!h && new Date(h.hired_until) > new Date(); };
+const blocked = (x, y) => cur.blocked(x, y) || (curId.startsWith("home:") && homeTiles().has(`${x},${y}`)) || (x === HELPER_POS[0] && y === HELPER_POS[1] && helperHere()) || (cur.kind === "dungeon" && mobs.some(q => q.x === x && q.y === y));   // élő szörny elállja az utat
 const spotAt = (x, y) => (cur.spots || []).find(p => p.x === x && p.y === y);
 function tryStep(dir) {
   const [dx, dy] = DIRS[dir];
@@ -306,7 +315,7 @@ function canTalk(n) {
 function portalFor(tx, ty) {
   if (cur.portal(tx, ty)) return [tx, ty];
   if (cur.kind === "town") {
-    const hs = cur.houses.find(h => tx >= h.x && tx < h.x + h.w && ty >= h.y && ty < h.y + h.h);
+    const hs = cur.houses.find(h => !h.nodoor && tx >= h.x && tx < h.x + h.w && ty >= h.y && ty < h.y + h.h);
     if (hs) return [hs.x + hs.door, hs.y + hs.h - 1];
   }
   return null;
@@ -396,18 +405,19 @@ cv.addEventListener("pointerdown", e => {
     path = findPath(sp.x, sp.y); spotAfter = sp; talkAfter = null; portalAfter = null; return;
   }
   // a fenevad (küldetésen): ha elég közel vagy, indul a vadászat
-  if (cur.kind === "town" && gameState()?.quests?.fenevad?.stage === 2 && tx === FENEVAD.x && ty === FENEVAD.y) {
+  if (curId === "town" && gameState()?.quests?.fenevad?.stage === 2 && tx === FENEVAD.x && ty === FENEVAD.y) {
     if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 2) { ws?.readyState === 1 && ws.send(JSON.stringify({ t: "g:b_start", mob: "q:fenevad" })); return; }
     path = findPath(tx, ty); mobAfter = { id: "q:fenevad", x: tx, y: ty }; talkAfter = null; portalAfter = null; return;
   }
   const n = npcAtTile(tx, ty);
   if (n && canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); return; }
+  if (curId.startsWith("shop:") && tx === HELPER_POS[0] && ty === HELPER_POS[1] && gameState()?.helper && new Date(gameState().helper.hired_until) > new Date()) { openShopManager("seged"); return; }
   // virág / bokor a városban: szedés (mellette állva azonnal, különben odamegy)
   if (cur.kind === "dungeon" && cur.node?.(tx, ty)) {
     if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 1) { me.dir = dirTo(tx, ty); gather(tx, ty); path = []; return; }
     path = findPath(tx, ty); gatherAfter = [tx, ty]; talkAfter = null; portalAfter = null; return;
   }
-  const gc = cur.kind === "town" && cur.grid[ty]?.[tx];
+  const gc = curId === "town" && cur.grid[ty]?.[tx];
   if (gc === "f" || gc === "n") {
     gatherAfter = [tx, ty]; talkAfter = null; portalAfter = null;
     if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 1) { gatherAfter = null; me.dir = tx === me.x && ty === me.y ? me.dir : dirTo(tx, ty); gather(tx, ty); path = []; return; }
@@ -588,7 +598,7 @@ async function openMap(sel) {
   updateVision();
   const any = id => !!EXPL.get(id)?.bits.some(b => b);
   const floors = Object.keys(MAPS).filter(k => k.startsWith("melyseg")).sort((a, b) => parseInt(a.slice(7)) - parseInt(b.slice(7)));
-  const ids = ["town", ...floors].filter(id => id === "town" || any(id) || id === curId);
+  const ids = ["town", "tanya", ...floors].filter(id => id === "town" || any(id) || id === curId);
   const id = ids.includes(sel) ? sel : (cur.kind === "dungeon" || cur.kind === "town") ? curId : "town";
   const m = MAPS[id], B = built(m), ps = Math.max(3, Math.floor(2400 / m.w)), k = ps / T;
   const c = document.createElement("canvas"); c.width = m.w * ps; c.height = m.h * ps; c.className = "gmap";
@@ -621,7 +631,7 @@ async function openMap(sel) {
     const x = (here.x + .5) * ps, y = (here.y + .5) * ps, r = Math.max(4, ps * (m.kind === "dungeon" ? 1.6 : .45));
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = "#ef4444"; g.fill(); g.lineWidth = Math.max(2, r / 3); g.strokeStyle = "#fff"; g.stroke();
   }
-  const tabs = ids.map(t => `<button type="button" data-map="${t}" class="${t === id ? "on" : ""}">${t === "town" ? "🏘️ Townia" : `🕳️ ${parseInt(t.slice(7))}. szint`}</button>`).join("");
+  const tabs = ids.map(t => `<button type="button" data-map="${t}" class="${t === id ? "on" : ""}">${t === "town" ? "🏘️ Townia" : t === "tanya" ? "🌾 Tanya" : `🕳️ ${parseInt(t.slice(7))}. szint`}</button>`).join("");
   const body = panel("🗺️ Térkép", `<div class="gtabs gmap-tabs">${tabs}</div><div id="gMapWrap"></div>
     <p class="gmuted">${m.kind === "dungeon" ? `Bejárva: ${open ? Math.round(seenN / open * 100) : 0}% · ⬆️ feljáró · ⬇️ lejárat · 🔥 pihenőhely` : "Csak azt mutatja, amerre már jártál."}${id === curId ? " · 🔴 itt vagy" : ""}</p>`);
   const wrap = body.querySelector("#gMapWrap");
@@ -701,8 +711,30 @@ function render(now) {
     if (f.img) { img = "i:" + f.img; if (!(img in IMG)) { IMG[img] = null; loadImg(img, `${A}${f.img}`); } s = [0, 0, f.draw[0], f.draw[1]]; }
     dyn.push({ img, s, x: r.x * T, y: r.y * T, base: f.walk ? r.y - 0.5 : r.y + f.s[3] / 16 - 1, dw: f.s[2], dh: f.s[3] });
   }
+  // a bérföld ágyásai (mindenki a saját vetését látja)
+  if (curId === "tanya" && cur.beds) {
+    const f = farmState(), live = f && new Date(f.rented_until) > new Date();
+    cur.beds.forEach((bd, i) => {
+      const X = bd.x * T * S - camX, Y = bd.y * T * S - camY;
+      ctx.fillStyle = live && i < f.plots ? "rgba(70,38,18,.55)" : "rgba(70,38,18,.25)";
+      ctx.fillRect(X + S, Y + 2 * S, (T - 2) * S, (T - 3) * S);
+      const b = live && f.beds.find(x => x.bed === i);
+      if (!b) return;
+      const prog = 1 - (new Date(b.planted_at).getTime() + b.grow_min * 60e3 - Date.now()) / (b.grow_min * 60e3);
+      if (prog >= 1) dyn.push({ img: "i:items/" + ITEMS[b.crop].icon, s: [0, 0, 16, 16], x: bd.x * T, y: bd.y * T - 2, base: bd.y, filter: ITEMS[b.crop].filter, bob: true });
+      else dyn.push({ img: "TilesetNature", s: prog < 0.4 ? [208, 176, 16, 16] : prog < 0.75 ? [48, 160, 16, 16] : [128, 176, 16, 16], x: bd.x * T, y: bd.y * T, base: bd.y });
+    });
+    for (const o of dyn) if (o.img.startsWith("i:") && !(o.img in IMG)) { IMG[o.img] = null; loadImg(o.img, `${A}${o.img.slice(2)}`); }
+  }
+  // a segéd (pl. Zsófi) a saját boltodban: ott áll a polcok előtt, és mutatja, min dolgozik
+  const hp = curId.startsWith("shop:") && gameState()?.helper;
+  if (hp && new Date(hp.hired_until) > new Date()) {
+    const busy = hp.busy_recipe && ITEMS[hp.busy_recipe];
+    list.push({ base: HELPER_POS[1] + .01, x: HELPER_POS[0], y: HELPER_POS[1], sprite: hp.sprite, dir: "down", name: `${hp.name} (segéd)`, npc: { name: hp.name }, frame: busy ? Math.floor(now / 300) % 2 : 0,
+                bubble: busy && Math.floor(now / 6000) % 3 === 0 ? `${busy.name} készül…` : null });
+  }
   // a titkos szörny: csak a küldetésen lévőnek, a keleti erdő szélén
-  if (cur.kind === "town" && gameState()?.quests?.fenevad?.stage === 2) list.push({ base: FENEVAD.y + .01, x: FENEVAD.x, y: FENEVAD.y, sprite: "Fenevad", dir: "down", name: `Holdfény-fenevad (${recommendedLevel("fenevad")}+)`, npc: { name: "Holdfény-fenevad" }, frame: Math.floor(now / 400) % 2 });
+  if (curId === "town" && gameState()?.quests?.fenevad?.stage === 2) list.push({ base: FENEVAD.y + .01, x: FENEVAD.x, y: FENEVAD.y, sprite: "Fenevad", dir: "down", name: `Holdfény-fenevad (${recommendedLevel("fenevad")}+)`, npc: { name: "Holdfény-fenevad" }, frame: Math.floor(now / 400) % 2 });
   for (const o of [...B.objects, ...dyn]) if (o.x < vx1 && o.x + o.s[2] > vx0 && o.y < vy1 && o.y + o.s[3] > vy0) list.push({ base: o.base, obj: o });
   const walkFrame = Math.floor(now / 110) % 4;
   for (const n of cur.npcs) list.push({ base: n.y + .01, x: n.x, y: n.y, sprite: n.sprite, dir: n.dir, name: n.name, npc: n, frame: 0 });
@@ -727,7 +759,7 @@ function render(now) {
     list.push({ base: st.y + .01, x: st.x, y: st.y, sprite: c.sprite, dir: st.dir, name: "", cust: true, frame: st.moving ? walkFrame : 0, bubble: st.bubble });
   }
   customers = customers.filter(c => now - c.t0 < c.total);
-  if (purse && cur.kind === "town") {          // a Fogadós kiszalad az ajtón
+  if (purse && curId === "town") {          // a Fogadós kiszalad az ajtón
     const t = now - purse.t0;
     if (t > 0 && t < 2600) list.push({ base: purse.y + .01, x: purse.x, y: purse.y + Math.min(1, t / 300) * 0.3, sprite: "Monk", dir: "down", name: "Fogadós", npc: { name: "Fogadós" }, frame: 0,
       bubble: t < 1500 ? "Hé! A borravalód!" : "Viszlát!" });
@@ -739,7 +771,9 @@ function render(now) {
     if (c.obj) {
       const o = c.obj;
       if (!IMG[o.img]) continue;
-      ctx.drawImage(IMG[o.img], o.s[0], o.s[1], o.s[2], o.s[3], Math.round(o.x * S - camX), Math.round(o.y * S - camY), (o.dw || o.s[2]) * S, (o.dh || o.s[3]) * S);
+      if (o.filter) ctx.filter = o.filter;
+      ctx.drawImage(IMG[o.img], o.s[0], o.s[1], o.s[2], o.s[3], Math.round(o.x * S - camX), Math.round((o.y + (o.bob ? Math.sin(now / 350 + o.x) * 1.2 : 0)) * S - camY), (o.dw || o.s[2]) * S, (o.dh || o.s[3]) * S);
+      if (o.filter) ctx.filter = "none";
       if (o.label) tags.push({ house: true, text: o.label, cx: (o.x + o.lw * T / 2) * S - camX, y: o.y * S - camY });
       continue;
     }
@@ -772,6 +806,7 @@ function render(now) {
   const fs = Math.round(5 * S);
   ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = "center";
   for (const sp of cur.spots || []) {
+    if (!sp.label) continue;
     if (cur.kind === "dungeon" && vis && !explHas(curId, sp.y * cur.w + sp.x)) continue;
     const cx = (sp.x + .5) * T * S - camX, y = sp.y * T * S - camY + Math.sin(now / 300) * S;
     const w = ctx.measureText(sp.label).width + fs;
@@ -779,7 +814,7 @@ function render(now) {
     ctx.fillStyle = "#fff"; ctx.fillText(sp.label, cx, y + fs * .9);
     if (!sp.board) ctx.strokeStyle = "rgba(250,204,21,.7)", ctx.lineWidth = S, ctx.strokeRect(sp.x * T * S - camX + S, sp.y * T * S - camY + fs * 1.4, (T - 2) * S, (T - 2) * S - fs * 1.4);
   }
-  if (purse && cur.kind === "town") {          // az erszény ívben repül felénk
+  if (purse && curId === "town") {          // az erszény ívben repül felénk
     const t = now - purse.t0 - 500, D = 900;
     if (t > 0 && t < D) {
       const k = t / D, sx = (purse.x + .5) * T * S - camX, sy = (purse.y + .3) * T * S - camY;
