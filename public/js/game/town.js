@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205t";
-import { DIALOGS } from "./dialogs.js?v=20261205t";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205t";
-import { FURNITURE } from "./craft-data.js?v=20261205t";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205t";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205t";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261205t";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205u";
+import { DIALOGS } from "./dialogs.js?v=20261205u";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205u";
+import { FURNITURE } from "./craft-data.js?v=20261205u";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205u";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205u";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261205u";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -486,7 +486,8 @@ $("vn").addEventListener("click", advance);
 function setPortrait(npc, mood) {
   // festett portré: /assets/game/portraits/<id>-<hangulat>.webp → <id>-alap.webp → a pixeles csomag arcképe
   const img = $("vnImg"), box = img.parentElement;
-  const tries = [...new Set([`${A}portraits/${npc.id}-${mood || "alap"}.webp`, `${A}portraits/${npc.id}-alap.webp`]), `${A}faces/${npc.sprite}.png`];
+  const hv = `?h=${Math.floor(Date.now() / 3.6e6)}`;   // óránként változik: a később elkészülő portré is megjelenik
+  const tries = [...new Set([`${A}portraits/${npc.id}-${mood || "alap"}.webp${hv}`, `${A}portraits/${npc.id}-alap.webp${hv}`]), `${A}faces/${npc.sprite}.png`];
   let i = 0;
   img.onload = () => { img.hidden = false; box.classList.toggle("pixel", img.src.includes("/faces/")); };
   img.onerror = () => { if (++i < tries.length) img.src = tries[i]; else img.hidden = true; };

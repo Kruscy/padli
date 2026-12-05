@@ -1,8 +1,8 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD } from "./craft-data.js?v=20261205t";
-import { runStages } from "./minigames.js?v=20261205t";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult } from "./combat-data.js?v=20261205t";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205t";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD } from "./craft-data.js?v=20261205u";
+import { runStages } from "./minigames.js?v=20261205u";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult } from "./combat-data.js?v=20261205u";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205u";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -169,7 +169,7 @@ function openCraftOne(station, id) {   // „Még egyet”: rögtön indul ugyan
 export async function openOrders() {
   await loadState(); if (!S) return;
   // festett portré (ha van), különben a pixeles arckép
-  const face = g => `<img class="gface" src="${A}portraits/${g}-alap.webp" data-fb="${A}faces/${GIVERS[g]?.sprite || "Villager"}.png" alt="">`;
+  const face = g => `<img class="gface" src="${A}portraits/${g}-alap.webp?h=${Math.floor(Date.now() / 3.6e6)}" data-fb="${A}faces/${GIVERS[g]?.sprite || "Villager"}.png" alt="">`;
   const card = o => {
     const it = ITEMS[o.item], got = have(o.item, o.min_q), ok = got >= o.qty;
     const left = Math.max(0, Math.round((new Date(o.expires_at) - Date.now()) / 3600e3));
@@ -404,7 +404,7 @@ export async function openShopManager(tab = "polc") {
     else {
       const hl = sk => Math.max(1, Math.floor((S.skills?.[sk]?.lvl || 1) / 2));
       const allowed = Object.keys(RECIPES).filter(id => RECIPES[id].lvl <= hl(skillOf(id)));
-      html += `<div class="grow"><img class="gface" src="${A}portraits/seged-${segedId(hp.name)}-alap.webp" data-fb="/assets/game/faces/${hp.sprite}.png" alt=""><div class="gname">${esc(hp.name)}<small>Még ${Math.round((new Date(hp.hired_until) - Date.now()) / 3600e3)} óráig dolgozik · ${hp.busy_recipe ? `épp: ${esc(ITEMS[hp.busy_recipe].name)}` : "ráér"}</small>
+      html += `<div class="grow"><img class="gface" src="${A}portraits/seged-${segedId(hp.name)}-alap.webp?h=${Math.floor(Date.now() / 3.6e6)}" data-fb="/assets/game/faces/${hp.sprite}.png" alt=""><div class="gname">${esc(hp.name)}<small>Még ${Math.round((new Date(hp.hired_until) - Date.now()) / 3600e3)} óráig dolgozik · ${hp.busy_recipe ? `épp: ${esc(ITEMS[hp.busy_recipe].name)}` : "ráér"}</small>
         <small>Szintje: ${Object.entries(SKILLS).map(([k, v]) => `${v.icon} ${hl(k)}`).join(" ")}</small></div></div>
         <h4>Munkasor</h4>${(hp.queue || []).map(q => `<div class="glog">${icon(q.recipe, 18)} ${esc(ITEMS[q.recipe].name)} × ${q.count}</div>`).join("") || '<p class="gmuted">Üres a sor.</p>'}
         <div class="grow"><select id="gHRecipe">${allowed.map(id => `<option value="${id}">${esc(RECIPES[id].title || ITEMS[id].name)}</option>`).join("")}</select>
@@ -571,7 +571,7 @@ export function runAction(action) {
   else if (action === "bounties") openBounties();
   else if (action === "profile") openProfile();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261205t").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261205t").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261205u").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261205u").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });
