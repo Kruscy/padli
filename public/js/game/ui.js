@@ -1,7 +1,7 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD } from "./craft-data.js?v=20261205q";
-import { runStages } from "./minigames.js?v=20261205q";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205q";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD } from "./craft-data.js?v=20261205r";
+import { runStages } from "./minigames.js?v=20261205r";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261205r";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -463,7 +463,7 @@ export async function openQuestFenevad() {
   let btn = "";
   if (st === 0) btn = `<button type="button" data-q="accept">Elvállalom</button>`;
   else if (st === 1) { html += `<h4>A kalandor ezt kéri</h4>${need}`; btn = `<button type="button" data-q="deliver">Átadom a felszerelést</button>`; }
-  else if (st === 2) html += `<p>🗝️ A titkos bolt jelszava: <b>„Holdfény”</b>. Az emeleten, a harmadik ajtó mögött.</p><p>A fenevad a keleti erdő szélén ólálkodik, délkeleten. Koppints rá, ha elég közel lopóztál!</p>`;
+  else if (st === 2) html += `<p>🗝️ A titkos bolt jelszava: <b>„Holdfény”</b>. Az emeleten, a harmadik ajtó mögött.</p><p>A fenevad a keleti erdő szélén ólálkodik, délkeleten. Koppints rá, ha elég közel lopóztál — és készülj a harcra: árnyék-elemű, a fény sebzi a legjobban, és nincs előle menekvés. Vigyél gyógyitalt!</p>`;
   else if (st === 3) btn = `<button type="button" data-q="report">Jelentést teszek</button>`;
   else html += `<p>✨ Teljesítetted. A kalandor majd szól, ha újabb munkája lesz.</p>`;
   const body = panel("🗡️ Titkos küldetés", `${html}<div class="gbtns">${btn}</div>`);
@@ -472,20 +472,6 @@ export async function openQuestFenevad() {
     try { const j = await api(`quest/fenevad/${b.dataset.q}`, {}); toast(j.msg); openQuestFenevad(); } catch (er) { toast(er.message, true); }
   };
 }
-export async function huntFenevad() {
-  let start;
-  try { start = await api("quest/fenevad/hunt/start", {}); } catch (e) { return toast(e.message, true); }
-  busy = true;
-  const box = panel("🐺 A Holdfény-fenevad!", "");
-  $("gpClose").hidden = true; box.classList.add("mg");
-  const scores = await runStages(box, {}, start.stages);
-  busy = false; $("gpClose").hidden = false; box.classList.remove("mg");
-  try {
-    const j = await api("quest/fenevad/hunt/finish", { token: start.token, scores });
-    panel(j.hunt.won ? "🏆 Győzelem!" : "💨 Elmenekült...", `<div class="gresult">${j.hunt.won ? icon("fenevadkoponya", 64) : ""}<h3>${esc(j.msg)}</h3><p>Átlag: ${j.hunt.avg} pont</p></div>`);
-  } catch (e) { toast(e.message, true); closePanel(); }
-}
-
 /* A párbeszéd-választások műveletei */
 export function runAction(action) {
   const [kind, arg] = action.split(":");
@@ -499,8 +485,7 @@ export function runAction(action) {
   else if (kind === "photo") openPhotoRequest();
   else if (kind === "pixel") openPixelEditor();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "quest:fenevad:hunt") huntFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261205q").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261205q").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261205r").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261205r").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); });

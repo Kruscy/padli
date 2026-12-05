@@ -1,9 +1,9 @@
 /* ── Townia harcképernyő (a szerver vezeti a harcot: server/lib/battle.js) ──
    Felül az ellenségek, alul a csapat; minden körben választasz (csapás időzítve / képesség / tárgy / védekezés / menekülés),
    aztán a szerver eseményeit sorban lejátsszuk (effekt, felugró szám, csíkok). */
-import { ITEMS } from "./craft-data.js?v=20261205q";
-import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261205q";
-import { toast, gameState, loadState } from "./ui.js?v=20261205q";
+import { ITEMS } from "./craft-data.js?v=20261205r";
+import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261205r";
+import { toast, gameState, loadState } from "./ui.js?v=20261205r";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -182,7 +182,7 @@ function showEnd() {
   const r = B.result, mine = r.rewards?.[myId];
   clearInterval(tickTimer.i);
   let html;
-  if (r.outcome === "win") html = `<h3>🏆 Győzelem!</h3>${mine ? `<p>+${mine.xp} harci tapasztalat · +${mine.gold} bronz${mine.items?.length ? " · zsákmány: " + mine.items.map(i => esc(ITEMS[i]?.name || i)).join(", ") : ""}</p>${mine.levelUp ? `<p>🎉 Szintet léptél! Most ${mine.levelUp}. szintű vagy, és teljesen meggyógyultál.</p>` : ""}` : ""}`;
+  if (r.outcome === "win") html = `<h3>🏆 Győzelem!</h3>${mine ? `<p>+${mine.xp} harci tapasztalat · +${mine.gold} bronz${mine.items?.length ? " · zsákmány: " + mine.items.map(i => esc(ITEMS[i]?.name || i)).join(", ") : ""}</p>${mine.trophy ? `<p>🏆 Trófea: ${esc(ITEMS[mine.trophy]?.name || mine.trophy)} (★★★)</p>` : ""}${mine.levelUp ? `<p>🎉 Szintet léptél! Most ${mine.levelUp}. szintű vagy, és teljesen meggyógyultál.</p>` : ""}` : ""}`;
   else if (r.outcome === "fled") html = `<h3>🏃 Elmenekültél</h3><p>Legközelebb jobban felkészülsz.</p>`;
   else html = `<h3>💫 Elájultál…</h3><p>Valaki kicipelt a kazamatából, és ellátta a sebeidet.${mine?.lost ? ` Közben elveszett ${mine.lost} bronz.` : ""}</p>`;
   $("btCmd").innerHTML = `<div class="gresult">${html}<button type="button" class="gbig" id="btClose">Tovább</button></div>`;

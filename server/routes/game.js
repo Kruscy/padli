@@ -14,7 +14,7 @@ import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";   // harcmotor (a városi szerver WebSocketjén fut)
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
-import { MAPS, LOCKED, FENEVAD } from "../../public/js/game/town-map.js";
+import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
@@ -663,40 +663,7 @@ router.post("/quest/fenevad/deliver", handle((req, uid) => { atKalandor(uid); re
   await setQuest(c, uid, "fenevad", 2);
   return { ...(await state(c, pl)), msg: "A kalandor elárulta a fenevad rejtekét és a titkos bolt jelszavát!" };
 }); }));
-const FENEVAD_COOLDOWN = 5 * 60e3;
-router.post("/quest/fenevad/hunt/start", handle((req, uid) => {
-  const w = at(uid, "town");
-  if (Math.abs(w.x - FENEVAD.x) + Math.abs(w.y - FENEVAD.y) > 2) throw err(400, "Közelebb kell lopakodnod.");
-  return tx(uid, async (c, pl) => {
-    const q = await questStage(c, uid, "fenevad");
-    if (q.stage !== 2) throw err(400, "Itt nincs semmi... csak a szél.");
-    if (q.data?.escapedAt && Date.now() - q.data.escapedAt < FENEVAD_COOLDOWN) throw err(400, "A fenevad elmenekült. Várj egy kicsit, amíg visszatér...");
-    for (const [t, v] of crafts) if (v.uid === uid) crafts.delete(t);
-    const token = crypto.randomBytes(12).toString("hex");
-    crafts.set(token, { uid, recipe: "__fenevad", start: Date.now() });
-    return { token, stages: QUEST_FENEVAD.hunt };
-  });
-}));
-router.post("/quest/fenevad/hunt/finish", handle((req, uid) => {
-  const job = crafts.get(String(req.body.token || ""));
-  if (!job || job.uid !== uid || job.recipe !== "__fenevad") throw err(400, "Ez a vadászat már lezárult.");
-  crafts.delete(req.body.token);
-  const st = QUEST_FENEVAD.hunt;
-  const scores = (Array.isArray(req.body.scores) ? req.body.scores : []).slice(0, st.length).map(v => Math.max(0, Math.min(100, Number(v) || 0)));
-  if (scores.length !== st.length || Date.now() - job.start < st.length * 2500) throw err(400, "Túl gyors volt, próbáld újra.");
-  const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
-  return tx(uid, async (c, pl) => {
-    const q = await questStage(c, uid, "fenevad");
-    if (q.stage !== 2) throw err(400, "Ez a vadászat már lezárult.");
-    if (avg < QUEST_FENEVAD.win) {
-      await setQuest(c, uid, "fenevad", 2, { escapedAt: Date.now() });
-      return { ...(await state(c, pl)), hunt: { won: false, avg }, msg: "A fenevad elmenekült az erdőbe! Pár perc múlva visszatér." };
-    }
-    await addItem(c, uid, "fenevadkoponya", 3, 1);
-    await setQuest(c, uid, "fenevad", 3, { huntedAt: Date.now() });
-    return { ...(await state(c, pl)), hunt: { won: true, avg }, msg: "Legyőzted a Holdfény-fenevadat! Vidd hírét a kalandornak." };
-  });
-}));
+/* A vadászat 12-05 óta igazi harc: server/lib/battle.js („q:fenevad”), győzelemkor ott lép a 3. szakaszba. */
 router.post("/quest/fenevad/report", handle((req, uid) => { atKalandor(uid); return tx(uid, async (c, pl) => {
   const q = await questStage(c, uid, "fenevad");
   if (q.stage !== 3) throw err(400, "Még nem végeztél a fenevaddal.");

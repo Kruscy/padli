@@ -85,6 +85,8 @@ export const ENEMIES = {
   kisertet: { name: "Kísértet",       sheet: "kisertet.png", el: "arnyek", lvl: 3, hp: 40,  atk: 5,  mag: 12, def: 5,  spd: 7,  xp: 16,  gold: 9,  drops: { ametiszt: 0.03 }, magic: true },
   csontvaz: { name: "Csontváz",       sheet: "csontvaz.png", el: "arnyek", lvl: 4, hp: 52,  atk: 13, mag: 4,  def: 7,  spd: 6,  xp: 20,  gold: 11, drops: { vaserc: 0.5 } },
   kuklopsz: { name: "Küklopsz",       sheet: "kuklopsz.png", el: "fold",   lvl: 5, hp: 70,  atk: 15, mag: 6,  def: 8,  spd: 5,  xp: 26,  gold: 14, drops: { rezerc: 0.5 } },
+  fenevad:  { name: "Holdfény-fenevad", sheet: "fenevad.png", el: "arnyek", lvl: 4, hp: 150, atk: 14, mag: 11, def: 6, spd: 9, xp: 70, gold: 0, drops: {},
+              magic: true, quest: true, status: { id: "sebezheto", turns: 2, chance: 0.35 } },
   demonkuklopsz: { name: "Démon-küklopsz", boss: { file: "boss-demonkuklopsz.png", frames: 5, size: 50 }, el: "arnyek", lvl: 7,
               hp: 260, atk: 18, mag: 16, def: 10, spd: 6, xp: 120, gold: 80, drops: { rubin: 0.5, aranykehely: 0.15 }, magic: true, status: { id: "sebezheto", turns: 2, chance: 0.3 } },
 };

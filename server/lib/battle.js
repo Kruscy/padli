@@ -6,7 +6,7 @@
 import crypto from "crypto";
 import { pool } from "../db.js";
 import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap } from "./game-town.js";
-import { MOBS } from "../../public/js/game/town-map.js";
+import { MOBS, FENEVAD } from "../../public/js/game/town-map.js";
 import { ITEMS } from "../../public/js/game/craft-data.js";
 import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel } from "../../public/js/game/combat-data.js";
 
@@ -14,6 +14,8 @@ const ROUND_MS = 25e3, MAX_PARTY = 4;
 const battles = new Map();            // id → battle
 const mobState = new Map();           // mob id → { deadUntil, battle }
 const rand = (a, b) => a + Math.random() * (b - a);
+/* Küldetés-szörnyek: csak annak létezik, aki a küldetés adott szakaszában jár (egyedül harcol vele) */
+const QUEST_MOBS = { "q:fenevad": { id: "q:fenevad", map: "town", x: FENEVAD.x, y: FENEVAD.y, pack: ["fenevad"], boss: true, quest: "fenevad", stage: 2, cooldown: 5 * 60e3 } };
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
 /* ── szörnyek a térképen ── */
@@ -63,6 +65,7 @@ const broadcast = (b, events) => { const v = view(b, events); for (const f of b.
 
 /* ── harc indítása / csatlakozás ── */
 async function start(p, mobId) {
+  if (QUEST_MOBS[mobId]) return startQuest(p, QUEST_MOBS[mobId]);
   const mob = (MOBS[p.map] || []).find(m => m.id === mobId);
   if (!mob) return sendToUser(p.id, { t: "g:toast", text: "Itt nincs ilyen szörny." });
   const st = mobState.get(mob.id);
@@ -83,9 +86,23 @@ async function start(p, mobId) {
   for (const o of playersInMap(p.map)) if (o.id !== p.id && !o.inBattle && Math.abs(o.x - p.x) + Math.abs(o.y - p.y) <= 8)
     sendToUser(o.id, { t: "g:b_invite", id: b.id, by: p.name, foes: b.enemies.map(e => e.name).join(", ") });
 }
+async function startQuest(p, mob) {
+  if (p.map !== mob.map || Math.abs(p.x - mob.x) + Math.abs(p.y - mob.y) > 2) return sendToUser(p.id, { t: "g:toast", text: "Közelebb kell lopakodnod." });
+  if (p.inBattle) return;
+  const { rows: [q] } = await pool.query(`SELECT stage, data FROM game_quests WHERE user_id = $1 AND quest = $2`, [p.id, mob.quest]);
+  if ((q?.stage || 0) !== mob.stage) return sendToUser(p.id, { t: "g:toast", text: "Itt nincs semmi... csak a szél." });
+  if (q.data?.escapedAt && Date.now() - q.data.escapedAt < mob.cooldown) return sendToUser(p.id, { t: "g:toast", text: "A fenevad elmenekült az erdőbe. Várj egy kicsit, amíg visszatér..." });
+  const me = await loadFighter(p.id, p.name);
+  const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: true, solo: true, round: 1, phase: "choose",
+              party: [me], enemies: mob.pack.map((k, i) => makeEnemy(k, i)), deadline: Date.now() + ROUND_MS, log: [] };
+  battles.set(b.id, b);
+  p.inBattle = b.id;
+  schedule(b);
+  broadcast(b, [{ kind: "start", text: "A Holdfény-fenevad előtör a fák közül! Nincs menekvés!" }]);
+}
 async function join(p, id) {
   const b = battles.get(id);
-  if (!b || b.phase !== "choose" || b.round > 1) return sendToUser(p.id, { t: "g:toast", text: "Ehhez a harchoz már nem lehet csatlakozni." });
+  if (!b || b.solo || b.phase !== "choose" || b.round > 1) return sendToUser(p.id, { t: "g:toast", text: "Ehhez a harchoz már nem lehet csatlakozni." });
   if (p.inBattle || p.map !== b.map) return;
   if (b.party.filter(f => !f.fled).length >= MAX_PARTY) return sendToUser(p.id, { t: "g:toast", text: "Megtelt a csapat." });
   const f = await loadFighter(p.id, p.name);
@@ -256,8 +273,21 @@ async function finish(b, result, events) {
     const each = { xp: Math.round(xp / Math.sqrt(winners.length)), gold: Math.ceil(gold / winners.length) };
     for (const f of winners) rewards[f.uid] = { xp: each.xp, gold: each.gold, items: [] };
     for (const e of b.enemies) for (const [it, ch] of Object.entries(ENEMIES[e.kind].drops || {})) if (Math.random() < ch) rewards[pick(winners).uid].items.push(it);
-    mobState.set(mob.id, { deadUntil: Date.now() + (mob.respawn || 90) * 1000 });
-  } else mobState.delete(mob.id);
+    if (!mob.quest) mobState.set(mob.id, { deadUntil: Date.now() + (mob.respawn || 90) * 1000 });
+  } else if (!mob.quest) mobState.delete(mob.id);
+  if (mob.quest) {   // küldetés: győzelem → trófea és a következő szakasz; vereség → a fenevad elmenekül egy időre
+    for (const f of members.filter(x => !x.fled)) {
+      if (result === "win") {
+        await pool.query(`INSERT INTO game_quests (user_id, quest, stage, data) VALUES ($1, $2, 3, $3)
+          ON CONFLICT (user_id, quest) DO UPDATE SET stage = 3, data = game_quests.data || $3, updated_at = now()`, [f.uid, mob.quest, { huntedAt: Date.now() }]);
+        await pool.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1, 'fenevadkoponya', 3, 1)
+          ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid]);
+        rewards[f.uid].trophy = "fenevadkoponya";   // közvetlenül került a táskába (★★★), nem a zsákmánnyal
+      } else {
+        await pool.query(`UPDATE game_quests SET data = data || $3, updated_at = now() WHERE user_id = $1 AND quest = $2`, [f.uid, mob.quest, { escapedAt: Date.now() }]);
+      }
+    }
+  }
   for (const f of members) {
     const r = rewards[f.uid];
     let hp = f.hp, coinsLost = 0;
@@ -284,7 +314,7 @@ async function finish(b, result, events) {
   b.result = { outcome: result, rewards };
   broadcast(b, [...events, { kind: "end", result }]);
   battles.delete(b.id);
-  announceMobs(b.map);
+  if (!mob.quest) announceMobs(b.map);
 }
 
 /* ── üzenetek a városi szervertől ── */

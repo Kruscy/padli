@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205q";
-import { DIALOGS } from "./dialogs.js?v=20261205q";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205q";
-import { FURNITURE } from "./craft-data.js?v=20261205q";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205q";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205q";
-import { ENEMIES } from "./combat-data.js?v=20261205q";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205r";
+import { DIALOGS } from "./dialogs.js?v=20261205r";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205r";
+import { FURNITURE } from "./craft-data.js?v=20261205r";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205r";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205r";
+import { ENEMIES } from "./combat-data.js?v=20261205r";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -342,8 +342,8 @@ cv.addEventListener("pointerdown", e => {
   }
   // a fenevad (küldetésen): ha elég közel vagy, indul a vadászat
   if (cur.kind === "town" && gameState()?.quests?.fenevad?.stage === 2 && tx === FENEVAD.x && ty === FENEVAD.y) {
-    if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 2) { runAction("quest:fenevad:hunt"); return; }
-    path = findPath(tx, ty); talkAfter = null; portalAfter = null; return;
+    if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 2) { ws?.readyState === 1 && ws.send(JSON.stringify({ t: "g:b_start", mob: "q:fenevad" })); return; }
+    path = findPath(tx, ty); mobAfter = { id: "q:fenevad", x: tx, y: ty }; talkAfter = null; portalAfter = null; return;
   }
   const n = npcAtTile(tx, ty);
   if (n && canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); return; }
