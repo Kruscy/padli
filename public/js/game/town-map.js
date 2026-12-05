@@ -1,4 +1,4 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261205x";
+import { buildDepth } from "./dungeon-gen.js?v=20261205y";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,

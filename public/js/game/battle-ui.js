@@ -1,9 +1,9 @@
 /* ── Townia harcképernyő (a szerver vezeti a harcot: server/lib/battle.js) ──
    Felül az ellenségek, alul a csapat; minden körben választasz (csapás időzítve / képesség / tárgy / védekezés / menekülés),
    aztán a szerver eseményeit sorban lejátsszuk (effekt, felugró szám, csíkok). */
-import { ITEMS } from "./craft-data.js?v=20261205x";
-import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261205x";
-import { toast, gameState, loadState } from "./ui.js?v=20261205x";
+import { ITEMS } from "./craft-data.js?v=20261205y";
+import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261205y";
+import { toast, gameState, loadState } from "./ui.js?v=20261205y";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -92,6 +92,10 @@ async function playEvent(ev, next) {
   if (actor) { actor.classList.add("acting"); setTimeout(() => actor.classList.remove("acting"), 450); }
   const target = ev.target && elOf(ev.target);
   if (ev.fx && target) playFx(ev.fx, target);
+  if (target && ev.kind === "miss") {   // vadász kitérés
+    const t = document.createElement("div"); t.className = "bt-float mana"; t.textContent = "Kitért!";
+    target.appendChild(t); setTimeout(() => t.remove(), 1100);
+  }
   if (target && (ev.dmg || ev.heal || ev.mana)) {
     const t = document.createElement("div");
     t.className = "bt-float " + (ev.heal ? "heal" : ev.mana ? "mana" : ev.crit ? "crit" : "");

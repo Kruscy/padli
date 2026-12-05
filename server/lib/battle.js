@@ -97,9 +97,12 @@ async function loadMercs(owner) {
       status: {}, skills: skillsFor(m.cls, owner.lvl), ranks: {}, xpNow: 0 };
   });
 }
+/* 12-05: a harc túl egyoldalú volt (7. szinten minden egy ütés) → a sima szörnyek 2,5×, a főellenségek 1,6× életerőt kapnak, és 20%-kal nagyobbat ütnek */
+const HP_MULT = e => e.quest ? 1 : e.boss ? 1.6 : 2.5, HIT_MULT = e => e.quest ? 1 : 1.2;
 function makeEnemy(kind, i, scale = 1) {
   const e = ENEMIES[kind], sc = v => Math.round(v * scale);   // a mélyebb szinteken erősebbek
-  return { side: "enemy", id: `e${i}`, kind, name: e.name, el: e.el, lvl: Math.round(e.lvl * scale), maxhp: sc(e.hp), hp: sc(e.hp), atk: sc(e.atk), mag: sc(e.mag), def: sc(e.def), spd: e.spd, scale,
+  const hp = Math.round(sc(e.hp) * HP_MULT(e));
+  return { side: "enemy", id: `e${i}`, kind, name: e.name, el: e.el, lvl: Math.round(e.lvl * scale), maxhp: hp, hp, atk: Math.round(sc(e.atk) * HIT_MULT(e)), mag: Math.round(sc(e.mag) * HIT_MULT(e)), def: sc(e.def), spd: e.spd, scale,
            crit: 0.05, magic: !!e.magic, onHit: e.status || null, status: {} };
 }
 
@@ -156,11 +159,18 @@ async function join(p, id) {
   const b = battles.get(id);
   if (!b || b.solo || b.phase !== "choose" || b.round > 1) return sendToUser(p.id, { t: "g:toast", text: "Ehhez a harchoz már nem lehet csatlakozni." });
   if (p.inBattle || p.map !== b.map) return;
-  if (b.party.filter(f => !f.fled).length >= MAX_PARTY) return sendToUser(p.id, { t: "g:toast", text: "Megtelt a csapat (egy harcban legfeljebb 4-en lehettek, a társakkal együtt)." });
   const f = await loadFighter(p.id, p.name);
+  let swapped = null;
+  if (b.party.filter(x => !x.fled).length >= MAX_PARTY) {
+    const comps = b.party.filter(x => x.comp && !x.fled);
+    swapped = comps.find(x => x.cls === f.cls) || comps.sort((a, c) => a.hp / a.maxhp - c.hp / c.maxhp)[0];
+    if (!swapped) return sendToUser(p.id, { t: "g:toast", text: "Megtelt a csapat (egy harcban legfeljebb 4-en lehettek)." });
+    b.party.splice(b.party.indexOf(swapped), 1);
+    await pool.query(`UPDATE game_mercs SET hp = $3, mp = $4, hp_at = now() WHERE user_id = $1 AND merc = $2`, [swapped.owner, swapped.merc, Math.max(1, swapped.hp), swapped.mp]).catch(() => {});
+  }
   b.party.push(f); p.inBattle = b.id;
   for (const m of await loadMercs(f)) if (b.party.filter(x => !x.fled).length < MAX_PARTY) b.party.push(m);
-  broadcast(b, [{ kind: "join", text: `${p.name} csatlakozott a harchoz!` }]);
+  broadcast(b, [{ kind: "join", text: swapped ? `${p.name} beállt ${swapped.name} helyére!` : `${p.name} csatlakozott a harchoz!` }]);
 }
 
 /* ── akciók ── */
@@ -198,6 +208,7 @@ function damage(attacker, target, { stat, pow, el, crit = 0, score = null }) {
   if (target.status.sebezheto) d *= 1.3;
   if (target.status.aldott) d *= 0.8;
   if (target.defending) d *= 0.5;
+  if (target.side === "party" && target.cls === "harcos") d *= 0.9;   // harcos kasztképesség: 10% sebzéselnyelés
   d -= target.def * (stat === "mag" ? 0.3 : 0.6);
   return { dmg: Math.max(1, Math.round(d)), crit: isCrit, mult: elemMult(el, target.el) };
 }
@@ -312,7 +323,9 @@ function mercPlan(b, f) {
   if (f.cls === "gyogyito") {
     if (dead && can("feltamasztas")) return { type: "skill", skill: "feltamasztas", target: fid(dead) };
     if (hurt && hurt.hp / hurt.maxhp < 0.6 && can("gyogyitas")) return { type: "skill", skill: "gyogyitas", target: fid(hurt) };
-    if (b.round === 1 && can("aldas")) return { type: "skill", skill: "aldas" };
+    // áldás csak akkor, ha már sérült valaki (vagy főellenség ellen), és még nincs rajtuk — teli csapatra nem pazarolja
+    const hurtN = allies.filter(x => x.hp > 0 && x.hp / x.maxhp < 0.8).length;
+    if (can("aldas") && !allies.some(x => x.status.aldott) && (hurtN >= 2 || (b.boss && b.round === 1))) return { type: "skill", skill: "aldas" };
   }
   if (f.cls === "harcos" && b.round === 1 && can("csatakialtas")) return { type: "skill", skill: "csatakialtas" };
   const dmg = f.skills.filter(id => ["dmg", "all"].includes(SKILLS[id].kind) && can(id))
@@ -326,10 +339,18 @@ function enemyAct(b, e, who, events) {
   const targets = alive(b.party);
   const t = Math.random() < 0.3 ? targets.reduce((m, x) => x.hp / x.maxhp < m.hp / m.maxhp ? x : m) : pick(targets);
   const magic = e.magic && Math.random() < 0.55;
+  // vadász kasztképesség: kitérés (alapból 12%, védekezve 35%)
+  if (t.cls === "vadasz" && Math.random() < (t.defending ? 0.35 : 0.12)) {
+    events.push({ actor: who, kind: "miss", target: fid(t), dmg: 0, text: `${e.name} → ${t.name}: kitért! 💨` });
+    return;
+  }
   const r = damage(e, t, magic ? { stat: "mag", pow: 1.2, el: e.el } : { stat: "atk", pow: 1, el: "fizikai" });
+  // mágus kasztképesség: védekezéskor manapajzs — a sebzést a manájából vonja le, a maradék megy az életerőből
+  let shield = 0;
+  if (t.cls === "magus" && t.defending && t.mp > 0) { shield = Math.min(t.mp, r.dmg); t.mp -= shield; r.dmg -= shield; }
   t.hp = Math.max(0, t.hp - r.dmg);
   const ev = { actor: who, kind: magic ? "skill" : "hit", target: fid(t), dmg: r.dmg, crit: r.crit, el: magic ? e.el : "fizikai",
-               fx: magic ? ELEMENT_FX[e.el] : "claw", text: `${e.name} → ${t.name}: ${r.dmg}${t.defending ? " (kivédve felét)" : ""}` };
+               fx: magic ? ELEMENT_FX[e.el] : "claw", text: `${e.name} → ${t.name}: ${r.dmg}${shield ? ` (🔮 manapajzs: −${shield} mana)` : t.defending ? " (kivédve felét)" : ""}` };
   if (t.hp > 0 && e.onHit) applyStatus(t, e.onHit, ev);
   events.push(ev);
   if (t.hp <= 0) events.push({ kind: "ko", target: fid(t), text: `${t.name} elájult!` });
