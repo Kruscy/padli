@@ -1,10 +1,10 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261206z";
-import { runStages } from "./minigames.js?v=20261206z";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS } from "./combat-data.js?v=20261206z";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206z";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261207a";
+import { runStages } from "./minigames.js?v=20261207a";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS } from "./combat-data.js?v=20261207a";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261207a";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -713,7 +713,7 @@ export async function openHunts() {
       : s === 1 ? `<small>⏳ Folyamatban — Mélykazamata 1. szint, egy zsákutcában.</small><div class="gbtns" style="justify-content:flex-start"><button type="button" class="ghost" data-huntmap="1">🗺️ Mutasd a térképen</button></div>`
       : `<div class="gbtns" style="justify-content:flex-start"><button type="button" data-haccept="${h.id}">Elvállalom</button></div>`;
     return `<div class="merc ${s === 3 ? "hired" : ""}"><div class="gname"><b>💀 ${esc(h.name)}</b> <small>${esc(ENEMIES[h.foe].name)} · ajánlott ${h.rec}. szint · ${ELEMENTS[ENEMIES[h.foe].el]?.emoji || ""}</small>
-      <small>${esc(h.story)}</small><small class="gstages">Jutalom: ${rw(h.reward)}</small>${status}</div></div>`;
+      <small>${esc(h.story)}</small>${ENEMIES[h.foe].abil ? `<small class="gabil">⚡ Képességei: ${esc(ENEMIES[h.foe].abil)}</small>` : ""}<small class="gstages">Jutalom: ${rw(h.reward)}</small>${status}</div></div>`;
   }).join("");
   const body = panel("💀 A kalandor vadászatai", `<p class="gmuted">„A kazamata első szintjén vannak, akiknek nem kéne ott lenniük. Mindegyik egy eldugott zsákutcában lapul — megjelölöm neked a térképen.”</p>${rows}`);
   body.onclick = async e => {
@@ -1144,7 +1144,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206z").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206z").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261207a").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261207a").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

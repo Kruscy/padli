@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261206z";
-import { DIALOGS } from "./dialogs.js?v=20261206z";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261206z";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261206z";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206z";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206z";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP } from "./combat-data.js?v=20261206z";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261207a";
+import { DIALOGS } from "./dialogs.js?v=20261207a";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261207a";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261207a";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261207a";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261207a";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP } from "./combat-data.js?v=20261207a";
 /* a Rejtélyes kalandor vadászatai: amelyik szörnyre épp vadászol (1. szakasz), az ott lapul a búvóhelyén */
 const activeHunts = () => HUNTS.filter(h => gameState()?.quests?.[h.id]?.stage === 1).map(h => ({ h, lair: MAPS[HUNT_MAP]?.lairs?.[h.lair] })).filter(x => x.lair);
 

@@ -403,7 +403,109 @@ function mercPlan(b, f) {
   return { type: "attack", target: target.id, score: 55 + Math.random() * 35 };
 }
 const avg = (arr, k) => arr.reduce((s, f) => s + f[k], 0) / Math.max(1, arr.length);
+/* ── Szörnyképességek (12-05): a vadászatok szörnyei nem csak ütnek ── */
+function partyMult(b) { const n = Math.max(1, b.party.filter(f => !f.fled).length); return { hm: 1 + 0.6 * (n - 1), am: 1 + 0.1 * (n - 1) }; }
+function spawnFoe(b, kind, name, scale, events, who) {
+  if (alive(b.enemies).length >= 6) return null;
+  const e = makeEnemy(kind, b.enemies.length, scale);
+  e.id = `e${b.enemies.length}_${b.round}`; e.name = name; e.spawned = true;
+  const { hm, am } = partyMult(b);
+  e.base = { maxhp: e.maxhp, atk: e.atk, mag: e.mag };
+  e.maxhp = Math.round(e.maxhp * hm); e.hp = e.maxhp; e.atk = Math.round(e.atk * am); e.mag = Math.round(e.mag * am);
+  b.enemies.push(e);
+  events.push({ actor: who, kind: "spawn", foe: fighterView(e), text: `${name} pattan elő!` });
+  return e;
+}
+function aoe(b, e, who, events, { pow, el, status, fx }) {
+  for (const t of alive(b.party)) {
+    const r = damage(e, t, { stat: "mag", pow, el });
+    t.hp = Math.max(0, t.hp - r.dmg);
+    const ev = { actor: who, kind: "skill", target: fid(t), dmg: r.dmg, el, fx: fx || ELEMENT_FX[el], text: `${e.name} → ${t.name}: ${r.dmg}` };
+    if (t.hp > 0 && status && Math.random() < status.chance) applyStatus(t, status, ev);
+    events.push(ev);
+    if (t.hp <= 0) events.push({ kind: "ko", target: fid(t), text: `${t.name} elájult!` });
+  }
+}
+const ABILITIES = {
+  mocsarkiraly(b, e, who, events) {
+    // Osztódás: 2/3 és 1/3 életerőnél két kis slime válik le róla
+    e.splits ??= 0;
+    const ratio = e.hp / e.maxhp;
+    if ((e.splits === 0 && ratio < 0.67) || (e.splits === 1 && ratio < 0.34)) {
+      e.splits++;
+      events.push({ actor: who, kind: "ability", text: "💦 A Mocsárkirály megremeg… és kettéválik! Kis slime-ok pattannak le róla!" });
+      spawnFoe(b, "slime", "Kis slime", 0.7, events, who); spawnFoe(b, "slime", "Kis slime", 0.7, events, who);
+      return true;
+    }
+    // Elnyelés: ha sérült, visszaszív egy kis slime-ot, és gyógyul tőle
+    const small = alive(b.enemies).find(x => x.spawned && x !== e);
+    if (small && ratio < 0.6 && Math.random() < 0.3) {
+      const h = Math.min(e.maxhp - e.hp, Math.round(small.hp * 1.5 + e.maxhp * 0.05));
+      small.hp = 0; e.hp += h;
+      events.push({ actor: who, kind: "ability", target: small.id, kill: true, text: `🫧 A Mocsárkirály magába szívja a kis slime-ot! (+${h} életerő)` });
+      events.push({ kind: "heal", target: e.id, heal: h });
+      return true;
+    }
+    // Mocsárhullám: minden 3. körben az egész csapatra
+    if (b.round % 3 === 0 && e.waveRound !== b.round) {
+      e.waveRound = b.round;
+      events.push({ actor: who, kind: "ability", text: "🌊 Mocsárhullám! A Mocsárkirály sáros vízzel önti el az egész csapatot!" });
+      aoe(b, e, who, events, { pow: 0.75, el: "viz", status: { id: "fagyott", turns: 1, chance: 0.15 } });
+      return true;
+    }
+    return false;
+  },
+  sporaanya(b, e, who, events) {   // Spórafelhő: minden 3. körben mindenkit megmérgez
+    if (b.round % 3 !== 0 || e.cloudRound === b.round) return false;
+    e.cloudRound = b.round;
+    events.push({ actor: who, kind: "ability", text: "🍄 Spórafelhő! Mérgező por száll az egész csapatra!" });
+    aoe(b, e, who, events, { pow: 0.45, el: "fold", status: { id: "mergezett", turns: 3, chance: 0.7 } });
+    return true;
+  },
+  verszivo(b, e, who, events) {    // Vérszívás: harap, és a sebzéssel gyógyul
+    if (Math.random() > 0.35) return false;
+    const t = pick(alive(b.party)), r = damage(e, t, { stat: "atk", pow: 1.1, el: "fizikai" });
+    t.hp = Math.max(0, t.hp - r.dmg);
+    const h = Math.min(e.maxhp - e.hp, r.dmg); e.hp += h;
+    events.push({ actor: who, kind: "hit", target: fid(t), dmg: r.dmg, fx: "claw", text: `🩸 Vérszívás! ${e.name} → ${t.name}: ${r.dmg}${h ? ` (+${h} életerő neki)` : ""}` });
+    if (h) events.push({ kind: "heal", target: e.id, heal: h });
+    if (t.hp <= 0) events.push({ kind: "ko", target: fid(t), text: `${t.name} elájult!` });
+    return true;
+  },
+  kiralykigyo(b, e, who, events) { // Szorítás: megbénít egy kört
+    if (Math.random() > 0.3) return false;
+    const t = pick(alive(b.party)), r = damage(e, t, { stat: "atk", pow: 0.8, el: "fizikai" });
+    t.hp = Math.max(0, t.hp - r.dmg);
+    const ev = { actor: who, kind: "hit", target: fid(t), dmg: r.dmg, fx: "claw", text: `🐍 Szorítás! ${e.name} rátekeredik: ${t.name} — ${r.dmg}, és egy körig mozdulni sem tud!` };
+    if (t.hp > 0) applyStatus(t, { id: "fagyott", turns: 1, chance: 1 }, ev);
+    events.push(ev);
+    if (t.hp <= 0) events.push({ kind: "ko", target: fid(t), text: `${t.name} elájult!` });
+    return true;
+  },
+  liderckiraly(b, e, who, events) { // Lángeső: minden 3. körben tűz az egész csapatra
+    if (b.round % 3 !== 0 || e.rainRound === b.round) return false;
+    e.rainRound = b.round;
+    events.push({ actor: who, kind: "ability", text: "🔥 Lángeső! Izzó parázs hull az egész csapatra!" });
+    aoe(b, e, who, events, { pow: 0.8, el: "tuz", status: { id: "eges", turns: 2, chance: 0.4 } });
+    return true;
+  },
+  csontlovag(b, e, who, events) {   // Pajzsfal fél életerőnél, Halálos csapás minden 4. körben
+    if (!e.walled && e.hp < e.maxhp / 2) {
+      e.walled = true; e.status.aldott = 3;
+      events.push({ actor: who, kind: "ability", target: e.id, fx: "shield", text: "🛡️ A Csontlovag pajzsfalat emel: 3 körig kisebbet sebződik!" });
+      return true;
+    }
+    if (b.round % 4 !== 0 || e.smashRound === b.round) return false;
+    e.smashRound = b.round;
+    const t = alive(b.party).sort((a, c) => c.hp - a.hp)[0], r = damage(e, t, { stat: "atk", pow: 1.8, el: "fizikai" });
+    t.hp = Math.max(0, t.hp - r.dmg);
+    events.push({ actor: who, kind: "hit", target: fid(t), dmg: r.dmg, crit: true, fx: "slash", text: `⚔️ Halálos csapás! ${e.name} → ${t.name}: ${r.dmg}` });
+    if (t.hp <= 0) events.push({ kind: "ko", target: fid(t), text: `${t.name} elájult!` });
+    return true;
+  },
+};
 function enemyAct(b, e, who, events) {
+  if (ABILITIES[e.kind] && !e.spawned && ABILITIES[e.kind](b, e, who, events)) return;
   const targets = alive(b.party);
   // fenyegetettség szerint súlyozott választás (15% teljesen véletlen)
   let t;

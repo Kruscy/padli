@@ -1,9 +1,9 @@
 /* ── Townia harcképernyő (a szerver vezeti a harcot: server/lib/battle.js) ──
    Felül az ellenségek, alul a csapat; minden körben választasz (csapás időzítve / képesség / tárgy / védekezés / menekülés),
    aztán a szerver eseményeit sorban lejátsszuk (effekt, felugró szám, csíkok). */
-import { ITEMS } from "./craft-data.js?v=20261206z";
-import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261206z";
-import { toast, gameState, loadState } from "./ui.js?v=20261206z";
+import { ITEMS } from "./craft-data.js?v=20261207a";
+import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261207a";
+import { toast, gameState, loadState } from "./ui.js?v=20261207a";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -88,6 +88,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const elOf = id => id === "party" ? $("btParty") : document.querySelector(`[data-id="${id}"]`);
 async function playEvent(ev, next) {
   if (ev.text) { $("btLog").textContent = ev.text; }
+  // szörnyképesség: új ellenfél pattan elő (pl. a Mocsárkirály osztódása) — rögtön megjelenik
+  if (ev.kind === "spawn" && ev.foe && B && !B.enemies.some(x => x.id === ev.foe.id)) { B = { ...B, enemies: [...B.enemies, ev.foe] }; render(); }
+  if (ev.kind === "ability") { $("btLog").classList.remove("bt-ability"); void $("btLog").offsetWidth; $("btLog").classList.add("bt-ability"); }
   const actor = ev.actor && elOf(ev.actor);
   if (actor) { actor.classList.add("acting"); setTimeout(() => actor.classList.remove("acting"), 450); }
   const target = ev.target && elOf(ev.target);
@@ -104,7 +107,8 @@ async function playEvent(ev, next) {
     if (ev.dmg) { target.classList.add("hurt"); setTimeout(() => target.classList.remove("hurt"), 350); }
   }
   if (target && (ev.dmg || ev.heal)) liveHp(ev.target, (ev.heal || 0) - (ev.dmg || 0), target);
-  await wait(ev.kind === "start" || ev.kind === "join" ? 900 : ev.kind === "end" ? 300 : 750);
+  if (target && ev.kill) target.classList.add("dead");   // elnyelt kis slime
+  await wait(ev.kind === "start" || ev.kind === "join" || ev.kind === "ability" ? 1100 : ev.kind === "end" ? 300 : 750);
 }
 // az életerő-csík azonnal kövesse a sebzést/gyógyítást (a kör végén a szerver állapota úgyis felülírja)
 function liveHp(id, delta, el) {
