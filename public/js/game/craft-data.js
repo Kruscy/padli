@@ -257,9 +257,27 @@ export const COMMISSION_TAX = 0.15;
 export const GATHERED = new Set(["vaserc", "rezerc", "szen", "fa", "gomba", "csalan", "levendula", "ametiszt", "kamilla", "csipkebogyo"]);
 export const isMade = item => !!RECIPES[item];
 export const shopItems = shopId => [...new Set([...SHOPS[shopId].buy, ...(WORKSHOPS[shopId] ? Object.keys(RECIPES).filter(id => RECIPES[id].station === shopId) : [])])];
-export const STOCK_BASE = item => isMade(item) ? 3 : 12;     // kezdőkészlet
-export const STOCK_LOW  = item => isMade(item) ? 1 : 4;      // ez alatt kér a céhtől
-export const STOCK_WANT = item => isMade(item) ? 4 : 15;     // eddig kér
+/* Készlet-szabályok tárgyanként: [kezdőkészlet, ez alatt kér a céhtől, eddig tölti fel] — ami gyorsan fogy (bájital, étel,
+   alapanyag), abból sok kell; fegyverből, szerszámból, bútorból csak néhány. */
+const STOCK_GROUPS = [
+  [[20, 10, 25], ["gyogyital"]],
+  [[15, 8, 20],  ["energiaital"]],
+  [[5, 3, 8],    ["erosito", "tisztanlatas", "szaritott_kamilla", "szaritott_csalan", "orolt_csipke", "levendulaparlat"]],
+  [[2, 1, 3],    ["szerencse"]],
+  [[25, 10, 30], ["vaserc", "szen", "fa", "uvegcse", "szog"]],
+  [[20, 8, 25],  ["levendula", "csalan", "kamilla", "csipkebogyo", "mez", "forrasviz", "liszt", "tojas", "tej", "hagyma", "paprika", "paradicsom", "krumpli", "gomba", "alma", "cukor"]],
+  [[15, 6, 20],  ["rezerc"]],
+  [[12, 5, 15],  ["hus", "kolbasz", "kenyer"]],
+  [[10, 5, 15],  ["vasrud", "rezrud", "deszka"]],
+  [[4, 2, 6],    ["kes", "patko"]],
+  [[2, 1, 3],    ["kard", "balta", "pajzs", "kapa", "sarlo", "aso", "kalapacs", "csakany", "vodor", "kulcs", "ust", "locsolo", "zsamoly", "szek", "lada", "viragtarto"]],
+  [[1, 1, 2],    ["szonyeg", "asztal", "polc", "szekreny", "hosszuasztal", "konyvespolc", "komod"]],
+];
+const STOCK_RULE = Object.fromEntries(STOCK_GROUPS.flatMap(([r, ids]) => ids.map(id => [id, r])));
+const stockRule = item => STOCK_RULE[item] || (isMade(item) ? [3, 1, 4] : [12, 4, 15]);
+export const STOCK_BASE = item => stockRule(item)[0];     // kezdőkészlet
+export const STOCK_LOW  = item => stockRule(item)[1];     // ez alatt kér a céhtől
+export const STOCK_WANT = item => stockRule(item)[2];     // eddig kér
 export const commissionFee = item => Math.max(2, Math.round(ITEMS[item].value * 0.25));   // darabonként
 export const guildPay = (shopId, item) => Math.max(2, Math.round(buyPrice(shopId, item) * 0.9));
 /* B adagot kapsz; ehhez B + ceil(0,15·B) adag anyag kell */
