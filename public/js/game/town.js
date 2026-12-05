@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206d";
-import { DIALOGS } from "./dialogs.js?v=20261206d";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206d";
-import { FURNITURE } from "./craft-data.js?v=20261206d";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206d";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206d";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206d";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206e";
+import { DIALOGS } from "./dialogs.js?v=20261206e";
+import { runAction, openPlayerCard, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206e";
+import { FURNITURE } from "./craft-data.js?v=20261206e";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206e";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206e";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206e";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -169,6 +169,7 @@ const keys = [];
 let dialogOpen = false, ws = null, stopReconnect = false;
 let scale = 3, camX = 0, camY = 0, myBubble = null, mapReady = false;
 let cur = TOWN, curId = "town", portalAfter = null, waitPortal = 0, gatherAfter = null, spotAfter = null, placing = null;
+let playerAfter = null;      // másik játékos: odamegyünk, és megnyitjuk a karakterlapját
 let customers = [], shopPoll = null, purse = null, mobs = [], mobAfter = null;   // purse: a Fogadós utánunk dobja az erszényt
 setPlaceHandler(item => { placing = item; });
 ready.then(() => { mapReady = true; });
@@ -200,7 +201,7 @@ function connect() {
     else if (m.t === "g:kicked") { stopReconnect = true; status("Egy másik ablakban beléptél a városba."); }
     else if (m.t === "g:welcome" || m.t === "g:room") {
       cur = mapOf(m.map) || TOWN; curId = m.map; placing = null; customers = []; mobs = m.mobs || []; mobAfter = null;
-      me = { ...m.you }; myAnim = null; path = []; talkAfter = null; portalAfter = null; waitPortal = 0;
+      me = { ...m.you }; myAnim = null; path = []; talkAfter = null; playerAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
       $("gPlace").textContent = cur.kind === "town" ? "🏘️ Townia" : cur.kind === "dungeon" ? `🕳️ ${cur.name}` : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
       clearInterval(shopPoll); shopPoll = null;
@@ -235,6 +236,7 @@ function connect() {
     }
   };
 }
+const playerNear = (x, y) => [...others.values()].find(o => o.x === x && o.y === y);
 function addOther(p) { others.set(p.id, { ...p, fx: p.x, fy: p.y, from: [p.x, p.y], to: [p.x, p.y], t0: 0 }); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function status(t) { $("gStatus").textContent = t; $("gStatus").hidden = !t; }
@@ -313,12 +315,16 @@ function update(now) {
   if (myAnim && now - myAnim.t0 < STEP_MS) return;
   myAnim = null;
   const k = keys[keys.length - 1];
-  if (k) { path = []; talkAfter = null; portalAfter = null; tryStep(k); return; }
+  if (k) { path = []; talkAfter = null; portalAfter = null; playerAfter = null; tryStep(k); return; }
   if (path.length) {
     const [nx, ny] = path[0];
     if (Math.abs(nx - me.x) + Math.abs(ny - me.y) !== 1 || !tryStep(dirTo(nx, ny))) { path = []; return; }
     path.shift();
     return;
+  }
+  if (playerAfter) {
+    const o = others.get(playerAfter); playerAfter = null;
+    if (o && Math.abs(o.x - me.x) + Math.abs(o.y - me.y) <= 3) { if (o.x !== me.x || o.y !== me.y) me.dir = dirTo(o.x, o.y); openPlayerCard(o.id); }
   }
   if (talkAfter) {
     const n = talkAfter; talkAfter = null;
@@ -354,6 +360,7 @@ addEventListener("keydown", e => {
     const [dx, dy] = DIRS[me.dir];
     const n = npcAtTile(me.x + dx, me.y + dy) || npcAtTile(me.x + 2 * dx, me.y + 2 * dy);
     if (n && canTalk(n)) openDialog(n);
+    else { const o = playerNear(me.x + dx, me.y + dy) || playerNear(me.x + 2 * dx, me.y + 2 * dy); if (o) openPlayerCard(o.id); }
   }
   if (e.code === "Enter") { e.preventDefault(); $("gSay").focus(); }
 });
@@ -364,11 +371,19 @@ cv.addEventListener("pointerdown", e => {
   if (!me || dialogOpen) return;
   const dpr = window.devicePixelRatio || 1;
   const tx = Math.floor((e.clientX * dpr + camX) / (T * scale)), ty = Math.floor((e.clientY * dpr + camY) / (T * scale));
+  playerAfter = null;
   // szörny a kazamatában: harc (ha nem állsz mellette, előbb odamegy)
   const mb = mobs.find(q => q.x === tx && q.y === ty);
   if (mb && !battleOpen()) {
     if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 2) { ws?.readyState === 1 && ws.send(JSON.stringify({ t: "g:b_start", mob: mb.id })); return; }
     path = findPath(tx, ty); mobAfter = mb; talkAfter = null; portalAfter = null; spotAfter = null; return;
+  }
+  // másik játékos: karakterlap (ha messzebb van, előbb odamegy)
+  const op = !placing && playerNear(tx, ty);
+  if (op) {
+    playerAfter = null;
+    if (Math.abs(op.x - me.x) + Math.abs(op.y - me.y) <= 2) { if (op.x !== me.x || op.y !== me.y) me.dir = dirTo(op.x, op.y); openPlayerCard(op.id); return; }
+    path = findPath(op.x, op.y); playerAfter = op.id; talkAfter = null; portalAfter = null; spotAfter = null; mobAfter = null; gatherAfter = null; return;
   }
   // berendezés: a kiválasztott bútor lerakása
   if (placing && curId.startsWith("home:")) { const it = placing; placing = null; placeFurniture(it, tx, ty); return; }

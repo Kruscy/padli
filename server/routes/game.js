@@ -352,6 +352,26 @@ async function profileView(c, pl) {
            skills: Object.keys(CSKILLS).filter(id => CSKILLS[id].cls === cls || CSKILLS[id].cls === "*"), unlocked: skillsFor(cls, L), weapon, armor };
 }
 router.get("/profile", handle((req, uid) => tx(uid, async (c, pl) => ({ profile: await profileView(c, pl) }))));
+/* Más játékos karakterlapja: csak ha mellette állsz (ugyanott, legfeljebb 3 kockára) */
+router.get("/player/:id", handle(async (req, uid) => {
+  const id = parseInt(req.params.id, 10);
+  if (!id || id === uid) throw err(400, "Ismeretlen játékos.");
+  const a = wherePlayer(uid), b = wherePlayer(id);
+  if (!a || !b || a.map !== b.map || Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 3) throw err(409, "Menj közelebb hozzá!");
+  const { rows: [pl] } = await pool.query(`SELECT p.*, u.username FROM game_players p JOIN users u ON u.id = p.user_id WHERE p.user_id = $1`, [id]);
+  if (!pl) throw err(404, "Még nincs karaktere.");
+  const L = combatLevel(pl.combat_xp), cls = pl.class || "harcos";
+  const { rows: [art] } = pl.avatar_art_id ? await pool.query(`SELECT file FROM game_art WHERE id = $1`, [pl.avatar_art_id]) : { rows: [] };
+  const { rows: items } = await pool.query(`SELECT item, q FROM game_items WHERE user_id = $1 AND qty > 0`, [id]);
+  let weapon = null, wp = 0, armor = null, ap = 0;
+  for (const r of items) {
+    if (WEAPONS[r.item] && WEAPONS[r.item] * qualityMult(r.q) > wp) { wp = WEAPONS[r.item] * qualityMult(r.q); weapon = { item: r.item, q: r.q }; }
+    if (ARMOR[r.item] && ARMOR[r.item] * qualityMult(r.q) > ap) { ap = ARMOR[r.item] * qualityMult(r.q); armor = { item: r.item, q: r.q }; }
+  }
+  const skills = Object.fromEntries(Object.entries(XPCOL).map(([k, col]) => [k, levelOf(pl[col] || 0)]));
+  return { player: { id, name: pl.username, level: L, cls, race: pl.race, el: RACE_ELEMENT[pl.race || "ember"], art: art?.file || null,
+    weapon, armor, skills, since: pl.created_at } };
+}));
 router.post("/profile/stat", handle((req, uid) => {
   const k = String(req.body.stat || "");
   if (!ATTRS[k]) throw err(400, "Ismeretlen tulajdonság.");

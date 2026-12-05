@@ -1,8 +1,8 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206d";
-import { runStages } from "./minigames.js?v=20261206d";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206d";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206d";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206e";
+import { runStages } from "./minigames.js?v=20261206e";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206e";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206e";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -493,6 +493,23 @@ export async function openQuestFenevad() {
 /* ── Profil: kis portré, harci értékek, tulajdonságpontok és képességek erősítése ── */
 const CLS_NAME = { harcos: "Harcos", magus: "Mágus", vadasz: "Vadász", gyogyito: "Gyógyító" };
 const RACE_NAME = { ember: "Ember", tunde: "Tünde", felork: "Félork", rokanep: "Rókanép", demon: "Démon", felsarkany: "Félsárkány" };
+/* Más játékos karakterlapja (ha odamész hozzá) */
+export async function openPlayerCard(id) {
+  let r;
+  try { r = await api("player/" + id); } catch (e) { return toast(e.message, true); }
+  const P = r.player, el = ELEMENTS[P.el];
+  const eq = (it, none) => it ? `${icon(it.item, 18)} ${esc(ITEMS[it.item].name)} ${stars(it.q)}` : none;
+  panel(`👤 ${esc(P.name)}`, `<div class="pf-head">${P.art ? `<img class="pf-art pf-big" src="${A}${P.art}" alt="">` : ""}<div>
+      <h3>${esc(P.name)}</h3>
+      <div>${esc(RACE_NAME[P.race] || "")} ${esc(CLS_NAME[P.cls] || "")} · <b>${P.level}. szint</b></div>
+      <small>Elem: ${el?.emoji || ""} ${el?.name || ""}</small><br>
+      <small class="gmuted">Townia lakója ${new Date(P.since).toLocaleDateString("hu-HU")} óta</small></div></div>
+    <h4>Felszerelés</h4>
+    <div class="glog">🗡️ ${eq(P.weapon, "nincs fegyvere")}</div>
+    <div class="glog">🛡️ ${eq(P.armor, "nincs pajzsa")}</div>
+    <h4>Mesterségek</h4>
+    <div class="pf-stats">${Object.entries(SKILLS).map(([k, s]) => `<div>${s.icon} ${esc(s.name)} <b>${P.skills[k] || 1}. szint</b></div>`).join("")}</div>`);
+}
 export async function openProfile(tab = "jellem") {
   let r;
   try { r = await fetch("/api/game/profile").then(x => x.ok ? x.json() : Promise.reject()); } catch { return toast("A profil most nem elérhető.", true); }
@@ -672,7 +689,7 @@ export function runAction(action) {
   else if (kind === "rest") openRest(arg);
   else if (action === "profile") openProfile();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206d").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206d").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206e").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206e").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });
