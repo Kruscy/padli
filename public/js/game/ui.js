@@ -1,8 +1,8 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206g";
-import { runStages } from "./minigames.js?v=20261206g";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206g";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206g";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206h";
+import { runStages } from "./minigames.js?v=20261206h";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206h";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206h";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -715,7 +715,7 @@ export function runAction(action) {
   else if (action === "profile") openProfile();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206g").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206g").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206h").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206h").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

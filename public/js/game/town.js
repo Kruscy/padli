@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206g";
-import { DIALOGS } from "./dialogs.js?v=20261206g";
-import { runAction, openPlayerCard, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206g";
-import { FURNITURE } from "./craft-data.js?v=20261206g";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206g";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206g";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206g";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206h";
+import { DIALOGS } from "./dialogs.js?v=20261206h";
+import { runAction, openPlayerCard, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206h";
+import { FURNITURE } from "./craft-data.js?v=20261206h";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206h";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206h";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206h";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -373,13 +373,13 @@ cv.addEventListener("pointerdown", e => {
   const tx = Math.floor((e.clientX * dpr + camX) / (T * scale)), ty = Math.floor((e.clientY * dpr + camY) / (T * scale));
   playerAfter = null;
   // szörny a kazamatában: harc (ha nem állsz mellette, előbb odamegy)
-  const mb = mobs.find(q => q.x === tx && q.y === ty);
+  const mb = mobs.find(q => q.x === tx && q.y === ty && canSee(q.x, q.y));
   if (mb && !battleOpen()) {
     if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 2) { ws?.readyState === 1 && ws.send(JSON.stringify({ t: "g:b_start", mob: mb.id })); return; }
     path = findPath(tx, ty); mobAfter = mb; talkAfter = null; portalAfter = null; spotAfter = null; return;
   }
   // másik játékos: karakterlap (ha messzebb van, előbb odamegy)
-  const op = !placing && playerNear(tx, ty);
+  const op = !placing && canSee(tx, ty) && playerNear(tx, ty);
   if (op) {
     playerAfter = null;
     if (Math.abs(op.x - me.x) + Math.abs(op.y - me.y) <= 2) { if (op.x !== me.x || op.y !== me.y) me.dir = dirTo(op.x, op.y); openPlayerCard(op.id); return; }
@@ -519,6 +519,34 @@ function setPortrait(npc, mood) {
 }
 
 /* ── Rajzolás ── */
+/* ── Kazamata: csak azt látod, amit a karakter is látna (látótávolság + falak takarása) ── */
+const SIGHT = 7;
+const SEEN = new Map();          // pálya → bejárt mezők (halványan megmaradnak)
+let vis = null, visKey = "";
+const opaque = (x, y) => cur.grid?.[y]?.[x] === "#" || x < 0 || y < 0 || x >= cur.w || y >= cur.h;
+function lineClear(x0, y0, x1, y1) {           // a két mező között nincs fal (a célmező lehet fal)
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2;
+  for (let i = 1; i < n; i++) {
+    const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
+    if ((x !== x1 || y !== y1) && opaque(x, y)) return false;
+  }
+  return true;
+}
+function updateVision() {
+  if (cur.kind !== "dungeon" || !me) { vis = null; return; }
+  const key = `${curId}:${me.x},${me.y}`;
+  if (key === visKey && vis) return;
+  visKey = key; vis = new Set();
+  let seen = SEEN.get(curId); if (!seen) SEEN.set(curId, seen = new Set());
+  for (let dy = -SIGHT; dy <= SIGHT; dy++) for (let dx = -SIGHT; dx <= SIGHT; dx++) {
+    if (dx * dx + dy * dy > SIGHT * SIGHT + 1) continue;
+    const x = me.x + dx, y = me.y + dy;
+    if (x < 0 || y < 0 || x >= cur.w || y >= cur.h) continue;
+    if (lineClear(me.x, me.y, x, y)) { vis.add(y * cur.w + x); seen.add(y * cur.w + x); }
+  }
+}
+const canSee = (x, y) => !vis || vis.has(Math.round(y) * cur.w + Math.round(x));
+
 function render(now) {
   const W = cv.width, H = cv.height, S = scale;
   ctx.imageSmoothingEnabled = false;
@@ -560,13 +588,15 @@ function render(now) {
   for (const o of others.values()) {
     const t = Math.min(1, (now - o.t0) / STEP_MS);
     o.fx = o.from[0] + (o.to[0] - o.from[0]) * t; o.fy = o.from[1] + (o.to[1] - o.from[1]) * t;
+    if (cur.kind === "dungeon" && (updateVision(), !canSee(o.x, o.y))) continue;
     list.push({ base: o.fy + .01, x: o.fx, y: o.fy, sprite: o.sprite || lookOf(o.look), dir: o.dir, name: o.name, frame: t < 1 ? walkFrame : 0,
                 bubble: o.bubbleUntil > now ? o.bubble : null });
   }
   list.push({ base: mfy + .02, x: mfx, y: mfy, sprite: me.sprite || lookOf(me.look), dir: me.dir, name: me.name, mine: true,
               frame: myAnim ? walkFrame : 0, bubble: myBubble?.until > now ? myBubble.text : null });
+  updateVision();
   for (const q of mobs) {
-    const e = ENEMIES[q.kind]; if (!e) continue;
+    const e = ENEMIES[q.kind]; if (!e || !canSee(q.x, q.y)) continue;
     list.push({ base: q.y + .01, x: q.x, y: q.y, mob: q, sprite: e.boss ? null : `${A}mobs/${e.sheet}`, dir: "down", name: `${q.boss ? "👹 " : ""}${e.name} (${q.rec || 1}+)${q.busy ? " ⚔️" : ""}`,
                 npc: { name: e.name }, frame: Math.floor(now / 250) % 4 });
   }
@@ -600,6 +630,17 @@ function render(now) {
     } else drawChar(ctx, X, Y, S, c.sprite, c.dir, c.frame);
     tags.push({ c, cx: X + T * S / 2, y: Y });
   }
+  if (cur.kind === "dungeon" && vis) {   // köd: amit még nem láttál, fekete; amit már igen, de most nem, sötét
+    const seen = SEEN.get(curId), TS = T * S;
+    const x0 = Math.max(0, Math.floor(camX / TS)), y0 = Math.max(0, Math.floor(camY / TS));
+    const x1 = Math.min(cur.w - 1, Math.ceil((camX + W) / TS)), y1 = Math.min(cur.h - 1, Math.ceil((camY + H) / TS));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * cur.w + x;
+      if (vis.has(i)) continue;
+      ctx.fillStyle = seen.has(i) ? "rgba(5,3,8,.72)" : "#050308";
+      ctx.fillRect(Math.floor(x * TS - camX), Math.floor(y * TS - camY), Math.ceil(TS) + 1, Math.ceil(TS) + 1);
+    }
+  }
   if (cur.kind === "dungeon") {   // fáklyafény: a játékos körül világos, távolabb sötét
     const px = (mfx + .5) * T * S - camX, py = (mfy + .5) * T * S - camY, R = Math.min(W, H) * 0.55;
     const gr = ctx.createRadialGradient(px, py, R * 0.25, px, py, R);
@@ -610,6 +651,7 @@ function render(now) {
   const fs = Math.round(5 * S);
   ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = "center";
   for (const sp of cur.spots || []) {
+    if (cur.kind === "dungeon" && vis && !SEEN.get(curId)?.has(sp.y * cur.w + sp.x)) continue;
     const cx = (sp.x + .5) * T * S - camX, y = sp.y * T * S - camY + Math.sin(now / 300) * S;
     const w = ctx.measureText(sp.label).width + fs;
     ctx.fillStyle = "rgba(124,58,237,.85)"; ctx.fillRect(cx - w / 2, y - fs * .2, w, fs * 1.4);
