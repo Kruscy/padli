@@ -1,8 +1,8 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf } from "./town-map.js?v=20261205l";
-import { DIALOGS } from "./dialogs.js?v=20261205l";
+import { TOWN, MAPS, mapOf } from "./town-map.js?v=20261205m";
+import { DIALOGS } from "./dialogs.js?v=20261205m";
 import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast } from "./ui.js?v=20261205l";
 import { FURNITURE } from "./craft-data.js?v=20261205i";
 import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205l";
@@ -97,7 +97,7 @@ function buildTown(g, OBJECTS) {
 function buildRoom(g, OBJECTS, room) {
   g.imageSmoothingEnabled = false;
   const tile = (img, cx, cy, x, y) => g.drawImage(IMG[img], cx * T, cy * T, T, T, x * T, y * T, T, T);
-  const [wx, wy] = room.wall, [ex, ey] = room.exit;
+  const [wx, wy] = room.wall, [ex, ey] = room.exit || [-9, -9];   // az emeletnek nincs utcai ajtaja
   for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) tile("TilesetInteriorFloor", ...room.floor, x, y);
   for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) {
     const L = x === 0, R = x === room.w - 1, Tp = y === 0, B = y === room.h - 1;
@@ -107,7 +107,7 @@ function buildRoom(g, OBJECTS, room) {
     const cy = Tp ? 0 : B ? 4 : 2;
     tile("TilesetWallSimple", wx + cx, wy + cy, x, y);
   }
-  g.drawImage(IMG.TilesetElement, 96, 160, 16, 16, ex * T, (ey - 1) * T, T, T);   // lábtörlő a kijárat előtt
+  if (room.exit) g.drawImage(IMG.TilesetElement, 96, 160, 16, 16, ex * T, (ey - 1) * T, T, T);   // lábtörlő a kijárat előtt
   for (const [x, y, sp, walk, src] of room.items) OBJECTS.push({ img: src === "h" ? "TilesetHouse" : "TilesetElement", s: sp, x: x * T, y: y * T, base: walk ? y - 0.5 : y + sp[3] / 16 - 1 });
 }
 

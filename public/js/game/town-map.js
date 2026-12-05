@@ -215,13 +215,13 @@ function makeHall(id, { w, h, wall, floor, items, npcs, spots = [], portals = []
     },
   };
 }
-const LADDER = [384, 256, 16, 32];   // a létra a TilesetHouse.png-ben (az items-nél „h” forrással)
+const STAIRS_UP = [128, 192, 16, 16], STAIRS_DOWN = [128, 176, 16, 16];   // lépcső fel / le (TilesetElement)
 const guest = (n, x, y, dir, sprite) => ({ id: `vendeg${n}`, name: "Vendég", x, y, dir, sprite, color: "#b45309", guest: true });
 MAPS.fogado = makeHall("fogado", { w: 19, h: 11, wall: "orange", floor: "tan",
   items: [[1, 1, E.CRATE], [3, 1, E.WIDESHELF], [1, 3, E.COUNTER], [11, 1, E.PLANT], [1, 8, E.CHEST],
           [6, 3, E.LONGTABLE], [11, 3, E.LONGTABLE], [6, 7, E.LONGTABLE], [11, 7, E.LONGTABLE],
           [6, 2, E.STOOL], [8, 2, E.STOOL], [11, 2, E.STOOL], [13, 2, E.STOOL], [6, 8, E.STOOL], [8, 8, E.STOOL], [11, 8, E.STOOL], [13, 8, E.STOOL],
-          [17, 1, LADDER, true, "h"]],
+          [17, 2, STAIRS_UP, true]],
   npcs: [{ id: "fogados", name: "Fogadós", x: 2, y: 2, dir: "down", sprite: "Monk", color: "#f59e0b", talk: "fogados", innCounter: true },
          guest(1, 7, 2, "down", "Villager"), guest(2, 12, 2, "down", "OldMan2"), guest(3, 7, 8, "up", "Woman"), guest(4, 12, 8, "up", "Villager5")],
   portals: [{ x: 17, y: 2, to: { map: "fogado2", x: 16, y: 2, dir: "left" } }] });
@@ -229,7 +229,7 @@ MAPS.fogado2 = makeHall("fogado2", { w: 19, h: 11, wall: "orange", floor: "tan",
   items: [[1, 1, E.BIGSHELF], [5, 1, E.PLANT], [9, 1, E.DRESSER],
           [3, 4, E.LONGTABLE], [9, 4, E.LONGTABLE], [3, 8, E.LONGTABLE], [9, 8, E.LONGTABLE],
           [3, 3, E.STOOL], [5, 3, E.STOOL], [9, 3, E.STOOL], [11, 3, E.STOOL], [3, 7, E.STOOL], [5, 7, E.STOOL], [9, 7, E.STOOL], [11, 7, E.STOOL],
-          [14, 7, E.CHEST], [1, 8, E.PLANT], [17, 1, LADDER, true, "h"]],
+          [14, 7, E.CHEST], [1, 8, E.PLANT], [17, 2, STAIRS_DOWN, true]],
   npcs: [guest(5, 4, 3, "down", "Noble"), guest(6, 10, 3, "down", "Princess"), guest(7, 4, 7, "down", "Villager3"), guest(8, 10, 7, "down", "Monk")],
   portals: [{ x: 17, y: 2, to: { map: "fogado", x: 16, y: 2, dir: "left" } }] });
 MAPS.fogado2.name = "Fogadó – emelet";
