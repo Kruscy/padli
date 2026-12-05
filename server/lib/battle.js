@@ -106,6 +106,41 @@ function makeEnemy(kind, i, scale = 1) {
            crit: 0.05, magic: !!e.magic, onHit: e.status || null, status: {} };
 }
 
+/* 12-05: a szörnyek a csapat méretéhez igazodnak (a bérelt társak is számítanak): fős többletenként +60% életerő, +10% ütés.
+   Csak az 1. körben változhat (csatlakozni is csak akkor lehet), így a sérült szörny nem gyógyul meg. */
+function partyScale(b) {
+  if (b.mob?.quest) return;
+  const n = Math.max(1, b.party.filter(f => !f.fled).length), hm = 1 + 0.6 * (n - 1), am = 1 + 0.1 * (n - 1);
+  for (const e of b.enemies) {
+    e.base ??= { maxhp: e.maxhp, atk: e.atk, mag: e.mag };
+    const ratio = e.hp / e.maxhp;
+    e.maxhp = Math.round(e.base.maxhp * hm); e.hp = Math.max(1, Math.round(e.maxhp * ratio));
+    e.atk = Math.round(e.base.atk * am); e.mag = Math.round(e.base.mag * am);
+  }
+  b.partyN = n;
+}
+/* harcnapló: ki mennyit sebzett, gyógyított, kapott be */
+function tally(b, events) {
+  const byId = new Map([...b.party, ...b.enemies].map(f => [fid(f), f]));
+  for (const ev of events) {
+    const a = ev.actor && byId.get(ev.actor), t = ev.target && byId.get(ev.target);
+    if (ev.dmg && t) {
+      if (t.side === "enemy" && a?.side === "party") a.dealt = (a.dealt || 0) + ev.dmg;
+      if (t.side === "party") t.taken = (t.taken || 0) + ev.dmg;
+    }
+    if (ev.heal && a?.side === "party") a.healed = (a.healed || 0) + ev.heal;
+    if (ev.kind === "ko" && t?.side === "party") t.kos = (t.kos || 0) + 1;
+  }
+}
+async function logBattle(b, result, rewards) {
+  const party = b.party.map(f => ({ uid: f.uid, name: f.name, cls: f.cls, lvl: f.lvl, merc: f.comp ? f.merc : undefined, maxhp: f.maxhp, hp0: f.hp0, hp: f.hp,
+    atk: f.atk, def: f.def, dealt: f.dealt || 0, healed: f.healed || 0, taken: f.taken || 0, kos: f.kos || 0, fled: !!f.fled, weapon: f.weapon?.item || null }));
+  const enemies = b.enemies.map(e => ({ kind: e.kind, lvl: e.lvl, maxhp: e.maxhp, atk: e.atk, def: e.def, dead: e.hp <= 0 }));
+  await pool.query(`INSERT INTO game_battle_log (map, mob, boss, result, rounds, duration_ms, party_size, party, enemies, rewards) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [b.map, b.mob?.id || null, !!b.boss, result, b.round, Date.now() - b.t0, b.party.length, JSON.stringify(party), JSON.stringify(enemies), JSON.stringify(rewards)])
+    .catch(e => console.error("[harc] napló:", e.message));
+}
+
 /* ── nézet a böngészőnek ── */
 const fid = f => f.side === "party" ? (f.comp ? `c${f.uid}_${f.merc}` : `p${f.uid}`) : f.id;
 const fighterView = f => ({ side: f.side, id: fid(f), uid: f.uid, comp: !!f.comp, kind: f.kind, name: f.name, cls: f.cls, race: f.race, lvl: f.lvl,
@@ -131,6 +166,8 @@ async function start(p, mobId) {
   const me = await loadFighter(p.id, p.name);
   const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: !!mob.boss, round: 1, phase: "choose",
               party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i, mob.scale || 1)), deadline: Date.now() + ROUND_MS, log: [] };
+  b.t0 = Date.now(); for (const f of b.party) f.hp0 = f.hp;
+  partyScale(b);
   battles.set(b.id, b);
   mobState.set(mob.id, { battle: b.id });
   p.inBattle = b.id;
@@ -150,6 +187,7 @@ async function startQuest(p, mob) {
   const me = await loadFighter(p.id, p.name);
   const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: true, solo: true, round: 1, phase: "choose",
               party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i)), deadline: Date.now() + ROUND_MS, log: [] };
+  b.t0 = Date.now(); for (const f of b.party) f.hp0 = f.hp;
   battles.set(b.id, b);
   p.inBattle = b.id;
   schedule(b);
@@ -170,6 +208,8 @@ async function join(p, id) {
   }
   b.party.push(f); p.inBattle = b.id;
   for (const m of await loadMercs(f)) if (b.party.filter(x => !x.fled).length < MAX_PARTY) b.party.push(m);
+  for (const x of b.party) x.hp0 ??= x.hp;
+  partyScale(b);
   broadcast(b, [{ kind: "join", text: swapped ? `${p.name} beállt ${swapped.name} helyére!` : `${p.name} csatlakozott a harchoz!` }]);
 }
 
@@ -257,6 +297,7 @@ async function resolveRound(b) {
     for (const k of Object.keys(f.status)) if (--f.status[k] <= 0) delete f.status[k];
   }
   for (const f of b.party) delete f.pending;
+  tally(b, events);
   // vége?
   if (!alive(b.enemies).length) return finish(b, "win", events);
   if (!alive(b.party).length) return finish(b, b.party.some(f => f.fled) && !b.party.some(f => f.hp <= 0 && !f.fled) ? "fled" : "lose", events);
@@ -439,6 +480,7 @@ async function finish(b, result, events) {
       await pool.query(`UPDATE game_bounties SET progress = LEAST(need, progress + $3) WHERE user_id = $1 AND status = 'accepted' AND target = $2 AND expires_at > now()`, [f.uid, kind, n]).catch(() => {});
   }
   b.result = { outcome: result, rewards };
+  logBattle(b, result, rewards);
   broadcast(b, [...events, { kind: "end", result }]);
   battles.delete(b.id);
   if (!mob.quest) announceMobs(b.map);
