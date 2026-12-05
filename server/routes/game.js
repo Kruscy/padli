@@ -8,7 +8,7 @@ import crypto from "crypto";
 import fs from "fs";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
-import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, playerObj } from "../lib/game-town.js";
+import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, playerObj, allPlayers } from "../lib/game-town.js";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";
@@ -450,6 +450,25 @@ router.post("/forge/upgrade", handle((req, uid) => {
     await addItem(c, uid, item, q + 1, 1);
     return { ...(await state(c, pl)), msg: `✨ Fejlesztve: ${ITEMS[item].name} ${q + 1 > 3 ? `★★★+${q - 2}` : "★".repeat(q + 1)} — erősebb és tartósabb!` };
   });
+}));
+
+/* ── Ki van itt? A város (a házakkal, a tanyával együtt) egy terület; a Mélykazamata szintenként külön ── */
+const areaOf = mapId => { const b = String(mapId).split(":")[0]; return b.startsWith("melyseg") ? b : "town"; };
+function placeName(mapId) {
+  const [b] = String(mapId).split(":");
+  if (b === "home") return "otthon";
+  if (b === "shop") return "a boltjában";
+  if (b.startsWith("vendegszoba")) return "Fogadó, vendégszoba";
+  if (b === "town") return "Townia utcáin";
+  if (b === "tanya") return "Gyuri gazda tanyáján";
+  return MAPS[b]?.name || b;
+}
+router.get("/who", handle(async (req, uid) => {
+  const w = at(uid), area = areaOf(w.map);
+  const list = allPlayers().filter(p => areaOf(p.map) === area)
+    .map(p => ({ id: p.id, name: p.name, place: placeName(p.map), here: p.map === w.map, me: p.id === uid, battle: !!p.inBattle }))
+    .sort((a, b) => b.me - a.me || b.here - a.here || a.name.localeCompare(b.name, "hu"));
+  return { area, title: area === "town" ? "Townia (a házakkal és a tanyával)" : `Mélykazamata, ${parseInt(area.slice(7))}. szint`, count: list.length, list, online: allPlayers().length };
 }));
 
 /* ── Padli a szökőkútnál: bármit kérdezhetsz a játékról (a kalauz + a te állapotod alapján válaszol, Geminivel) ── */

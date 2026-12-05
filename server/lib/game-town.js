@@ -173,6 +173,7 @@ export async function teleport(userId, map, x, y, dir = "down") {
 export function sendToUser(userId, o) { for (const [ws, p] of players) if (p.id === userId) send(ws, o); }
 export function sendToMap(mapId, o) { toMap(mapId, o); }
 export function playerObj(userId) { for (const p of players.values()) if (p.id === userId) return p; return null; }
+export const allPlayers = () => [...players.values()];
 export function playersInMap(mapId) { return [...players.values()].filter(p => p.map === mapId); }
 export function wherePlayer(userId) {
   for (const p of players.values()) if (p.id === userId) return { map: p.map, x: p.x, y: p.y };

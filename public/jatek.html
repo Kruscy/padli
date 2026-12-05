@@ -302,6 +302,7 @@
   .mg-ratio { text-align: center; }
   .mg-comp { display: flex; height: 26px; border-radius: 8px; overflow: hidden; background: #0c0a09; border: 2px solid #57534e; }
   .mg-comp span { display: block; height: 100%; }
+  #gCount { cursor: pointer; font-family: inherit; }
   .help { position: fixed; right: 10px; bottom: 10px; z-index: 5; font-size: 12px; color: #cbd5e1; background: rgba(10,10,20,.6); padding: 6px 10px; border-radius: 8px; }
   @media (max-width: 700px) { .help { display: none; } }
 </style>
@@ -311,7 +312,7 @@
 <div class="bar">
   <a href="/">← Vissza</a>
   <span class="chip title" id="gPlace">🏘️ Townia</span>
-  <span class="chip" id="gCount">…</span>
+  <button type="button" class="chip" id="gCount" title="Ki van itt?">…</button>
 </div>
 <div class="hud"><span class="chip" id="gCoins">–</span><span class="chip" id="gEnergy" hidden></span></div>
 <div id="gToast"></div>
@@ -351,6 +352,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261206v"></script>
+<script type="module" src="/js/game/town.js?v=20261206w"></script>
 </body>
 </html>

@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206v";
-import { DIALOGS } from "./dialogs.js?v=20261206v";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261206v";
-import { FURNITURE, ITEMS } from "./craft-data.js?v=20261206v";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206v";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206v";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206v";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206w";
+import { DIALOGS } from "./dialogs.js?v=20261206w";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261206w";
+import { FURNITURE, ITEMS } from "./craft-data.js?v=20261206w";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206w";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206w";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206w";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -266,7 +266,23 @@ const playerNear = (x, y) => [...others.values()].find(o => o.x === x && o.y ===
 function addOther(p) { others.set(p.id, { ...p, fx: p.x, fy: p.y, from: [p.x, p.y], to: [p.x, p.y], t0: 0 }); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function status(t) { $("gStatus").textContent = t; $("gStatus").hidden = !t; }
-function updateCount() { $("gCount").textContent = `${others.size + (me ? 1 : 0)} fő itt`; }
+/* Hányan vannak itt: a város (házakkal, tanyával) egy terület, a kazamata szintenként — a szerver számolja (/who) */
+let whoData = null, whoTimer = null;
+async function fetchWho() {
+  try { const r = await fetch("/api/game/who"); if (r.ok) whoData = await r.json(); } catch {}
+  const n = whoData?.count ?? (others.size + (me ? 1 : 0));
+  $("gCount").textContent = `👥 ${n} fő ${whoData?.area?.startsWith("melyseg") ? "ezen a szinten" : "a városban"}`;
+  return whoData;
+}
+function updateCount() { clearTimeout(whoTimer); whoTimer = setTimeout(fetchWho, 400); }
+setInterval(() => { if (me) fetchWho(); }, 15000);
+$("gCount").addEventListener("click", async () => {
+  const d = await fetchWho(); if (!d) return;
+  const body = panel(`👥 Ki van itt? · ${d.count} fő`, `<p class="gmuted">${esc(d.title)} · összesen ${d.online} játékos van fent.</p>` +
+    d.list.map(p => `<div class="grow ${p.me ? "me" : ""}"><div class="gname"><b>${esc(p.name)}</b>${p.me ? " (te)" : ""}${p.battle ? " ⚔️" : ""}<small>📍 ${esc(p.place)}${p.here && !p.me ? " · itt melletted" : ""}</small></div>
+      ${p.me || !p.here ? "" : `<button type="button" data-card="${p.id}">Karakterlap</button>`}</div>`).join(""));
+  body.onclick = e => { const b = e.target.closest("button[data-card]"); if (b) openPlayerCard(+b.dataset.card); };
+});
 function log(html, sys) {
   const d = document.createElement("div"); d.className = sys ? "sys" : ""; d.innerHTML = html;
   const box = $("gLog"); box.appendChild(d); while (box.children.length > 6) box.firstChild.remove();
