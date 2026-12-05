@@ -153,7 +153,11 @@
   .gmenu-list button:hover { background: rgba(60,40,20,.95); }
   .gmenu-list img { width: 24px; height: 24px; image-rendering: pixelated; }
   .gmenu-list kbd { margin-left: auto; font-size: 11px; opacity: .6; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
-  .gmap { width: 100%; height: auto; border-radius: 10px; border: 2px solid #a16207; image-rendering: pixelated; background: #0b0710; }
+  .gmap-view { position: relative; overflow: hidden; height: min(62vh, 520px); border-radius: 10px; border: 2px solid #a16207; background: #0b0710; touch-action: none; cursor: grab; }
+  .gmap-view:active { cursor: grabbing; }
+  .gmap { position: absolute; left: 0; top: 0; height: auto; transform-origin: 0 0; image-rendering: pixelated; user-select: none; -webkit-user-drag: none; }
+  .gmap-zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 1; }
+  .gmap-zoom button { width: 38px; height: 38px; border-radius: 10px; border: 2px solid #d9a441; background: rgba(20,14,10,.9); color: #fde68a; font-size: 20px; cursor: pointer; }
   .gmap-tabs { flex-wrap: wrap; }
   .ql-item { background: rgba(255,255,255,.05); border: 1px solid rgba(217,164,65,.35); border-radius: 10px; padding: 7px 10px; margin: 6px 0; display: flex; flex-direction: column; gap: 3px; }
   .ql-item.ready { border-color: #22c55e; background: rgba(34,197,94,.1); }
@@ -311,6 +315,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261206l"></script>
+<script type="module" src="/js/game/town.js?v=20261206m"></script>
 </body>
 </html>

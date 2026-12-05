@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206l";
-import { DIALOGS } from "./dialogs.js?v=20261206l";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206l";
-import { FURNITURE } from "./craft-data.js?v=20261206l";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206l";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206l";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206l";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206m";
+import { DIALOGS } from "./dialogs.js?v=20261206m";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261206m";
+import { FURNITURE } from "./craft-data.js?v=20261206m";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206m";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206m";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206m";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -590,7 +590,7 @@ async function openMap(sel) {
   const floors = Object.keys(MAPS).filter(k => k.startsWith("melyseg")).sort((a, b) => parseInt(a.slice(7)) - parseInt(b.slice(7)));
   const ids = ["town", ...floors].filter(id => id === "town" || any(id) || id === curId);
   const id = ids.includes(sel) ? sel : (cur.kind === "dungeon" || cur.kind === "town") ? curId : "town";
-  const m = MAPS[id], B = built(m), ps = Math.max(3, Math.floor(1200 / m.w)), k = ps / T;
+  const m = MAPS[id], B = built(m), ps = Math.max(3, Math.floor(2400 / m.w)), k = ps / T;
   const c = document.createElement("canvas"); c.width = m.w * ps; c.height = m.h * ps; c.className = "gmap";
   const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
   g.drawImage(B.cv, 0, 0, c.width, c.height);
@@ -624,8 +624,46 @@ async function openMap(sel) {
   const tabs = ids.map(t => `<button type="button" data-map="${t}" class="${t === id ? "on" : ""}">${t === "town" ? "🏘️ Townia" : `🕳️ ${parseInt(t.slice(7))}. szint`}</button>`).join("");
   const body = panel("🗺️ Térkép", `<div class="gtabs gmap-tabs">${tabs}</div><div id="gMapWrap"></div>
     <p class="gmuted">${m.kind === "dungeon" ? `Bejárva: ${open ? Math.round(seenN / open * 100) : 0}% · ⬆️ feljáró · ⬇️ lejárat · 🔥 pihenőhely` : "Csak azt mutatja, amerre már jártál."}${id === curId ? " · 🔴 itt vagy" : ""}</p>`);
-  body.querySelector("#gMapWrap").appendChild(c);
+  const wrap = body.querySelector("#gMapWrap");
+  wrap.className = "gmap-view"; wrap.appendChild(c);
+  wrap.insertAdjacentHTML("beforeend", `<div class="gmap-zoom"><button type="button" data-z="1.4">＋</button><button type="button" data-z="0.7">－</button><button type="button" data-z="0">⟲</button></div>`);
+  mapZoom(wrap, c, here ? [(here.x + .5) / m.w, (here.y + .5) / m.h] : null);
   body.onclick = e => { const b = e.target.closest("button[data-map]"); if (b) openMap(b.dataset.map); };
+}
+/* nagyítás (görgő, csípés, gombok) és húzogatás, mint egy képen */
+function mapZoom(wrap, c, focus) {
+  let k = 1, x = 0, y = 0;
+  const W = () => wrap.clientWidth, H = () => wrap.clientHeight;
+  const baseW = () => W(), baseH = () => W() * c.height / c.width;     // k = 1: a térkép kitölti a szélességet
+  const clamp = () => {
+    k = Math.max(1, Math.min(12, k));
+    const w = baseW() * k, h = baseH() * k;
+    x = w <= W() ? (W() - w) / 2 : Math.min(0, Math.max(W() - w, x));
+    y = h <= H() ? (H() - h) / 2 : Math.min(0, Math.max(H() - h, y));
+    c.style.width = `${baseW()}px`; c.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
+  };
+  const zoomAt = (f, px, py) => { const nk = Math.max(1, Math.min(12, k * f)); x = px - (px - x) * nk / k; y = py - (py - y) * nk / k; k = nk; clamp(); };
+  if (focus) { k = 3; x = W() / 2 - focus[0] * baseW() * k; y = H() / 2 - focus[1] * baseH() * k; }
+  clamp();
+  wrap.addEventListener("wheel", e => { e.preventDefault(); const r = wrap.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  const pts = new Map(); let last = null;
+  wrap.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; wrap.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = null; });
+  wrap.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) { x += e.clientX - prev[0]; y += e.clientY - prev[1]; clamp(); }
+    else if (pts.size === 2) {            // két ujj: csípéssel nagyítás
+      const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = wrap.getBoundingClientRect();
+      if (last) zoomAt(d / last, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top);
+      last = d;
+    }
+  });
+  const up = e => { pts.delete(e.pointerId); last = null; };
+  wrap.addEventListener("pointerup", up); wrap.addEventListener("pointercancel", up);
+  wrap.querySelector(".gmap-zoom").addEventListener("click", e => {
+    const z = +e.target.closest("button")?.dataset.z; if (isNaN(z)) return;
+    if (!z) { k = 1; x = 0; y = 0; clamp(); } else zoomAt(z, W() / 2, H() / 2);
+  });
 }
 setMapHandler(openMap);
 const canSee = (x, y) => !vis || vis.has(Math.round(y) * cur.w + Math.round(x));
