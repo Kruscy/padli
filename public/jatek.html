@@ -24,24 +24,26 @@
   /* visual novel ablak */
   #vn { position: fixed; inset: 0; z-index: 10; background: linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,.1) 60%); cursor: pointer; }
   #vn[hidden] { display: none; }
-  /* két szereplő: mi balra, a beszélgetőtárs jobbra; aki beszél, az éles és elöl */
-  .vn-portrait { position: absolute; bottom: 118px; height: min(66vh, 640px); width: min(46vw, 440px); display: flex; align-items: flex-end; pointer-events: none; transition: filter .25s, opacity .25s, transform .25s; }
-  .vn-me { left: max(2vw, calc(50% - 470px)); justify-content: flex-start; }
-  .vn-npc { right: max(2vw, calc(50% - 470px)); justify-content: flex-end; }
+  /* két szereplő a szövegdoboz FÖLÖTTI szabad helyen (2026-12-05: korábban rálógtak a dobozra és a válaszokra) */
+  #vn { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 10px 14px; }
+  .vn-stage { position: relative; flex: 1 1 auto; min-height: 0; width: min(980px, 100%); pointer-events: none; }
+  .vn-portrait { position: absolute; bottom: 0; height: 100%; max-height: 640px; width: 46%; display: flex; align-items: flex-end; transition: filter .25s, opacity .25s, transform .25s; transform-origin: bottom center; }
+  .vn-me { left: 0; justify-content: flex-start; }
+  .vn-npc { right: 0; justify-content: flex-end; }
   .vn-portrait img { max-height: 100%; max-width: 100%; object-fit: contain; filter: drop-shadow(0 8px 24px rgba(0,0,0,.55)); animation: vnIn .35s ease-out; }
   .vn-me img { transform: scaleX(-1); }   /* befelé, a beszélgetőtárs felé nézzen */
-  #vn .vn-me { filter: brightness(.45) saturate(.6); transform: scale(.94); opacity: .9; z-index: 1; }
-  #vn.me-speaks .vn-me { filter: none; transform: none; opacity: 1; z-index: 2; }
+  #vn .vn-me { filter: brightness(.45) saturate(.6); transform: scale(.94); opacity: .9; }
+  #vn.me-speaks .vn-me { filter: none; transform: none; opacity: 1; }
   #vn.me-speaks .vn-npc { filter: brightness(.45) saturate(.6); transform: scale(.94); opacity: .9; }
-  .vn-npc.pixel { height: min(40vh, 300px); }
+  .vn-npc.pixel { height: min(40%, 300px); }
   .vn-npc.pixel img { image-rendering: pixelated; height: 100%; filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
   .vn-name.right { left: auto; right: 18px; }
-  @media (max-width: 700px) { .vn-portrait { width: 58vw; height: 56vh; bottom: 150px; } .vn-me { left: -4vw; } .vn-npc { right: -4vw; } }
+  @media (max-width: 700px) { .vn-portrait { width: 55%; } .vn-me { left: -6%; } .vn-npc { right: -6%; } }
   @keyframes vnIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-  .vn-box { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, calc(100vw - 20px)); min-height: 130px; background: rgba(16,12,30,.94); border: 2px solid #8b5cf6; border-radius: 14px; padding: 26px 20px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .vn-box { position: relative; z-index: 5; flex: 0 0 auto; margin-top: 18px; width: min(760px, calc(100vw - 20px)); min-height: 130px; background: rgba(16,12,30,.94); border: 2px solid #8b5cf6; border-radius: 14px; padding: 26px 20px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   .vn-name { position: absolute; top: -16px; left: 18px; padding: 4px 14px; border-radius: 8px; font-weight: 700; color: #fff; border: 2px solid rgba(255,255,255,.25); }
   #vnText { font-size: 17px; line-height: 1.5; min-height: 52px; }
-  #vnChoices { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  #vnChoices { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; max-height: 42vh; overflow-y: auto; }
   #vnChoices button { text-align: left; background: rgba(124,58,237,.25); color: #fff; border: 1px solid #8b5cf6; border-radius: 10px; padding: 10px 14px; font-size: 15px; cursor: pointer; }
   #vnChoices button:hover { background: rgba(124,58,237,.5); }
   #vnMore { position: absolute; right: 16px; bottom: 10px; color: #c4b5fd; animation: blink 1s infinite; }
@@ -179,8 +181,10 @@
 </form>
 <div class="help">Mozgás: nyilak / WASD vagy koppintás · Házba: koppints a házra · Beszélgetés: 💬 vagy szóköz · Táska: I</div>
 <div id="vn" hidden>
-  <div class="vn-portrait vn-me"><img id="vnMe" alt="" hidden></div>
-  <div class="vn-portrait vn-npc"><img id="vnImg" alt="" hidden></div>
+  <div class="vn-stage">
+    <div class="vn-portrait vn-me"><img id="vnMe" alt="" hidden></div>
+    <div class="vn-portrait vn-npc"><img id="vnImg" alt="" hidden></div>
+  </div>
   <div class="vn-box">
     <div class="vn-name" id="vnName"></div>
     <div id="vnText"></div>
