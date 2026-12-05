@@ -222,6 +222,23 @@ function logCoTranslatorUpload(req, folder, found) {
   });
 }
 
+/* Ha a feltöltött felső mappa egy meglévő műhöz tartozik (ugyanaz a slug), de a neve eltér a mű nyilvántartott
+   mappanevétől (pl. ' helyett ’, más kis-/nagybetű), a mű nevére igazítjuk. Az olvasó, a képkiszolgáló és a törlés
+   ugyanis a nyilvántartott névvel keres (2026-12-05: Stukker Blinker-feltöltése emiatt nem volt olvasható). */
+async function canonicalSeriesPath(req, relativePath) {
+  const parts = String(relativePath || "").replace(/\\/g, "/").split("/").filter(Boolean);
+  if (!parts.length) return relativePath;
+  const folder = parts[0];
+  const userBase = userBaseOf(req.uploaderRoot);
+  if (fs.existsSync(path.join(userBase, folder))) return relativePath;      // meglévő mappába tölt
+  let found;
+  try { found = await checkSeriesCached(userBase, folder); } catch { return relativePath; }
+  if (!found?.folder || found.folder === folder) return relativePath;
+  if (slugify(folder) !== found.slug || slugify(found.folder) !== found.slug) return relativePath;
+  parts[0] = found.folder;
+  return parts.join("/");
+}
+
 // null = mehet; különben a 409-es válasz törzse
 async function checkNewSeriesFolder(req, relativePath, { isFolder }) {
   const parts = String(relativePath || "").replace(/\\/g, "/").split("/").filter(Boolean);
@@ -406,13 +423,14 @@ function syncToR2IfMigrated(fullPath, buffer) {
 /* ── POST /api/uploader/upload ──────────────────────────── */
 router.post("/upload", trackUploadRequest, requireUploader, upload.single("file"), async (req, res) => {
   const uploaderRoot = req.uploaderRoot;
-  const relativePath = req.body.path || "";
+  let relativePath = req.body.path || "";
 
   if (!req.file) return res.status(400).json({ error: "Nincs fájl" });
 
   // Javítás egy már fent lévő részhez: a kép az átmeneti mappába kerül,
   // a cserét a /fix-commit végzi el, amikor a rész minden képe felért
   if (req.body.fixToken) return handleFixUpload(req, res, relativePath);
+  relativePath = await canonicalSeriesPath(req, relativePath);
 
   const topFolder = relativePath.replace(/\\/g, "/").split("/").filter(Boolean)[0];
   if (topFolder && CHAPTER_FOLDER_RE.test(topFolder)) {
@@ -720,9 +738,10 @@ router.post("/check-series", requireUploader, express.json(), async (req, res) =
 /* ── POST /api/uploader/mkdir ───────────────────────────── */
 router.post("/mkdir", requireUploader, express.json(), async (req, res) => {
   const uploaderRoot = req.uploaderRoot;
-  const relativePath = req.body.path || "";
+  let relativePath = req.body.path || "";
 
   if (!relativePath) return res.status(400).json({ error: "Hiányzó útvonal" });
+  relativePath = await canonicalSeriesPath(req, relativePath);
 
   const segments = path.normalize(relativePath).split(/[\\/]/).filter(Boolean);
   const folderName = segments[segments.length - 1] || "";
