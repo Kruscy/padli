@@ -1,10 +1,10 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261207b";
-import { runStages } from "./minigames.js?v=20261207b";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS } from "./combat-data.js?v=20261207b";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261207b";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261207c";
+import { runStages } from "./minigames.js?v=20261207c";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS } from "./combat-data.js?v=20261207c";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261207c";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -73,7 +73,7 @@ const openMapPanel = () => mapHandler?.();
 const menuOpen = on => { $("gMenuList").hidden = !on; $("gMenuBtn").classList.toggle("on", on); };
 $("gMenuBtn").addEventListener("click", e => { e.stopPropagation(); menuOpen($("gMenuList").hidden); });
 document.addEventListener("pointerdown", e => { if (!e.target.closest?.("#gMenu")) menuOpen(false); });
-const MENU = { gBagBtn: () => openBag(), gProfBtn: () => openProfile(), gQuestBtn: () => openQuestLog(), gMapBtn: openMapPanel };
+const MENU = { gBagBtn: () => openBag(), gProfBtn: () => openProfile(), gQuestBtn: () => openQuestLog(), gMapBtn: openMapPanel, gPartyBtn: () => openParty() };
 for (const [id, fn] of Object.entries(MENU)) $(id).addEventListener("click", () => { menuOpen(false); fn(); });
 
 /* ── Táska ── */
@@ -727,6 +727,32 @@ export async function openHunts() {
   };
 }
 
+/* ── Társak: állapot, értékek, képességek; ital nekik harcon kívül ── */
+export async function openParty() {
+  let r;
+  try { r = await api("party"); } catch (e) { return toast(e.message, true); }
+  await loadState();
+  const pots = Object.keys(BATTLE_ITEMS).filter(id => !ITEMS[id]?.food && (BATTLE_ITEMS[id].heal || BATTLE_ITEMS[id].mana) && have(id) > 0);
+  const vbar = (v, max, cls) => `<div class="gxp ${cls}"><span style="width:${Math.round(v / Math.max(1, max) * 100)}%"></span></div>`;
+  const hv = `?h=${Math.floor(Date.now() / 3.6e6)}`;
+  const card = (f, mine) => `<div class="merc ${mine ? "hired" : ""}">
+    ${mine ? (S.avatar?.file ? `<img class="merc-art" src="${A}${S.avatar.file}" alt="">` : "") : `<img class="merc-art" src="${A}portraits/merc-${f.id}-alap.webp${hv}" data-fb="${A}chars/merc-${f.id}.png" alt="">`}
+    <div class="gname"><b>${mine ? `${esc(r.me_name || "Te")} (te)` : `🤝 ${esc(f.name)}`}</b> <small>${esc(RACE_NAME[f.race] || "")} ${esc(CLS_NAME[f.cls] || f.cls)} · ${r.level}. szint</small>
+      <small>❤️ ${f.hp}/${f.maxhp ?? f.stats.hp}</small>${vbar(f.hp, f.maxhp ?? f.stats.hp, "hp")}<small>🔷 ${f.mp}/${f.maxmp ?? f.stats.mp}</small>${vbar(f.mp, f.maxmp ?? f.stats.mp, "mp")}
+      <small>⚔️ ${f.stats.atk} · 🔮 ${f.stats.mag} · 🛡️ ${f.stats.def} · 💨 ${f.stats.spd}</small>
+      ${f.skills ? `<small class="gstages">${f.skills.map(id => esc(CSKILLS[id]?.name || id)).join(" · ")}</small>` : ""}
+      ${f.until ? `<small>📜 A szerződése még ${Math.max(0, Math.round((new Date(f.until) - Date.now()) / 3600e3))} óráig tart</small>` : ""}
+      <div class="gbtns" style="justify-content:flex-start">${pots.map(id => `<button type="button" data-pot="${mine ? "me" : f.id}|${id}">${BATTLE_ITEMS[id].heal ? "❤️" : "🔷"} ${esc(ITEMS[id].name)} (${have(id)})</button>`).join("") || `<small class="gmuted">Nincs nálad gyógy- vagy manaital.</small>`}</div></div></div>`;
+  const body = panel("🤝 Társaim", `<p class="gmuted">A társak a te harci szinteden harcolnak; az életerejük és a manájuk a harcok között lassan visszatöltődik (percenként 3%). Itt italt is adhatsz nekik. Társat a Céhházban bérelhetsz.</p>
+    ${card(r.me, true)}${r.mercs.map(m => card(m, false)).join("") || '<p class="gmuted">Most nincs felbérelt társad. A Céhházban, a Toborzóban találsz!</p>'}`);
+  body.querySelectorAll("img.merc-art[data-fb]").forEach(img => img.addEventListener("error", () => { if (img.dataset.fb) { img.src = img.dataset.fb; img.dataset.fb = ""; img.classList.add("pixel"); } }));
+  body.onclick = async e => {
+    const b = e.target.closest("button[data-pot]"); if (!b) return;
+    const [who, item] = b.dataset.pot.split("|");
+    try { const j = who === "me" ? await api("use", { item }) : await api("party/use", { merc: who, item }); toast(j.msg); openParty(); } catch (er) { toast(er.message, true); }
+  };
+}
+
 /* ── Kovács: javítás és fejlesztés ── */
 export async function openForge() {
   await loadState(); if (!S) return;
@@ -1144,7 +1170,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261207b").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261207b").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261207c").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261207c").then(m => m.startShift());
 }
-addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });
+addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); });

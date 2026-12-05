@@ -626,6 +626,40 @@ async function mercView(c, pl) {
              until: hired[id]?.hired_until || null, skills: skillsFor(m.cls, L), stats: statsFor(m.cls, L) })) };
 }
 router.get("/mercs", handle((req, uid) => tx(uid, async (c, pl) => mercView(c, pl))));
+/* ── Társak kezelése (12-05): a felbérelt társak állapota (a harcok között percenként 3%-ot töltődnek), és ital nekik harcon kívül ── */
+function mercVitals(r, st) {
+  const mins = r.hp_at ? (Date.now() - new Date(r.hp_at)) / 60e3 : 999;
+  return { hp: r.hp == null ? st.hp : Math.min(st.hp, Math.round(r.hp + st.hp * 0.03 * mins)), mp: r.mp == null ? st.mp : Math.min(st.mp, Math.round(r.mp + st.mp * 0.03 * mins)) };
+}
+async function partyView(c, pl) {
+  const L = combatLevel(pl.combat_xp);
+  const { rows } = await c.query(`SELECT merc, hired_until, hp, mp, hp_at FROM game_mercs WHERE user_id = $1 AND hired_until > now() ORDER BY merc`, [pl.user_id]);
+  const me = vitals(pl), myStats = applyAlloc(statsFor(pl.class || "harcos", L), pl.stat_alloc || {});
+  return { level: L, me: { name: null, cls: pl.class || "harcos", race: pl.race, ...me, stats: myStats },
+    mercs: rows.filter(r => MERCS[r.merc]).map(r => { const m = MERCS[r.merc], st = statsFor(m.cls, L);
+      return { id: r.merc, name: m.name, cls: m.cls, race: m.race, desc: m.desc, until: r.hired_until, ...mercVitals(r, st), maxhp: st.hp, maxmp: st.mp, stats: st, skills: skillsFor(m.cls, L) }; }) };
+}
+router.get("/party", handle((req, uid) => tx(uid, async (c, pl) => ({ ...(await partyView(c, pl)), me_name: req.session.user.username }))));
+router.post("/party/use", handle((req, uid) => {
+  const merc = String(req.body.merc || ""), item = String(req.body.item || ""), bi = BATTLE_ITEMS[item];
+  if (!MERCS[merc]) throw err(400, "Nincs ilyen társad.");
+  if (!bi || (!bi.heal && !bi.mana)) throw err(400, "Ezt nem lehet így odaadni.");
+  if (playerObj(uid)?.inBattle) throw err(400, "Harc közben a harci menüből add oda.");
+  return tx(uid, async (c, pl) => {
+    const { rows: [r] } = await c.query(`SELECT * FROM game_mercs WHERE user_id = $1 AND merc = $2 AND hired_until > now() FOR UPDATE`, [uid, merc]);
+    if (!r) throw err(400, "Ő most nem a társad.");
+    const { rows: [it] } = await c.query(`SELECT q FROM game_items WHERE user_id = $1 AND item = $2 AND qty > 0 ORDER BY q DESC LIMIT 1`, [uid, item]);
+    if (!it) throw err(400, `Nincs nálad: ${ITEMS[item].name}`);
+    const st = statsFor(MERCS[merc].cls, combatLevel(pl.combat_xp)), v = mercVitals(r, st), qm = 1 + 0.15 * Math.max(0, it.q - 1);
+    const h = bi.heal ? Math.min(st.hp - v.hp, Math.round(st.hp * bi.heal * qm)) : 0;
+    const m = bi.mana ? Math.min(st.mp - v.mp, Math.round(st.mp * bi.mana)) : 0;
+    if (h <= 0 && m <= 0) throw err(400, bi.heal ? `${MERCS[merc].name} teljesen ép, kár lenne elpazarolni.` : `${MERCS[merc].name} manája tele van.`);
+    await takeItem(c, uid, item, 1, it.q);
+    await c.query(`UPDATE game_mercs SET hp = $3, mp = $4, hp_at = now() WHERE user_id = $1 AND merc = $2`, [uid, merc, v.hp + h, v.mp + m]);
+    return { ...(await state(c, pl)), party: await partyView(c, pl),
+             msg: `${MERCS[merc].name} megitta: ${h ? `❤️ +${h}` : ""}${h && m ? ", " : ""}${m ? `🔷 +${m}` : ""}` };
+  });
+}));
 router.post("/mercs/hire", handle((req, uid) => {
   at(uid, "cehhaz");
   const id = String(req.body.id || ""), days = [1, 3, 7].includes(+req.body.days) ? +req.body.days : 1;
