@@ -793,4 +793,40 @@ router.post("/inn/serve", handle((req, uid) => {
   });
 }));
 
+/* ── Pékség: reggeli műszak (kemence + pult, kb. 90 mp) ──
+   A böngésző játssza; a szerver a műszak hosszát (legalább 80 mp) és a lehetséges számokat ellenőrzi,
+   a jutalom kiszolgált vevőnként jár, felső határral. Jó műszak után nő a szint (nagyobb kemence, új pékáru). */
+const BAKERY = { duration: 90, minMs: 80e3, perServed: 6, perPerfect: 2, maxServed: 40 };
+const bakeryShifts = new Map();   // uid → { token, start, level }
+const PEK = MAPS.pekseg.npcs[0];
+router.post("/bakery/start", handle((req, uid) => {
+  const w = at(uid, "pekseg");
+  if (Math.abs(w.x - PEK.x) + Math.abs(w.y - PEK.y) > 2) throw err(400, "Állj a pulthoz, a Pék néni mellé.");
+  return tx(uid, async (c, pl) => {
+    const token = crypto.randomBytes(12).toString("hex"), level = pl.bakery_level || 1;
+    bakeryShifts.set(uid, { token, start: Date.now(), level });
+    return { token, level, duration: BAKERY.duration };
+  });
+}));
+router.post("/bakery/finish", handle((req, uid) => {
+  const sh = bakeryShifts.get(uid);
+  if (!sh || sh.token !== req.body.token) throw err(400, "Ez a műszak már lezárult.");
+  bakeryShifts.delete(uid);
+  if (Date.now() - sh.start < BAKERY.minMs) throw err(400, "A műszak túl hamar véget ért.");
+  // ennyi vevő érkezhet legfeljebb a műszak alatt ezen a szinten (ugyanaz az ütem, mint a böngészőben: bakery.js)
+  const cap = Math.ceil(BAKERY.duration / (Math.max(3.2, 7 - sh.level * 0.5) * 0.7)) + 4;
+  const n = (k, max) => Math.max(0, Math.min(max, parseInt(req.body[k]) || 0));
+  const served = n("served", cap), perfect = n("perfect", cap + 5), lost = n("lost", cap), burnt = n("burnt", 99);
+  const pay = served * BAKERY.perServed * (1 + 0.1 * (sh.level - 1)) + perfect * BAKERY.perPerfect;
+  const reward = Math.round(Math.min(pay, 500));
+  const levelUp = served >= 6 + sh.level * 2 && lost <= 2;
+  return tx(uid, async (c, pl) => {
+    await c.query(`UPDATE game_players SET coins = coins + $2, cook_xp = cook_xp + $3, bakery_level = bakery_level + $4 WHERE user_id = $1`,
+      [uid, reward, served, levelUp ? 1 : 0]);
+    pl.coins += reward;
+    return { ...(await state(c, pl)), result: { reward, served, perfect, burnt, lost, levelUp, level: sh.level + (levelUp ? 1 : 0) },
+             msg: `A Pék néni megsimogatja a fejed: +${moneyText(reward)}${levelUp ? " — és nagyobb kemencét kapsz!" : ""}` };
+  });
+}));
+
 export default router;

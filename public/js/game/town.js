@@ -2,10 +2,10 @@
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
 import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205n";
-import { DIALOGS } from "./dialogs.js?v=20261205n";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205n";
+import { DIALOGS } from "./dialogs.js?v=20261205p";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205p";
 import { FURNITURE } from "./craft-data.js?v=20261205n";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205n";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205p";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");

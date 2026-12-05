@@ -49,7 +49,7 @@ export async function ensureCharacter() {
 /* ── Panel ── */
 function panel(title, body) {
   $("gpTitle").innerHTML = title;
-  $("gpBody").innerHTML = ""; $("gpBody").onclick = null; $("gpClose").hidden = false;
+  $("gpBody").innerHTML = ""; $("gpBody").onclick = null; $("gpBody").onpointerdown = null; $("gpClose").hidden = false;
   if (typeof body === "string") $("gpBody").innerHTML = body; else if (body) $("gpBody").appendChild(body);
   $("gPanel").hidden = false;
   return $("gpBody");
@@ -500,6 +500,7 @@ export function runAction(action) {
   else if (kind === "pixel") openPixelEditor();
   else if (action === "quest:fenevad") openQuestFenevad();
   else if (action === "quest:fenevad:hunt") huntFenevad();
-  else if (action === "inn:start") import("./inn.js?v=20261205n").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261205p").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261205p").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); });

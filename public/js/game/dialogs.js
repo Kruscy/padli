@@ -39,12 +39,13 @@ export const DIALOGS = {
     start: "a",
     nodes: {
       a: { text: "Jaj, kedveském, de jó, hogy jössz! Friss kenyér illata van, érzed?", next: "b" },
-      b: { text: "Segítenél a sütésben?", choices: [
-        { label: "Mit kéne csinálni?", next: "munka" },
+      b: { text: "Hajnal óta talpon vagyok, segítenél egy kicsit?", choices: [
+        { label: "🥖 Segítek a sütésben!", action: "bakery:start" },
+        { label: "Hogyan menjen?", next: "munka" },
         { label: "Csak szétnéztem.", next: "pa" },
       ] },
-      munka: { text: "Dagasztasz, aztán figyeled a kemencét: pont jókor kell kivenni a kenyeret. Ha korán, nyers; ha későn, megég. Az ügyes pékek jutalmat kapnak!", next: "hamar" },
-      hamar: { text: soon, next: null },
+      munka: { text: "Válaszd ki a tésztát, és told be a kemencébe! Figyeld a színét: ha aranybarna, gyorsan vedd ki. Ha korán, nyers; ha későn, odaég.", next: "munka2" },
+      munka2: { text: "Közben a pultnál sorban állnak a vevők. Ha a polcon van, amit kérnek, koppints rájuk! Sokáig ám nem várnak. Ha ügyes vagy, nagyobb kemencét is kapsz.", next: "b" },
       pa: { text: "Gyere vissza, ha megéheztél!", next: null },
     },
   },
