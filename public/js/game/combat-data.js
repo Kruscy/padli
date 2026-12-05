@@ -85,6 +85,14 @@ export const ENEMIES = {
   kisertet: { name: "Kísértet",       sheet: "kisertet.png", el: "arnyek", lvl: 3, hp: 40,  atk: 5,  mag: 12, def: 5,  spd: 7,  xp: 16,  gold: 9,  drops: { ametiszt: 0.03 }, magic: true },
   csontvaz: { name: "Csontváz",       sheet: "csontvaz.png", el: "arnyek", lvl: 4, hp: 52,  atk: 13, mag: 4,  def: 7,  spd: 6,  xp: 20,  gold: 11, drops: { vaserc: 0.5 } },
   kuklopsz: { name: "Küklopsz",       sheet: "kuklopsz.png", el: "fold",   lvl: 5, hp: 70,  atk: 15, mag: 6,  def: 8,  spd: 5,  xp: 26,  gold: 14, drops: { rezerc: 0.5 } },
+  oriasslime:   { name: "Óriásslime",   boss: { file: "boss-oriasslime.png", frames: 5, size: 62, h: 52 }, el: "viz", lvl: 3, hp: 220, atk: 13, mag: 12, def: 6, spd: 4, xp: 90, gold: 60,
+                  drops: { gyogyital: 0.6, kamilla: 0.8 }, magic: true, status: { id: "sebezheto", turns: 2, chance: 0.25 } },
+  oriasbeka:    { name: "Óriásbéka",    boss: { file: "boss-oriasbeka.png", frames: 5, size: 40 }, el: "fold", lvl: 5, hp: 340, atk: 19, mag: 12, def: 9, spd: 6, xp: 160, gold: 110,
+                  drops: { erosito: 0.5, rubin: 0.15 }, status: { id: "mergezett", turns: 3, chance: 0.35 } },
+  tengu:        { name: "Tengu",        boss: { file: "boss-tengu.png", frames: 6, size: 82 }, el: "szel", lvl: 7, hp: 460, atk: 24, mag: 20, def: 11, spd: 13, xp: 260, gold: 180,
+                  drops: { tuztekercs: 0.4, szerencse: 0.3 }, magic: true, status: { id: "sebezheto", turns: 2, chance: 0.35 } },
+  oriasszellem: { name: "Óriás szellem", boss: { file: "boss-oriasszellem.png", frames: 5, size: 50 }, el: "arnyek", lvl: 9, hp: 640, atk: 22, mag: 30, def: 12, spd: 10, xp: 420, gold: 320,
+                  drops: { ametiszt: 0.6, aranykehely: 0.25, szobor: 0.1 }, magic: true, status: { id: "fagyott", turns: 1, chance: 0.25 } },
   fenevad:  { name: "Holdfény-fenevad", sheet: "fenevad.png", el: "arnyek", lvl: 4, hp: 150, atk: 14, mag: 11, def: 6, spd: 9, xp: 70, gold: 0, drops: {},
               magic: true, quest: true, status: { id: "sebezheto", turns: 2, chance: 0.35 } },
   demonkuklopsz: { name: "Démon-küklopsz", boss: { file: "boss-demonkuklopsz.png", frames: 5, size: 50 }, el: "arnyek", lvl: 7,
@@ -99,6 +107,28 @@ export const FX = {
   cut: ["cut.png", 32, 4], claw: ["claw.png", 32, 4], slash: ["slash.png", 32, 4],
 };
 export const ELEMENT_FX = { tuz: "fire", jeg: "ice", viz: "water", fold: "rock", villam: "thunder", szel: "cut", feny: "spark", arnyek: "spirit", fizikai: "claw" };
+
+/* ajánlott harci szint egy ellenséghez (a pakk legerősebb tagja + a mélység) */
+export const recommendedLevel = (kind, scale = 1) => Math.max(1, Math.round((ENEMIES[kind]?.lvl || 1) * (0.8 + scale * 0.4)) + (ENEMIES[kind]?.boss || ENEMIES[kind]?.quest ? 1 : 0));
+
+/* ── Profil: tulajdonságpontok (szintenként 3) és képességfokozatok (szintenként 1, fokozatonként +15%, legfeljebb 5) ── */
+export const STAT_POINTS_PER_LEVEL = 3, SKILL_POINTS_PER_LEVEL = 1, MAX_SKILL_RANK = 5;
+export const ATTRS = {
+  ero:       { name: "Erő",       desc: "+2 támadás (csapás, fizikai képességek)", apply: s => { s.atk += 2; } },
+  esz:       { name: "Ész",       desc: "+2 varázserő és +3 mana", apply: s => { s.mag += 2; s.mp += 3; } },
+  kitartas:  { name: "Kitartás",  desc: "+9 életerő", apply: s => { s.hp += 9; } },
+  ugyesseg:  { name: "Ügyesség",  desc: "+1 gyorsaság és +1% kritikus esély", apply: s => { s.spd += 1; s.crit += 0.01; } },
+  vedelem:   { name: "Védelem",   desc: "+1,5 védekezés", apply: s => { s.def += 1.5; } },
+};
+export function applyAlloc(st, alloc = {}) {
+  for (const [k, n] of Object.entries(alloc)) for (let i = 0; i < (n | 0); i++) ATTRS[k]?.apply(st);
+  st.def = Math.round(st.def); return st;
+}
+export const pointsFree = (lvl, alloc = {}, ranks = {}) => ({
+  stat: STAT_POINTS_PER_LEVEL * (lvl - 1) - Object.values(alloc).reduce((a, b) => a + (b | 0), 0),
+  skill: SKILL_POINTS_PER_LEVEL * (lvl - 1) - Object.values(ranks).reduce((a, b) => a + Math.max(0, (b | 0) - 1), 0),
+});
+export const rankMult = r => 1 + 0.15 * (Math.max(1, r | 0) - 1);
 
 /* harci szint a harci tapasztalatból (a szakmák görbéje) */
 export const combatLevel = xp => Math.floor((1 + Math.sqrt(1 + (xp || 0) / 5)) / 2);

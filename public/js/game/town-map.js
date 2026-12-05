@@ -1,3 +1,4 @@
+import { buildDepth } from "./dungeon-gen.js?v=20261205s";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -42,6 +43,7 @@ const HOUSES = [
   { x: 49, y: 6,  sprite: [128, 0, 64, 48], door: 1, name: "Üzletsor", id: "shop", private: true },
   { x: 57, y: 4,  sprite: [400, 112, 64, 112], door: 2, name: "Lakóház", id: "home", private: true },
   { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
+  { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },   // kőboltív: a 8 szintes kazamata bejárata
 ];
 for (const hs of HOUSES) {
   hs.w = hs.sprite[2] / 16; hs.h = hs.sprite[3] / 16;
@@ -259,7 +261,12 @@ MAPS.kazamata1 = makeHall("kazamata1", { w: 26, h: 16, wall: "brown", floor: "gr
           [5, 8, E.CRATE], [20, 8, E.CRATE], [1, 13, E.POT]],
   npcs: [] });
 MAPS.kazamata1.name = "Kazamata – első szint";
+/* ── A Mélykazamata 8 szintje (generált, lásd dungeon-gen.js) ── */
+const DEPTH = buildDepth({ map: "town", x: 43, y: 5, dir: "down" });
+Object.assign(MAPS, DEPTH.maps);
+ROOM_SPAWN.melyseg1 = { x: DEPTH.maps.melyseg1.spawn[0], y: DEPTH.maps.melyseg1.spawn[1] };
 export const MOBS = {
+  ...DEPTH.mobs,
   kazamata1: [
     { id: "k1a", kind: "slime", x: 5, y: 4, pack: ["slime", "slime"] },
     { id: "k1b", kind: "gomba", x: 10, y: 3, pack: ["gomba", "slime"] },
@@ -275,5 +282,6 @@ export const MOBS = {
 
 /* „home:5” → a minta (MAPS.home) */
 export const mapOf = id => MAPS[String(id).split(":")[0]];
+MAPS.cehhaz.spots = [{ x: 9, y: 2, action: "bounties", label: "🗡️ Szörnytábla" }];
 { const base = MAPS.cehhaz.portal;
   MAPS.cehhaz.portal = (x, y) => (x === 11 && y === 3) ? { map: "kazamata1", x: 13, y: 14, dir: "up" } : base(x, y); }

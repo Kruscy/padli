@@ -183,6 +183,7 @@ export const DIALOGS = {
       a: { text: "Üdv a Céhházban, {nev}. Itt gyűlnek a város kalandorai.", next: "b" },
       b: { text: "Küldetést keresel?", choices: [
         { label: "📜 Megbízási tábla", action: "orders" },
+        { label: "🗡️ Szörnyvadász-tábla", action: "bounties" },
         { label: "Hogyan működik?", next: "munka" },
         { label: "Mi van a Céhház mögött?", next: "titok" },
         { label: "Majd visszajövök.", next: "pa" },

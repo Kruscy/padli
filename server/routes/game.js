@@ -13,6 +13,8 @@ import multer from "multer";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";   // harcmotor (a városi szerver WebSocketjén fut)
+import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult } from "../../public/js/game/combat-data.js";
+import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD } from "../../public/js/game/craft-data.js";
@@ -175,6 +177,8 @@ router.post("/sell", handle((req, uid) => {
 
 router.post("/gather", handle((req, uid) => {
   const x = parseInt(req.body.x), y = parseInt(req.body.y);
+  const w0 = at(uid);
+  if (w0.map.startsWith("melyseg")) return gatherDeep(uid, w0, x, y);
   const w = at(uid, "town");
   if (Math.abs(w.x - x) + Math.abs(w.y - y) > 1) throw err(400, "Menj közelebb.");
   const item = GATHER[MAPS.town.grid[y]?.[x]];
@@ -190,6 +194,115 @@ router.post("/gather", handle((req, uid) => {
     return { ...(await state(c, pl)), msg: `+${n} ${ITEMS[item].name}` };
   });
 }));
+
+/* Gyűjtés a Mélykazamatában: a hozam a szakma szintjétől függ (a kovács több ércet, az alkimista több növényt talál) */
+const DEEP_COOLDOWN_MIN = 20;
+function gatherDeep(uid, w, x, y) {
+  const node = MAPS[w.map]?.node?.(x, y);
+  if (!node) throw err(400, "Itt nincs mit gyűjteni.");
+  if (Math.abs(w.x - x) + Math.abs(w.y - y) > 1) throw err(400, "Menj közelebb.");
+  const def = NODES[node.type], spot = `${w.map}:${x},${y}`;
+  return tx(uid, async (c, pl) => {
+    const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now())
+                             ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
+                             WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, spot, DEEP_COOLDOWN_MIN]);
+    if (!r.rowCount) throw err(400, "Ezt nemrég kitermelted, még nem nőtt / gyűlt újra.");
+    const L = lvl(pl, def.skill);
+    let item = def.item, n = 1 + Math.floor(L / 3) + crypto.randomInt(2);
+    if (def.rare) { if (crypto.randomInt(100) < 25 + L * 2) n = 1; else { item = "csalan"; n = 1 + crypto.randomInt(2); } }
+    await addItem(c, uid, item, 0, n);
+    const xpCol = XPCOL[def.skill];
+    await c.query(`UPDATE game_players SET ${xpCol} = ${xpCol} + 1 WHERE user_id = $1`, [uid]);   // egy kis szakmai tapasztalat is
+    pl[xpCol] += 1;
+    return { ...(await state(c, pl)), msg: `+${n} ${ITEMS[item].name}${L >= 3 ? ` (${SKILLS[def.skill].name} ${L}. szint)` : ""}` };
+  });
+}
+
+/* ── Profil: harci értékek, pontok elosztása, képességek erősítése ── */
+async function profileView(c, pl) {
+  const L = combatLevel(pl.combat_xp), cls = pl.class || "harcos";
+  const st = applyAlloc(statsFor(cls, L), pl.stat_alloc || {});
+  const { rows: items } = await c.query(`SELECT item, q FROM game_items WHERE user_id = $1 AND qty > 0`, [pl.user_id]);
+  let weapon = null, wp = 0, armor = null, ap = 0;
+  for (const r of items) {
+    if (WEAPONS[r.item] && WEAPONS[r.item] * qualityMult(r.q) > wp) { wp = WEAPONS[r.item] * qualityMult(r.q); weapon = { item: r.item, q: r.q, bonus: Math.round(wp) }; }
+    if (ARMOR[r.item] && ARMOR[r.item] * qualityMult(r.q) > ap) { ap = ARMOR[r.item] * qualityMult(r.q); armor = { item: r.item, q: r.q, bonus: Math.round(ap) }; }
+  }
+  const { rows: [art] } = pl.avatar_art_id ? await c.query(`SELECT file FROM game_art WHERE id = $1`, [pl.avatar_art_id]) : { rows: [] };
+  return { level: L, xp: pl.combat_xp, cls, race: pl.race, el: RACE_ELEMENT[pl.race || "ember"], art: art?.file || null,
+           hp: pl.hp == null ? st.hp : Math.min(st.hp, pl.hp), mp: pl.mp == null ? st.mp : Math.min(st.mp, pl.mp),
+           stats: st, alloc: pl.stat_alloc || {}, ranks: pl.skill_ranks || {}, free: pointsFree(L, pl.stat_alloc || {}, pl.skill_ranks || {}),
+           skills: Object.keys(CSKILLS).filter(id => CSKILLS[id].cls === cls || CSKILLS[id].cls === "*"), unlocked: skillsFor(cls, L), weapon, armor };
+}
+router.get("/profile", handle((req, uid) => tx(uid, async (c, pl) => ({ profile: await profileView(c, pl) }))));
+router.post("/profile/stat", handle((req, uid) => {
+  const k = String(req.body.stat || "");
+  if (!ATTRS[k]) throw err(400, "Ismeretlen tulajdonság.");
+  return tx(uid, async (c, pl) => {
+    const L = combatLevel(pl.combat_xp);
+    if (pointsFree(L, pl.stat_alloc || {}, pl.skill_ranks || {}).stat <= 0) throw err(400, "Nincs szabad tulajdonságpontod. Szintlépéskor kapsz újat.");
+    const alloc = { ...(pl.stat_alloc || {}), [k]: ((pl.stat_alloc || {})[k] | 0) + 1 };
+    await c.query(`UPDATE game_players SET stat_alloc = $2 WHERE user_id = $1`, [uid, alloc]);
+    pl.stat_alloc = alloc;
+    return { profile: await profileView(c, pl), msg: `+1 ${ATTRS[k].name}` };
+  });
+}));
+router.post("/profile/skill", handle((req, uid) => {
+  const id = String(req.body.skill || "");
+  return tx(uid, async (c, pl) => {
+    const L = combatLevel(pl.combat_xp);
+    if (!skillsFor(pl.class || "harcos", L).includes(id)) throw err(400, "Ezt a képességet még nem tanultad meg.");
+    const cur = (pl.skill_ranks || {})[id] | 0 || 1;
+    if (cur >= MAX_SKILL_RANK) throw err(400, "Ez a képesség már a legerősebb fokozaton van.");
+    if (pointsFree(L, pl.stat_alloc || {}, pl.skill_ranks || {}).skill <= 0) throw err(400, "Nincs szabad képességpontod.");
+    const ranks = { ...(pl.skill_ranks || {}), [id]: cur + 1 };
+    await c.query(`UPDATE game_players SET skill_ranks = $2 WHERE user_id = $1`, [uid, ranks]);
+    pl.skill_ranks = ranks;
+    return { profile: await profileView(c, pl), msg: `${CSKILLS[id].name}: ${cur + 1}. fokozat` };
+  });
+}));
+
+/* ── Szörnyvadász-tábla (Céhház): „győzz le N szörnyet / egy főellenséget” ── */
+const BOUNTY_KINDS = Object.keys(ENEMIES).filter(k => !ENEMIES[k].quest);
+async function refillBounties(c, pl) {
+  await c.query(`DELETE FROM game_bounties WHERE user_id = $1 AND status IN ('offer','accepted') AND expires_at < now()`, [pl.user_id]);
+  const { rows: [{ n }] } = await c.query(`SELECT count(*)::int n FROM game_bounties WHERE user_id = $1 AND status = 'offer'`, [pl.user_id]);
+  const L = combatLevel(pl.combat_xp);
+  const pool_ = BOUNTY_KINDS.filter(k => recommendedLevel(k) <= L + (ENEMIES[k].boss ? 2 : 1));
+  for (let i = n; i < 4 && pool_.length; i++) {
+    const k = pool_[crypto.randomInt(pool_.length)], e = ENEMIES[k], boss = !!e.boss;
+    const need = boss ? 1 : 3 + crypto.randomInt(6);
+    const reward = Math.round((e.gold * 1.6 + e.xp * 0.4) * need + (boss ? 80 : 10));
+    const xp = Math.round(e.xp * need * 0.5);
+    await c.query(`INSERT INTO game_bounties (user_id, target, need, reward, xp, expires_at) VALUES ($1,$2,$3,$4,$5, now() + interval '48 hours')`, [pl.user_id, k, need, reward, xp]);
+  }
+}
+async function bountyView(c, pl) {
+  await refillBounties(c, pl);
+  const { rows } = await c.query(`SELECT id, target, need, progress, reward, xp, status, expires_at FROM game_bounties WHERE user_id = $1 AND status IN ('offer','accepted') ORDER BY status DESC, id`, [pl.user_id]);
+  return rows.map(r => ({ ...r, rec: recommendedLevel(r.target) }));
+}
+router.get("/bounties", handle((req, uid) => tx(uid, async (c, pl) => ({ bounties: await bountyView(c, pl), level: combatLevel(pl.combat_xp) }))));
+router.post("/bounties/accept", handle((req, uid) => { at(uid, "cehhaz"); return tx(uid, async (c, pl) => {
+  const { rows: [{ n }] } = await c.query(`SELECT count(*)::int n FROM game_bounties WHERE user_id = $1 AND status = 'accepted'`, [uid]);
+  if (n >= 3) throw err(400, "Egyszerre legfeljebb 3 szörnyvadász-megbízásod lehet.");
+  const r = await c.query(`UPDATE game_bounties SET status = 'accepted', expires_at = now() + interval '72 hours' WHERE id = $2 AND user_id = $1 AND status = 'offer'`, [uid, parseInt(req.body.id)]);
+  if (!r.rowCount) throw err(400, "Ez a megbízás már nem elérhető.");
+  return { bounties: await bountyView(c, pl), msg: "Elvállaltad! A harcok maguktól számolódnak." };
+}); }));
+router.post("/bounties/drop", handle((req, uid) => tx(uid, async (c, pl) => {
+  await c.query(`DELETE FROM game_bounties WHERE id = $2 AND user_id = $1 AND status = 'accepted'`, [uid, parseInt(req.body.id)]);
+  return { bounties: await bountyView(c, pl) };
+})));
+router.post("/bounties/claim", handle((req, uid) => { at(uid, "cehhaz"); return tx(uid, async (c, pl) => {
+  const { rows: [b] } = await c.query(`SELECT * FROM game_bounties WHERE id = $2 AND user_id = $1 AND status = 'accepted' FOR UPDATE`, [uid, parseInt(req.body.id)]);
+  if (!b) throw err(400, "Nincs ilyen megbízásod.");
+  if (b.progress < b.need) throw err(400, `Még ${b.need - b.progress} hiányzik.`);
+  await c.query(`UPDATE game_bounties SET status = 'done' WHERE id = $1`, [b.id]);
+  await c.query(`UPDATE game_players SET coins = coins + $2, combat_xp = combat_xp + $3 WHERE user_id = $1`, [uid, b.reward, b.xp]);
+  pl.coins += b.reward; pl.combat_xp += b.xp;
+  return { bounties: await bountyView(c, pl), msg: `A Céhmester kifizet: +${moneyText(b.reward)}, +${b.xp} harci tapasztalat` };
+}); }));
 
 /* Készítés: start → (mini-játékok a böngészőben) → finish */
 router.post("/craft/start", handle((req, uid) => {

@@ -1,13 +1,13 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205r";
-import { DIALOGS } from "./dialogs.js?v=20261205r";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205r";
-import { FURNITURE } from "./craft-data.js?v=20261205r";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205r";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205r";
-import { ENEMIES } from "./combat-data.js?v=20261205r";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261205s";
+import { DIALOGS } from "./dialogs.js?v=20261205s";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState } from "./ui.js?v=20261205s";
+import { FURNITURE } from "./craft-data.js?v=20261205s";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205s";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261205s";
+import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261205s";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -48,7 +48,7 @@ function built(map) {
   const c = document.createElement("canvas");
   c.width = map.w * T; c.height = map.h * T;
   const objects = [];
-  (map.kind === "town" ? buildTown : buildRoom)(c.getContext("2d"), objects, map);
+  (map.kind === "town" ? buildTown : map.kind === "dungeon" ? buildDungeon : buildRoom)(c.getContext("2d"), objects, map);
   return (BUILT[map.id] = { cv: c, objects });
 }
 function buildTown(g, OBJECTS) {
@@ -93,6 +93,37 @@ function buildTown(g, OBJECTS) {
     else if (c === "c" && !statue) { statue = true; add("TilesetHouse", [48, 240, 32, 32], X, Y, y + 1); }
   }
   for (const hs of TOWN.houses) add("TilesetHouse", hs.sprite, hs.x * T, hs.y * T, hs.y + hs.h - 1, { label: hs.name, lw: hs.w });
+}
+
+/* Mélykazamata: kőpadló, sötét kőfal (padló felé téglasávval), lépcsők, gyűjtőhelyek */
+const NODE_SPRITES = { o: ["TilesetNature", [64, 224, 16, 16]], r: ["TilesetNature", [64, 240, 16, 16]], s: ["TilesetNature", [96, 224, 16, 16]],
+  k: ["TilesetNature", [32, 224, 16, 16]], c: ["TilesetNature", [48, 160, 16, 16]], v: ["TilesetNature", [16, 160, 16, 16]], f: ["TilesetNature", [0, 128, 32, 32]],
+  g: ["i:items/mushroom.png", [0, 0, 16, 16]] };
+function buildDungeon(g, OBJECTS, map) {
+  g.imageSmoothingEnabled = false;
+  let sd = map.depth * 97;
+  const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const tile = (img, cx, cy, x, y) => g.drawImage(IMG[img], cx * T, cy * T, T, T, x * T, y * T, T, T);
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    const c = map.grid[y][x];
+    if (c === "#") {
+      g.fillStyle = "#16110f"; g.fillRect(x * T, y * T, T, T);
+      for (let i = 0; i < 3; i++) { g.fillStyle = r() < 0.5 ? "#221a17" : "#0d0908"; g.fillRect(x * T + Math.floor(r() * 14), y * T + Math.floor(r() * 14), 2, 2); }
+      if (map.grid[y + 1]?.[x] && map.grid[y + 1][x] !== "#") tile("TilesetWallSimple", 3, 6, x, y);   // fal alja: téglasáv
+    } else {
+      tile("TilesetInteriorFloor", 12, 7, x, y);
+      if (r() < 0.08) { g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x * T + 3, y * T + 5, 6, 3); }
+    }
+  }
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    if (map.grid[y][x] === "U") g.drawImage(IMG.TilesetElement, 128, 192, 16, 16, x * T, y * T, T, T);
+    if (map.grid[y][x] === "D") g.drawImage(IMG.TilesetElement, 128, 176, 16, 16, x * T, y * T, T, T);
+  }
+  for (const q of map.nodes) {
+    let [img, sp] = NODE_SPRITES[q.type] || NODE_SPRITES.o;
+    if (img.startsWith("i:") && !(img in IMG)) { IMG[img] = null; loadImg(img, `${A}${img.slice(2)}`); }
+    OBJECTS.push({ img, s: sp, x: q.x * T, y: q.y * T, base: q.y, dw: 16, dh: 16 });
+  }
 }
 
 /* Belső tér: padló, falkeret (kijárattal), bútorok */
@@ -164,7 +195,7 @@ function connect() {
       cur = mapOf(m.map) || TOWN; curId = m.map; placing = null; customers = []; mobs = m.mobs || []; mobAfter = null;
       me = { ...m.you }; myAnim = null; path = []; talkAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
-      $("gPlace").textContent = cur.kind === "town" ? "🏘️ Townia" : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
+      $("gPlace").textContent = cur.kind === "town" ? "🏘️ Townia" : cur.kind === "dungeon" ? `🕳️ ${cur.name}` : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
       clearInterval(shopPoll); shopPoll = null;
       if (curId === "fogado" || curId === "fogado2") loadShift().then(() => innHud(true)); else innHud(false);
       if (curId.startsWith("shop:")) { resetShopEvents(); pollShop(); shopPoll = setInterval(async () => { for (const e of await pollShop()) spawnCustomer(e); }, 4000); }
@@ -348,6 +379,10 @@ cv.addEventListener("pointerdown", e => {
   const n = npcAtTile(tx, ty);
   if (n && canTalk(n)) { me.dir = dirTo(n.x, n.y); openDialog(n); return; }
   // virág / bokor a városban: szedés (mellette állva azonnal, különben odamegy)
+  if (cur.kind === "dungeon" && cur.node?.(tx, ty)) {
+    if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 1) { me.dir = dirTo(tx, ty); gather(tx, ty); path = []; return; }
+    path = findPath(tx, ty); gatherAfter = [tx, ty]; talkAfter = null; portalAfter = null; return;
+  }
   const gc = cur.kind === "town" && cur.grid[ty]?.[tx];
   if (gc === "f" || gc === "n") {
     gatherAfter = [tx, ty]; talkAfter = null; portalAfter = null;
@@ -494,7 +529,7 @@ function render(now) {
     dyn.push({ img, s, x: r.x * T, y: r.y * T, base: f.walk ? r.y - 0.5 : r.y + f.s[3] / 16 - 1, dw: f.s[2], dh: f.s[3] });
   }
   // a titkos szörny: csak a küldetésen lévőnek, a keleti erdő szélén
-  if (cur.kind === "town" && gameState()?.quests?.fenevad?.stage === 2) list.push({ base: FENEVAD.y + .01, x: FENEVAD.x, y: FENEVAD.y, sprite: "Fenevad", dir: "down", name: "Holdfény-fenevad", npc: { name: "Holdfény-fenevad" }, frame: Math.floor(now / 400) % 2 });
+  if (cur.kind === "town" && gameState()?.quests?.fenevad?.stage === 2) list.push({ base: FENEVAD.y + .01, x: FENEVAD.x, y: FENEVAD.y, sprite: "Fenevad", dir: "down", name: `Holdfény-fenevad (${recommendedLevel("fenevad")}+)`, npc: { name: "Holdfény-fenevad" }, frame: Math.floor(now / 400) % 2 });
   for (const o of [...B.objects, ...dyn]) if (o.x < vx1 && o.x + o.s[2] > vx0 && o.y < vy1 && o.y + o.s[3] > vy0) list.push({ base: o.base, obj: o });
   const walkFrame = Math.floor(now / 110) % 4;
   for (const n of cur.npcs) list.push({ base: n.y + .01, x: n.x, y: n.y, sprite: n.sprite, dir: n.dir, name: n.name, npc: n, frame: 0 });
@@ -508,7 +543,7 @@ function render(now) {
               frame: myAnim ? walkFrame : 0, bubble: myBubble?.until > now ? myBubble.text : null });
   for (const q of mobs) {
     const e = ENEMIES[q.kind]; if (!e) continue;
-    list.push({ base: q.y + .01, x: q.x, y: q.y, mob: q, sprite: e.boss ? null : `${A}mobs/${e.sheet}`, dir: "down", name: `${q.boss ? "👹 " : ""}${e.name}${q.busy ? " ⚔️" : ""}`,
+    list.push({ base: q.y + .01, x: q.x, y: q.y, mob: q, sprite: e.boss ? null : `${A}mobs/${e.sheet}`, dir: "down", name: `${q.boss ? "👹 " : ""}${e.name} (${q.rec || 1}+)${q.busy ? " ⚔️" : ""}`,
                 npc: { name: e.name }, frame: Math.floor(now / 250) % 4 });
   }
   for (const c of customers) {
@@ -540,6 +575,12 @@ function render(now) {
       if (IMG[key]) ctx.drawImage(IMG[key], (Math.floor(now / 160) % bo.frames) * bo.size, 0, bo.size, bo.size, X - 8 * S, Y - 16 * S, 32 * S, 32 * S);
     } else drawChar(ctx, X, Y, S, c.sprite, c.dir, c.frame);
     tags.push({ c, cx: X + T * S / 2, y: Y });
+  }
+  if (cur.kind === "dungeon") {   // fáklyafény: a játékos körül világos, távolabb sötét
+    const px = (mfx + .5) * T * S - camX, py = (mfy + .5) * T * S - camY, R = Math.min(W, H) * 0.55;
+    const gr = ctx.createRadialGradient(px, py, R * 0.25, px, py, R);
+    gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(5,3,8,.82)");
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
   }
   // feliratok mindig felül
   const fs = Math.round(5 * S);
