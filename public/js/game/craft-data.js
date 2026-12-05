@@ -196,7 +196,8 @@ export function moneyText(n) {
 
 /* Boltok: mit lehet venni (ár = érték × felár) és eladni (érték × 0,5–0,9 a minőségtől függően) */
 export const SHOPS = {
-  kovacsmuhely: { npc: "kovacs", buy: ["vaserc", "rezerc", "szen", "fa"], markup: 1, takes: ["smith"] },
+  // kezdő felszerelés is (★-os, a boltban vett kész áru); jobbat kovácsolással lehet szerezni
+  kovacsmuhely: { npc: "kovacs", buy: ["vaserc", "rezerc", "szen", "fa", "kes", "kard", "balta", "pajzs"], markup: 1.4, takes: ["smith"] },
   bajitalbolt:  { npc: "bajitalos", buy: ["levendula", "csalan", "mez", "forrasviz", "uvegcse", "kamilla", "csipkebogyo", "gyogyital", "energiaital"], markup: 1.6, takes: ["alch"] },
   piac:         { npc: "arus", buy: ["liszt", "tojas", "tej", "hagyma", "paprika", "paradicsom", "krumpli", "hus", "kolbasz", "gomba", "alma", "cukor", "kenyer"], markup: 1.5, takes: ["cook"] },
   asztalos:     { npc: "asztalos", buy: ["fa", "deszka", "szog"], markup: 1.3, takes: ["wood"] },

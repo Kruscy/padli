@@ -87,7 +87,7 @@ export const DIALOGS = {
         { label: "Hogyan kell?", next: "munka" },
         { label: "Csak bekukkantottam.", next: "pa" },
       ] },
-      munka: { text: "Ércet és szenet veszel tőlem, az olvasztóban rudat csinálsz belőle. A rúdból kovácsolsz: hevíted a fújtatóval, kalapálod ütemre, aztán jókor vízbe mártod. Minél ügyesebb vagy, annál több csillagot ér a darab!", next: "munka2" },
+      munka: { text: "Ércet és szenet veszel tőlem, az olvasztóban rudat csinálsz belőle. Ha kalandra indulsz, kezdő kardot, kést, baltát és pajzsot is vehetsz nálam. A rúdból kovácsolsz: hevíted a fújtatóval, kalapálod ütemre, aztán jókor vízbe mártod. Minél ügyesebb vagy, annál több csillagot ér a darab!", next: "munka2" },
       munka2: { text: "Hogy mit csinálj? Nézz be a Céhházba: ott a megbízási tábla, a népek mindenfélét kérnek. Vödröt, patkót, szöget, kardot...", next: "b" },
       pa: { text: "Kukkants csak! De a tűzhöz ne nyúlj.", next: null },
     },

@@ -309,6 +309,11 @@ app.get("/blog/:slug", (req, res, next) => {
     if (err) res.status(404).sendFile(path.join(__dirname, "../public/index.html"));
   });
 });
+// Hiányzó fájl (kép, szkript, stílus…) → valódi 404, gyorsítótár nélkül. Korábban a főoldal HTML-je ment ki 200-zal,
+// és a Cloudflare ezt tárolta el pl. egy később elkészült portré helyett (2026-12-05).
+app.get(/\.(?:webp|png|jpe?g|gif|svg|ico|js|mjs|css|json|map|woff2?|ttf|ogg|mp3|wav|txt|xml|apk|zip)$/i, (req, res) => {
+  res.status(404).set("Cache-Control", "no-store").end();
+});
 app.get("*", (req, res) => {
   res.sendFile(path.join(__dirname, "../public/index.html"));
 });
