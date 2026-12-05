@@ -1,17 +1,17 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE } from "./craft-data.js?v=20261206p";
-import { runStages } from "./minigames.js?v=20261206p";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS } from "./combat-data.js?v=20261206p";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206p";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q } from "./craft-data.js?v=20261206q";
+import { runStages } from "./minigames.js?v=20261206q";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS } from "./combat-data.js?v=20261206q";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206q";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
 let S = null;                 // a szerver állapota (/api/game/state)
 let busy = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const stars = q => q ? "★".repeat(q) + `<span class="dim">${"★".repeat(3 - q)}</span>` : "";
+const stars = q => !q ? "" : q > 3 ? `★★★<b class="gplus">+${q - 3}</b>` : "★".repeat(q) + `<span class="dim">${"★".repeat(3 - q)}</span>`;
 export const icon = (item, size = 32) => {
   const it = ITEMS[item]; if (!it) return "";
   return `<img class="gi" src="${A}items/${it.icon}" alt="" style="width:${size}px;height:${size}px;${it.filter ? `filter:${it.filter}` : ""}">`;
@@ -89,8 +89,12 @@ export function itemInfo(id) {
   if (b?.status) out.push(`${STATUS[b.status].emoji} Harcban: ${STATUS[b.status].name} ${b.turns} körig — ${STATUS_DESC[b.status] || ""}.`);
   if (it.food) out.push(`🍽️ Étel: ${it.food} percig jóllakott leszel, addig +20% tapasztalatot kapsz (csillagonként +25% idő).`);
   if (it.energy) out.push(`⚡ +${it.energy} energia a tanyai munkákhoz (Gyuri gazda a kalandozók felesleges erejéből főzeti).`);
-  const toolFor = Object.entries(WORKS).filter(([, w]) => w.tool === id).map(([k]) => ITEMS[k].name);
-  if (toolFor.length) out.push(`🔧 Gyűjtőszerszám: ha nálad van, +1 termést ad — ${toolFor.join(", ")}.`);
+  const toolFor = [...new Set(Object.entries(WORKS).filter(([, w]) => w.tool === id && !w.need).map(([k, w]) => ITEMS[w.item || k].name))];
+  const needFor = [...new Set(Object.entries(WORKS).filter(([, w]) => w.tool === id && w.need).map(([k, w]) => ITEMS[w.item || k].name))];
+  if (toolFor.length) out.push(`🔧 Gyűjtőszerszám a tanyán: ha nálad van, +1 termést ad — ${toolFor.join(", ")}.`);
+  if (needFor.length) out.push(`⛏️ Kell hozzá a kőfejtőben (Gyuri birtokának délkeleti szélén, dupla hozam): ${needFor.join(", ")}.`);
+  if (DURABILITY[id]) out.push(`🛠️ Kopik: harconként / munkánként 1 pont. A Kovács anyagért megjavítja; 0-nál végleg eltörik.`);
+  if (id === "erositoko") out.push("✨ A Kovácsnál a fegyvert és a szerszámot fejleszti vele (★★★ fölé is). A kőfejtőben és a kazamata mélyén (4. szinttől) lehet rá bukkanni.");
   if (it.recall) out.push("📜 A Mélykazamatában, harcon kívül felolvasva egy pillanat alatt a bejárat elé visz.");
   if (FURNITURE[id]) out.push("🛋️ Bútor: a saját házadban elhelyezhető (Berendezés).");
   if (id === "locsolo") out.push("🌾 Ha nálad van, a bérföldön 20%-kal gyorsabban nő, amit elvetsz.");
@@ -118,7 +122,9 @@ export async function openBag(sel = null) {
     if (usable(r.item)) btns.push(`<button type="button" data-use="${r.item}">🧪 Megiszom</button>`);
     if (it.food) btns.push(`<button type="button" data-eat="${r.item}">🍽️ Megeszem</button>`);
     if (it.recall) btns.push(`<button type="button" data-recall="1">📜 Felolvasom</button>`);
-    info = `<div class="ginfo">${icon(r.item, 40)}<div><b>${esc(it.name)}</b> ${stars(r.q)} <small>× ${r.qty}</small>${itemInfo(r.item).map(t => `<small>${esc(t)}</small>`).join("")}
+    const md = maxDur(r.item, r.q), wr = (S.gear || []).find(g => g.item === r.item && g.q === r.q)?.wear || 0;
+    const dur = md ? `<small>🛠️ Tartósság (a használt darabé): <b>${md - wr}/${md}</b></small><div class="gxp"><span style="width:${Math.round((md - wr) / md * 100)}%"></span></div>` : "";
+    info = `<div class="ginfo">${icon(r.item, 40)}<div><b>${esc(it.name)}</b> ${stars(r.q)} <small>× ${r.qty}</small>${dur}${itemInfo(r.item).map(t => `<small>${esc(t)}</small>`).join("")}
       ${btns.length ? `<div class="gbtns" style="justify-content:flex-start">${btns.join("")}</div>` : ""}</div></div>`;
   }
   const body = panel(`<img class="gi" src="${A}items/handbag.png" alt="" style="width:26px;height:26px"> Táska`, `${vit}${Object.entries(SKILLS).map(([k, sk]) => skillBar(`${sk.icon} ${sk.name}`, S.skills?.[k] || { xp: 0, lvl: 1 })).join("")}
@@ -346,7 +352,7 @@ async function startWork(ctx) {
   let w;
   try { w = await api("work/start", ctx); } catch (e) { return toast(e.message, true); }
   busy = true;
-  const toolTxt = w.tool ? (w.hasTool ? `🔧 ${ITEMS[w.tool].name} nálad: +1 termés` : `💡 Egy ${ITEMS[w.tool].name.toLowerCase()} a táskádban +1 termést adna`) : "";
+  const toolTxt = w.tool ? (w.hasTool ? `🔧 ${ITEMS[w.tool].name} nálad` : `💡 Egy ${ITEMS[w.tool].name.toLowerCase()} a táskádban +1 termést adna`) : "";
   const box = panel(`${WORK_TITLE[w.stage] || "Gyűjtés"} · ${icon(w.item, 22)} ${esc(ITEMS[w.item].name)}`,
     `<p class="gmuted">${w.energy ? `⚡ ${w.energy.now}/${w.energy.max} (−${w.cost}) · ` : ""}${SKILLS[w.skill]?.icon || ""} ${w.level}. szint${toolTxt ? ` · ${toolTxt}` : ""}</p><div id="gWorkMg"></div>`);
   $("gpClose").hidden = true;
@@ -359,7 +365,8 @@ async function startWork(ctx) {
   busy = false; $("gpClose").hidden = false;
   const r = j.result, en = S.energy;
   const body = panel("Eredmény", `<div class="gresult">${r.n ? icon(r.item, 64) : ""}<h3>${r.n ? `${esc(ITEMS[r.item].name)} × ${r.n}` : "Most nem jött össze… 😅"}</h3>
-    <p>${r.score} pont · ${SKILLS[r.skill]?.icon || ""} +${r.xp} XP${r.tool ? ` · 🔧 ${esc(ITEMS[r.tool].name)} +1` : ""}${ctx.spot && en ? ` · ⚡ ${en.now}/${en.max}` : ""}</p></div>
+    <p>${r.score} pont · ${SKILLS[r.skill]?.icon || ""} +${r.xp} XP${r.tool ? ` · 🔧 ${esc(ITEMS[r.tool].name)}` : ""}${ctx.spot && en ? ` · ⚡ ${en.now}/${en.max}` : ""}</p>
+    ${r.gem ? `<p>💎 Találtál egy <b>Erősítőkövet</b>!</p>` : ""}${r.wear?.broke ? `<p class="miss">💥 Eltört a(z) ${esc(ITEMS[r.tool].name.toLowerCase())}!</p>` : r.wear ? `<p class="gmuted">🛠️ ${esc(ITEMS[r.tool].name)}: ${r.wear.left}/${r.wear.max}${r.wear.left <= 5 ? " — vidd a Kovácshoz javítani!" : ""}</p>` : ""}</div>
     <div class="gbtns">${ctx.spot ? `<button type="button" id="gWorkAgain">🔁 Még egyszer${w.cost ? ` (⚡ ${w.cost})` : ""}</button>` : ""}<button type="button" id="gWorkClose">Kész</button></div>`);
   body.querySelector("#gWorkAgain")?.addEventListener("click", () => startWork(ctx));
   body.querySelector("#gWorkClose")?.addEventListener("click", closePanel);
@@ -622,6 +629,32 @@ export async function openHomeEditor() {
 }
 export async function placeFurniture(item, x, y) {
   try { await api("home/place", { item, x, y }); toast("A helyére került!"); return true; } catch (e) { toast(e.message, true); return false; }
+}
+
+/* ── Kovács: javítás és fejlesztés ── */
+export async function openForge() {
+  await loadState(); if (!S) return;
+  const gear = S.items.filter(r => DURABILITY[r.item]).sort((a, b) => a.item.localeCompare(b.item) || b.q - a.q);
+  const need = obj => Object.entries(obj).map(([it, n]) => `<span class="${have(it) >= n ? "" : "miss"}">${icon(it, 16)} ${n}× ${esc(ITEMS[it].name)} (${have(it)})</span>`).join(" ");
+  const rows = gear.map(r => {
+    const md = maxDur(r.item, r.q), wr = (S.gear || []).find(g => g.item === r.item && g.q === r.q)?.wear || 0, rc = repairCost(r.item, wr, r.q), U = UPGRADE[r.q];
+    const nq = r.q + 1;
+    return `<div class="merc"><div class="gname"><b>${icon(r.item, 22)} ${esc(ITEMS[r.item].name)} ${stars(r.q)}</b> <small>× ${r.qty}</small>
+      <small>🛠️ Tartósság: <b>${md - wr}/${md}</b></small><div class="gxp"><span style="width:${Math.round((md - wr) / md * 100)}%"></span></div>
+      ${rc ? `<small>Javítás: ${need({ [rc.mat]: rc.n })} + ${money(rc.fee)}</small>` : `<small class="okc">✅ Ép</small>`}
+      ${U && r.q < MAX_Q ? `<small>Fejlesztés → ${stars(nq)}: ${need(U.in)} + ${money(U.fee)} · tartósság ${maxDur(r.item, nq)}</small>` : r.q >= MAX_Q ? `<small>✨ A legerősebb fokozat.</small>` : ""}
+      <div class="gbtns" style="justify-content:flex-start">${rc ? `<button type="button" data-repair="${r.item}|${r.q}">🔧 Megjavíttatom</button>` : ""}${U && r.q < MAX_Q ? `<button type="button" data-up="${r.item}|${r.q}" ${rc ? "disabled title='Előbb javíttasd meg'" : ""}>✨ Fejlesztem</button>` : ""}</div></div></div>`;
+  }).join("");
+  const body = panel("⚒️ Javítás és fejlesztés", `<p class="gmuted">A fegyverek, a pajzs és a szerszámok használattal kopnak (harconként, munkánként 1 pont). Ha a tartósság elfogy, a darab végleg eltörik — addig hozd ide! A fejlesztéshez Erősítőkő kell (kőfejtő, kazamata 4. szinttől), a ★★★ fölé ametiszt és rubin is. Nálad: ${money(S.coins)}</p>
+    ${rows || '<p class="gmuted">Nincs nálad se fegyver, se szerszám.</p>'}`);
+  body.onclick = async e => {
+    const b = e.target.closest("button"); if (!b || b.disabled) return;
+    try {
+      if (b.dataset.repair) { const [item, q] = b.dataset.repair.split("|"); toast((await api("forge/repair", { item, q: +q })).msg); }
+      if (b.dataset.up) { const [item, q] = b.dataset.up.split("|"); if (!confirm("Biztosan fejleszted? Az anyagok elfogynak.")) return; toast((await api("forge/upgrade", { item, q: +q })).msg); }
+      openForge();
+    } catch (er) { toast(er.message, true); }
+  };
 }
 
 /* ── Lakhatás: ház vásárlása, fogadói szoba, alvás ── */
@@ -988,6 +1021,7 @@ export function runAction(action) {
   else if (action === "energy:give") openEnergyGive();
   else if (action === "farmmgr") openFarm();
   else if (action === "farmtower") openTower();
+  else if (action === "forge") openForge();
   else if (kind === "plot") plotAction(+arg);
   else if (action === "sleep") doSleep();
   else if (action === "home:buy") buyHome();
@@ -1007,7 +1041,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206p").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206p").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206q").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206q").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

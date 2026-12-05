@@ -11,7 +11,8 @@ import { requireLogin } from "../middleware/auth.js";
 import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, playerObj } from "../lib/game-town.js";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
-import "../lib/battle.js";   // harcmotor (a városi szerver WebSocketjén fut)
+import "../lib/battle.js";
+import { addWear } from "../lib/game-gear.js";   // harcmotor (a városi szerver WebSocketjén fut)
 import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL, BATTLE_ITEMS } from "../../public/js/game/combat-data.js";
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
@@ -19,7 +20,8 @@ import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
 import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD,
   STOCKED, WORKSHOPS, GATHERED, shopItems, STOCK_BASE, STOCK_LOW, STOCK_WANT, commissionFee, guildPay, commissionNeed,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor, WORKS, workYield, energyMax, ENERGY_PER_MIN, ENERGY_GIVE } from "../../public/js/game/craft-data.js";
+  JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor, WORKS, workYield, energyMax, ENERGY_PER_MIN, ENERGY_GIVE,
+  DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
 const START_KIT = { vaserc: 4, szen: 2, fa: 1, kamilla: 3, forrasviz: 1, uvegcse: 1 };
@@ -132,12 +134,14 @@ async function state(c, pl) {
   const { rows: [helper] } = await c.query(`SELECT name, sprite, hired_until, queue, busy_recipe, busy_until, made FROM game_helpers WHERE user_id = $1`, [pl.user_id]);
   const { rows: qrows } = await c.query(`SELECT quest, stage, data FROM game_quests WHERE user_id = $1`, [pl.user_id]);
   const quests = Object.fromEntries(qrows.map(q => [q.quest, { stage: q.stage, ...q.data }]));
+  await c.query(`DELETE FROM game_gear g WHERE g.user_id = $1 AND NOT EXISTS (SELECT 1 FROM game_items i WHERE i.user_id = g.user_id AND i.item = g.item AND i.q = g.q AND i.qty > 0)`, [pl.user_id]);
+  const { rows: gear } = await c.query(`SELECT item, q, wear FROM game_gear WHERE user_id = $1 AND wear > 0`, [pl.user_id]);
   const { rows: helperShelf } = await c.query(`SELECT autoshelf FROM game_helpers WHERE user_id = $1`, [pl.user_id]);
   if (helper) helper.autoshelf = helperShelf[0]?.autoshelf !== false;
   const { rows: jobs } = await c.query(`SELECT id, recipe, total, done, start_at, next_at, dest, status, note, made, earned, updated_at FROM game_jobs
     WHERE user_id = $1 AND (status = 'run' OR updated_at > now() - interval '24 hours') ORDER BY (status = 'run') DESC, id DESC LIMIT 12`, [pl.user_id]);
   return { coins: pl.coins, quests, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until,
-           home, shop: shop || null, helper: helper || null, homeBought: !!pl.home_bought, energy: energyNow(pl), innKeyUntil: pl.inn_key_until, vit: vitals(pl),
+           home, shop: shop || null, helper: helper || null, homeBought: !!pl.home_bought, energy: energyNow(pl), gear, innKeyUntil: pl.inn_key_until, vit: vitals(pl),
            farm: await farmView(c, pl), jobs,
            items, orders, ordersDone: done, gathered: cool.map(r => r.spot) };
 }
@@ -317,10 +321,12 @@ router.post("/work/start", handle(async (req, uid) => {
     const id = String(req.body.spot || ""), f = FARM_SPOTS[id], W = WORKS[id];
     if (!f || !W) throw err(400, "Itt nincs mit gyűjteni.");
     if (Math.abs(w.x - f.x) + Math.abs(w.y - f.y) > 1) throw err(400, "Menj közelebb.");
-    job = { item: id, stage: W.stage, toolItem: W.tool, skill: "farm", kind: "farm", cost: W.energy || 5 };
+    job = { item: W.item || id, stage: W.stage, toolItem: W.tool, need: !!W.need, mult: W.mult || 1, gem: !!W.rare, skill: W.skill || "farm", kind: "farm", cost: W.energy || 5 };
   } else throw err(400, "Mini-játékos gyűjtés csak Gyuri gazda tanyáján van.");
   return tx(uid, async (c, pl) => {
     let energy = null;
+    const { rows: [tq] } = job.toolItem ? await c.query(`SELECT q FROM game_items WHERE user_id = $1 AND item = $2 AND qty > 0 ORDER BY q DESC LIMIT 1`, [uid, job.toolItem]) : { rows: [] };
+    if (job.need && !tq) throw err(400, `Ehhez ${ITEMS[job.toolItem].name.toLowerCase()} kell a táskádba — szerszám nélkül csak a kazamatában lehet gyűjteni.`);
     if (job.kind === "farm") {
       const e = energyNow(pl);
       if (e.now < job.cost) throw err(400, `Elfogyott az energiád (⚡ ${e.now}/${e.max}). Percenként 1 pont visszajön — vagy igyál Gazdaerő-főzetet (Bájitalos).`);
@@ -332,9 +338,9 @@ router.post("/work/start", handle(async (req, uid) => {
                                WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, job.spot, job.cd]);
       if (!r.rowCount) throw err(400, job.kind === "deep" ? "Ezt nemrég kitermelted, még nem nőtt / gyűlt újra." : "Ezt nemrég szedted le, még nem nőtt újra.");
     }
-    const tool = job.toolItem && await hasItem(c, uid, job.toolItem);
+    const tool = !!tq;
     const token = crypto.randomBytes(12).toString("hex");
-    works.set(token, { uid, ...job, tool, L: lvl(pl, job.skill), t0: Date.now() });
+    works.set(token, { uid, ...job, tool, toolQ: tq?.q ?? null, L: lvl(pl, job.skill), t0: Date.now() });
     return { token, stage: job.stage, item: job.item, tool: job.toolItem || null, hasTool: !!tool, energy, cost: job.cost || 0, level: lvl(pl, job.skill), skill: job.skill };
   });
 }));
@@ -345,14 +351,20 @@ router.post("/work/finish", handle((req, uid) => {
   if (Date.now() - j.t0 < 2500) throw err(400, "Ez túl gyors volt.");
   const score = Math.max(0, Math.min(100, Math.round(Number(req.body.score) || 0)));
   return tx(uid, async (c, pl) => {
-    let item = j.item, n = workYield(j.L, score, j.tool);
-    if (j.rare) { if (n > 0 && crypto.randomInt(100) < 20 + j.L * 2 + Math.floor(score / 5)) n = 1; else { item = "csalan"; n = Math.max(1, Math.min(2, n)); } }
+    const item = j.item, n = workYield(j.L, score, j.tool) * (j.mult || 1);
     if (n > 0) await addItem(c, uid, item, 0, n);
+    // kőfejtő: kis eséllyel Erősítőkő (a jó ütés növeli)
+    const gem = j.gem && n > 0 && crypto.randomInt(1000) < 30 + score / 2 * 1;
+    if (gem) await addItem(c, uid, "erositoko", 0, 1);
+    // a használt szerszám kopik
+    let wear = null;
+    if (j.tool && j.toolQ != null) wear = await addWear(c, uid, j.toolItem, j.toolQ, 1);
     const col = XPCOL[j.skill], xp = j.kind === "farm" ? 3 + Math.round(score / 25) : 1 + Math.round(score / 50);
     await c.query(`UPDATE game_players SET ${col} = ${col} + $2 WHERE user_id = $1`, [uid, xp]); pl[col] = (pl[col] || 0) + xp;
     const st = await state(c, pl);
-    return { ...st, result: { item, n, xp, score, skill: j.skill, tool: j.tool ? j.toolItem : null },
-             msg: n ? `+${n} ${ITEMS[item].name} · ${SKILLS[j.skill].icon} +${xp} XP` : `Most nem jött össze… · +${xp} XP` };
+    const wearTxt = wear?.broke ? ` · 💥 Eltört a(z) ${ITEMS[j.toolItem].name.toLowerCase()}!` : wear && wear.left <= 5 ? ` · ⚠️ ${ITEMS[j.toolItem].name}: már csak ${wear.left}/${wear.max} — vidd a Kovácshoz!` : "";
+    return { ...st, result: { item, n, xp, score, skill: j.skill, tool: j.tool ? j.toolItem : null, gem, wear },
+             msg: (n ? `+${n} ${ITEMS[item].name} · ${SKILLS[j.skill].icon} +${xp} XP` : `Most nem jött össze… · +${xp} XP`) + (gem ? " · 💎 +1 Erősítőkő!" : "") + wearTxt };
   });
 }));
 /* Város (virág, bokor) és Mélykazamata: azonnali gyűjtés, visszanövési idővel (mini-játék csak a tanyán van) */
@@ -399,6 +411,43 @@ function gatherDeep(uid, w, x, y) {
 }
 
 router.post("/farm", handle(() => { throw err(400, "Frissítsd az oldalt (F5): a tanyán a gyűjtés mostantól mini-játék."); }));
+
+/* ── Kovács: javítás (a kopással arányos anyagért) és fejlesztés (Erősítőkő + ritka kövek) ── */
+const KOVACS = MAPS.kovacsmuhely.npcs[0];
+const atKovacs = uid => { const w = at(uid, "kovacsmuhely"); if (Math.abs(w.x - KOVACS.x) + Math.abs(w.y - KOVACS.y) > 3) throw err(400, "Menj oda a Kovácshoz."); };
+router.post("/forge/repair", handle((req, uid) => {
+  atKovacs(uid);
+  const item = String(req.body.item || ""), q = parseInt(req.body.q) || 0;
+  if (!DURABILITY[item]) throw err(400, "Ezt nem kell javítani.");
+  return tx(uid, async (c, pl) => {
+    const { rows: [g] } = await c.query(`SELECT wear FROM game_gear WHERE user_id = $1 AND item = $2 AND q = $3 FOR UPDATE`, [uid, item, q]);
+    const cost = repairCost(item, g?.wear || 0, q);
+    if (!cost) throw err(400, "Ez ép, nincs mit javítani.");
+    if (pl.coins < cost.fee) throw err(400, `A javítás díja ${moneyText(cost.fee)}.`);
+    await takeItem(c, uid, cost.mat, cost.n);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost.fee]); pl.coins -= cost.fee;
+    await c.query(`DELETE FROM game_gear WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q]);
+    return { ...(await state(c, pl)), msg: `🔧 A Kovács kikalapálta: ${ITEMS[item].name} újra ép (${maxDur(item, q)}/${maxDur(item, q)}). −${cost.n} ${ITEMS[cost.mat].name}, −${moneyText(cost.fee)}` };
+  });
+}));
+router.post("/forge/upgrade", handle((req, uid) => {
+  atKovacs(uid);
+  const item = String(req.body.item || ""), q = parseInt(req.body.q) || 0, U = UPGRADE[q];
+  if (!DURABILITY[item]) throw err(400, "Ezt nem lehet fejleszteni.");
+  if (!U || q >= MAX_Q) throw err(400, "Ezt már nem lehet tovább fejleszteni.");
+  return tx(uid, async (c, pl) => {
+    const { rows: [g] } = await c.query(`SELECT wear FROM game_gear WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q]);
+    if (g?.wear) throw err(400, "Előbb javíttasd meg — sérült darabot nem fejlesztek.");
+    if (pl.coins < U.fee) throw err(400, `A fejlesztés díja ${moneyText(U.fee)}.`);
+    const u = await c.query(`UPDATE game_items SET qty = qty - 1 WHERE user_id = $1 AND item = $2 AND q = $3 AND qty > 0`, [uid, item, q]);
+    if (!u.rowCount) throw err(400, "Nincs nálad ilyen.");
+    await c.query(`DELETE FROM game_items WHERE user_id = $1 AND qty <= 0`, [uid]);
+    for (const [it, n] of Object.entries(U.in)) await takeItem(c, uid, it, n);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, U.fee]); pl.coins -= U.fee;
+    await addItem(c, uid, item, q + 1, 1);
+    return { ...(await state(c, pl)), msg: `✨ Fejlesztve: ${ITEMS[item].name} ${q + 1 > 3 ? `★★★+${q - 2}` : "★".repeat(q + 1)} — erősebb és tartósabb!` };
+  });
+}));
 
 /* ── Energia leadása Gyuri gazdának: 40 pontból 1 Gazdaerő-főzet lesz a Bájitalosnál, érte 20 bronz jár ── */
 const GAZDA = MAPS.tanya.npcs.find(n => n.id === "gazda");

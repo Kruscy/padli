@@ -64,7 +64,7 @@ export const STATUS = {
 /* fegyverek és páncél a táskából (a legjobbat használja), a minőség (csillag) szorzóval */
 export const WEAPONS = { kard: 8, balta: 7, kalapacs: 6, csakany: 6, kes: 4, sarlo: 3 };
 export const ARMOR = { pajzs: 6 };
-export const qualityMult = q => [1, 1, 1.25, 1.5][q] || 1;
+export const qualityMult = q => [1, 1, 1.25, 1.5, 1.75, 2, 2.25][q] || 1;   // 4–6: fejlesztett (★★★+1…+3)
 
 /* Harci tárgyak a táskából */
 export const BATTLE_ITEMS = {

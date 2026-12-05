@@ -8,6 +8,7 @@ import { pool } from "../db.js";
 import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap } from "./game-town.js";
 import { MOBS, FENEVAD } from "../../public/js/game/town-map.js";
 import { ITEMS } from "../../public/js/game/craft-data.js";
+import { addWear } from "./game-gear.js";
 import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS, SPECIAL } from "../../public/js/game/combat-data.js";
 
 const ROUND_MS = 25e3, MAX_PARTY = 4;
@@ -431,6 +432,9 @@ async function finish(b, result, events) {
     const each = { xp: Math.round(xp / Math.sqrt(winners.length)), gold: Math.ceil(gold / winners.length) };
     for (const f of winners) rewards[f.uid] = { xp: each.xp, gold: each.gold, items: [] };
     for (const e of b.enemies) for (const [it, ch] of Object.entries(ENEMIES[e.kind].drops || {})) if (Math.random() < ch) rewards[pick(winners).uid].items.push(it);
+    // a Mélykazamata mélyén (4. szinttől) Erősítőkő is akadhat
+    const depth = +(/^melyseg(\d+)$/.exec(b.map)?.[1] || 0);
+    if (depth >= 4 && winners.length && Math.random() < 0.12 + 0.03 * (depth - 4)) rewards[pick(winners).uid].items.push("erositoko");
     if (!mob.quest) mobState.set(mob.id, { deadUntil: Date.now() + (mob.respawn || 90) * 1000 });
   } else if (!mob.quest) mobState.delete(mob.id);
   if (mob.quest) {   // küldetés: győzelem → trófea és a következő szakasz; vereség → a fenevad elmenekül egy időre
@@ -449,6 +453,7 @@ async function finish(b, result, events) {
   for (const f of members.filter(x => x.comp)) {   // társ: csak az életereje mentődik
     await pool.query(`UPDATE game_mercs SET hp = $3, mp = $4, hp_at = now() WHERE user_id = $1 AND merc = $2`, [f.owner, f.merc, Math.max(1, f.hp), f.mp]).catch(() => {});
   }
+  const gearMsgs = [];
   for (const f of members.filter(x => !x.comp)) {
     const r = rewards[f.uid];
     let hp = f.hp, coinsLost = 0;
@@ -464,6 +469,13 @@ async function finish(b, result, events) {
         [f.uid, Math.max(1, hp), f.mp, r?.xp || 0, r?.gold || 0, coinsLost]);
       for (const it of r?.items || []) await c.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1, $2, 0, 1)
         ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid, it]);
+      // a használt fegyver és pajzs kopik (harconként 1); ha eltörik, szólunk
+      for (const g of [f.weapon, f.armor]) {
+        if (!g) continue;
+        const w = await addWear(c, f.uid, g.item, g.q, 1);
+        if (w?.broke) gearMsgs.push([f.uid, `💥 Eltört a(z) ${ITEMS[g.item].name.toLowerCase()}! A Kovácsnál csináltathatsz újat.`]);
+        else if (w && w.left <= 5) gearMsgs.push([f.uid, `⚠️ ${ITEMS[g.item].name}: már csak ${w.left}/${w.max} tartósság — vidd a Kovácshoz javítani!`]);
+      }
       await c.query("COMMIT");
     } catch (e) { await c.query("ROLLBACK").catch(() => {}); console.error("[harc] jutalom:", e.message); } finally { c.release(); }
     const lvlUp = r && combatLevel(f.xpNow + r.xp) > f.lvl;
@@ -479,6 +491,7 @@ async function finish(b, result, events) {
     for (const [kind, n] of Object.entries(kills))
       await pool.query(`UPDATE game_bounties SET progress = LEAST(need, progress + $3) WHERE user_id = $1 AND status = 'accepted' AND target = $2 AND expires_at > now()`, [f.uid, kind, n]).catch(() => {});
   }
+  for (const [uid, text] of gearMsgs) setTimeout(() => sendToUser(uid, { t: "g:toast", text }), 2500);
   b.result = { outcome: result, rewards };
   logBattle(b, result, rewards);
   broadcast(b, [...events, { kind: "end", result }]);

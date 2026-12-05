@@ -35,7 +35,7 @@ export const DIALOGS = {
         { label: "Majd máskor.", next: "vissza" },
       ] },
       munka: { text: "Az udvaron mindent begyűjthetsz: a közös veteményesben krumplit, hagymát, paprikát, paradicsomot, búzát, répát; az almafáról almát, a tyúkólban tojást, a legelőn tejet, a méhkasból mézet, a kútból vizet, a gödörből homokot, az erdőszélen fát, a sövény mellett csalánt. Nem kell várnod, amíg újranő: az erőddel kell beosztanod. Minden munka energiába kerül, ami lassan visszajön, és minél jobb gazda vagy, annál több van belőle.", next: "munka1b" },
-      munka1b: { text: "A jó szerszám sokat számít: sarlóval aratni, ásóval ásni, vödörrel fejni, kosárba szedni, késsel lépet vágni, baltával fát vágni. Ha nálad van, többet hozol! Ha meg marad erőd, és nincs rá szükséged, add ide: Marika főzetet csinál belőle.", next: "munka2" },
+      munka1b: { text: "Lent, a birtok délkeleti szélén van a kőfejtő, az öreg tölgyes meg a homokbánya: ott csak csákánnyal, baltával, ásóval mész valamire, de kétszer annyit hozol, és a sziklák közt néha Erősítőkő is akad. A jó szerszám sokat számít: sarlóval aratni, ásóval ásni, vödörrel fejni, kosárba szedni, késsel lépet vágni, baltával fát vágni. Ha nálad van, többet hozol! Ha meg marad erőd, és nincs rá szükséged, add ide: Marika főzetet csinál belőle.", next: "munka2" },
       munka2: { text: "A munkapadnál a búzából lisztet őrölsz, a répából cukrot főzöl, és ha már jól megy, a marhát is felhizlalod húsnak. A homokot vidd a kovácsnak: üvegcsét fúj belőle. A piac és a bájitalbolt jól fizet érte, a céh meg még jobban, ha fogy a készlet!", next: "b" },
       berfold: { text: "A sövényen belül kiadok neked pár ágyást. Vetőmagot tőlem kapsz, olcsón: búzát, krumplit, kamillát, később levendulát, csipkebogyót, gombát is. Amit elvetsz, az pár perc alatt beérik — csak koppints rá, és learatod.", next: "berfold2" },
       berfold2: { text: "Ha már jól megy, felfogadhatod Ferit, a béresemet: ő magától arat és újravet, akkor is, ha a városban jársz. Aztán, ha nagyon belejössz, víztornyot is építhetünk, attól minden gyorsabban nő!", next: "b" },
@@ -140,6 +140,7 @@ export const DIALOGS = {
       b: { text: "Kovácsműhely. Itt készülnek a vödrök, a patkók, a szerszámok, meg minden, ami kemény. Na, mi lesz?", choices: [
         { label: "⚒️ Kovácsolok", action: "craft:kovacsmuhely" },
         { label: "🛒 Vásárolok / eladok", action: "shop:kovacsmuhely" },
+        { label: "🔧 Javítás és fejlesztés", action: "forge" },
         { label: "Hogyan kell?", next: "munka" },
         { label: "Csak bekukkantottam.", next: "pa" },
       ] },

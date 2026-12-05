@@ -89,6 +89,7 @@ export const ITEMS = {
   rubin:      { name: "Sárkányvér-rubin",  icon: "gem-red.png", value: 300 },
   ametiszt:   { name: "Árnyék-ametiszt",   icon: "gem-purple.png", value: 260 },
   tuztekercs: { name: "Tűztekercs",        icon: "scroll-fire.png", value: 180 },
+  erositoko:  { name: "Erősítőkő",         icon: "rock.png", filter: "hue-rotate(190deg) saturate(3) brightness(1.35)", value: 60 },
   kosar:      { name: "Fonott kosár",      icon: "bag.png", filter: "sepia(1) saturate(1.6) brightness(.95)", value: 10 },
   gazdaero:   { name: "Gazdaerő-főzet",    icon: "pot-milk.png", filter: "hue-rotate(70deg) saturate(2.2)", value: 30, energy: 20 },
   visszateres: { name: "Visszatérés-tekercs", icon: "scroll.png", filter: "hue-rotate(180deg) saturate(1.6)", value: 40, recall: true },
@@ -167,6 +168,9 @@ Object.assign(RECIPES, {
   konyvespolc:  { station: "asztalos", in: { deszka: 7, szog: 16 }, out: 1, stages: ["saw", "saw", "plane", "sand"], lvl: 4, xp: 18 },
   komod:        { station: "asztalos", in: { deszka: 8, szog: 16, kulcs: 2 }, out: 1, stages: ["saw", "saw", "plane", "plane", "sand"], lvl: 5, xp: 22 },
 });
+
+/* 12-05: sok lett az alapanyag → minden recept ~30%-kal több hozzávalót kér (1-ből 1 marad, 2 → 3, 3 → 4, 4 → 5, 8 → 10…) */
+for (const r of Object.values(RECIPES)) for (const k of Object.keys(r.in)) r.in[k] = Math.max(r.in[k], Math.round(r.in[k] * 1.3));
 
 /* Szakmák: melyik munkahely melyik szakma (tapasztalat, szint, segéd) */
 export const SKILLS = {
@@ -280,6 +284,10 @@ export const FARM_SPOTS = {
   tej:        { label: "🐄 Fejés",     x: 18, y: 6 },  mez:     { label: "🐝 Méhkas",   x: 14, y: 6 },
   forrasviz:  { label: "💧 Kút",       x: 6,  y: 10 }, homok:   { label: "🏖️ Homok",    x: 4,  y: 21 },
   fa:         { label: "🪓 Favágás",   x: 41, y: 11 }, csalan:  { label: "🌿 Csalán",   x: 17, y: 20 },
+  // Kőfejtő a birtok délkeleti szélén: csak a hozzá illő szerszámmal, de dupla hozammal (és az érceknél kis eséllyel Erősítőkő)
+  q_vas:   { label: "⛏️ Vasér",       x: 31, y: 23, item: "vaserc" }, q_szen: { label: "⛏️ Szénér",   x: 34, y: 23, item: "szen" },
+  q_rez:   { label: "⛏️ Rézér",       x: 37, y: 23, item: "rezerc" }, q_fa:   { label: "🌲 Öreg tölgyes", x: 40, y: 18, item: "fa" },
+  q_homok: { label: "🏖️ Homokbánya",  x: 28, y: 24, item: "homok" },
 };
 /* ── Gyűjtőmunkák (12-05): minden gyűjtés egy mini-játék; a pontszám és a szint adja a hozamot, a hozzá illő szerszám a táskádban +1-et ad.
    A tanyán nincs várakozás: energiába kerül (energy), ami percenként 1 ponttal töltődik vissza; a maximuma a Gazdálkodás szintjével nő.
@@ -296,7 +304,30 @@ export const WORKS = {
   mez: { stage: "smoke", tool: "kes", energy: 8 },        fa: { stage: "chopwood", tool: "balta", energy: 8 },
   vaserc: { stage: "mine", tool: "csakany" }, rezerc: { stage: "mine", tool: "csakany" }, szen: { stage: "mine", tool: "csakany" },
   ametiszt: { stage: "mine", tool: "csakany" },
+  // kőfejtő: kötelező szerszám (need), dupla hozam, saját szakma
+  q_vas: { item: "vaserc", stage: "mine", tool: "csakany", need: true, mult: 2, energy: 10, skill: "smith", rare: true },
+  q_szen: { item: "szen", stage: "mine", tool: "csakany", need: true, mult: 2, energy: 10, skill: "smith", rare: true },
+  q_rez: { item: "rezerc", stage: "mine", tool: "csakany", need: true, mult: 2, energy: 10, skill: "smith", rare: true },
+  q_fa: { item: "fa", stage: "chopwood", tool: "balta", need: true, mult: 2, energy: 10, skill: "wood" },
+  q_homok: { item: "homok", stage: "dig", tool: "aso", need: true, mult: 2, energy: 8, skill: "farm" },
 };
+/* ── Tartósság (12-05): a fegyver/szerszám használattal kopik (harconként, illetve munkánként 1); a Kovács anyagért megjavítja,
+   0-nál végleg eltörik. A jobb (és a fejlesztett) darab tovább bírja. ── */
+export const DURABILITY = { kard: 60, balta: 50, kalapacs: 50, csakany: 50, kes: 40, sarlo: 40, pajzs: 60, aso: 40, vodor: 50, kosar: 30, kapa: 40, locsolo: 50 };
+const QM = [1, 1, 1.25, 1.5, 1.75, 2, 2.25];
+export const maxDur = (item, q) => DURABILITY[item] ? Math.round(DURABILITY[item] * (QM[q] || 1)) : 0;
+/* javítás: a recept fő anyagából a kopással arányosan (legalább 1), plusz kopásponttonként 1 bronz */
+export function repairCost(item, wear, q) {
+  const r = RECIPES[item]; if (!r || !wear) return null;
+  const [mat, n] = Object.entries(r.in).sort((a, b) => b[1] - a[1])[0];
+  return { mat, n: Math.max(1, Math.ceil(wear / maxDur(item, q) * n)), fee: wear };
+}
+/* fejlesztés a Kovácsnál: ★ → ★★ → ★★★ → ★★★+1 … +3 (erősebb, tartósabb); Erősítőkő a kőfejtőből és a kazamata mélyéről */
+export const UPGRADE = {
+  1: { in: { erositoko: 1 }, fee: 30 }, 2: { in: { erositoko: 2 }, fee: 60 }, 3: { in: { erositoko: 3, ametiszt: 1 }, fee: 120 },
+  4: { in: { erositoko: 4, rubin: 1 }, fee: 200 }, 5: { in: { erositoko: 5, rubin: 1, ametiszt: 1 }, fee: 300 },
+};
+export const MAX_Q = 6;
 /* hozam: alap (1 + szint/3) ± a mini-játék (85+: +2, 60+: +1, 25 alatt: −1), a szerszám +1 */
 export const workYield = (L, score, tool) => {
   const base = 1 + Math.floor((L - 1) / 3);

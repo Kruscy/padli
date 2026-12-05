@@ -1,5 +1,5 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261206p";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261206p";
+import { buildDepth } from "./dungeon-gen.js?v=20261206q";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261206q";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -317,6 +317,10 @@ export const MOBS = {
   rc(3, 8, 3, 2, "w");                         // kacsaúsztató a kút mellett
   for (const [x, y] of [[4, 4], [7, 4], [3, 6], [21, 10], [40, 13], [20, 23], [30, 24], [39, 23], [22, 18]]) st(x, y, "t");
   for (const [x, y] of [[3, 20], [5, 22], [3, 23]]) st(x, y, "x");
+  // kőfejtő (délkelet): nagy sziklák az érceknél, öreg tölgyek, homokbánya
+  for (const [x, y] of [[31, 22], [34, 22], [37, 22], [32, 24], [36, 24]]) st(x, y, "x");
+  for (const [x, y] of [[40, 16], [41, 17], [39, 16]]) st(x, y, "t");
+  rc(27, 25, 3, 1, "p");
   const houses = [{ x: 24, y: 5, sprite: [0, 0, 64, 48], door: 1, name: "Gyuri gazda háza", id: "gazdahaz" },
                   { x: 9, y: 3, sprite: [48, 128, 48, 32], door: 1, name: "Tyúkól", id: "tyukol", nodoor: true }];
   const deco = [
