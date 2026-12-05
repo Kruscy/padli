@@ -1,10 +1,10 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor } from "./craft-data.js?v=20261206n";
-import { runStages } from "./minigames.js?v=20261206n";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS } from "./combat-data.js?v=20261206n";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206n";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE } from "./craft-data.js?v=20261206o";
+import { runStages } from "./minigames.js?v=20261206o";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS } from "./combat-data.js?v=20261206o";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206o";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -40,6 +40,7 @@ function hud() {
   if (!S) return;
   refreshProfileButton();
   $("gCoins").innerHTML = money(S.coins);
+  const en = $("gEnergy"); if (en && S.energy) { en.hidden = false; en.textContent = `⚡ ${S.energy.now}/${S.energy.max}`; en.title = "Energia a tanyai munkákhoz (percenként 1 pont töltődik)"; }
 }
 export async function loadState() { try { await api("state"); } catch (e) { /* nem engedélyezett vagy nincs kapcsolat */ } }
 export const myAvatar = () => S?.avatar || null;
@@ -87,6 +88,9 @@ export function itemInfo(id) {
   if (b?.mana) out.push(`🔷 Mana: a teljes manád ${Math.round(b.mana * 100)}%-át tölti vissza — harcban és harcon kívül is.`);
   if (b?.status) out.push(`${STATUS[b.status].emoji} Harcban: ${STATUS[b.status].name} ${b.turns} körig — ${STATUS_DESC[b.status] || ""}.`);
   if (it.food) out.push(`🍽️ Étel: ${it.food} percig jóllakott leszel, addig +20% tapasztalatot kapsz (csillagonként +25% idő).`);
+  if (it.energy) out.push(`⚡ +${it.energy} energia a tanyai munkákhoz (Gyuri gazda a kalandozók felesleges erejéből főzeti).`);
+  const toolFor = Object.entries(WORKS).filter(([, w]) => w.tool === id).map(([k]) => ITEMS[k].name);
+  if (toolFor.length) out.push(`🔧 Gyűjtőszerszám: ha nálad van, +1 termést ad — ${toolFor.join(", ")}.`);
   if (it.recall) out.push("📜 A Mélykazamatában, harcon kívül felolvasva egy pillanat alatt a bejárat elé visz.");
   if (FURNITURE[id]) out.push("🛋️ Bútor: a saját házadban elhelyezhető (Berendezés).");
   if (id === "locsolo") out.push("🌾 Ha nálad van, a bérföldön 20%-kal gyorsabban nő, amit elvetsz.");
@@ -98,7 +102,7 @@ export function itemInfo(id) {
   out.push(`💰 Érték: ${moneyText(it.value)}`);
   return out;
 }
-const usable = id => { const b = BATTLE_ITEMS[id]; return !!b && !ITEMS[id]?.food && !!(b.heal || b.mana); };
+const usable = id => { const b = BATTLE_ITEMS[id]; return !!ITEMS[id]?.energy || (!!b && !ITEMS[id]?.food && !!(b.heal || b.mana)); };
 export async function openBag(sel = null) {
   await loadState();
   if (!S) return toast("A táska még nem elérhető.", true);
@@ -330,9 +334,41 @@ export async function openOrders() {
 }
 
 /* ── Gyűjtés (virág, bokor a városban) ── */
-export async function gather(x, y) {
-  try { const j = await api("gather", { x, y }); toast(j.msg || "Begyűjtve"); }
-  catch (err) { toast(err.message, true); }
+export function gather(x, y) { return startWork({ x, y }); }
+/* Gyűjtőmunka: indítás (energia / visszanövés a szerveren) → mini-játék → hozam; „Még egyszer” ugyanott */
+const WORK_TITLE = { dig: "⛏️ Ásás", pick: "🧺 Szedés", reap: "🌾 Aratás", milk: "🐄 Fejés", eggs: "🥚 Tojásszedés", smoke: "🐝 Mézszüret", draw: "🪣 Vízhúzás", chopwood: "🪓 Favágás", mine: "⛏️ Bányászás" };
+async function startWork(ctx) {
+  if (busy) return;
+  let w;
+  try { w = await api("work/start", ctx); } catch (e) { return toast(e.message, true); }
+  busy = true;
+  const toolTxt = w.tool ? (w.hasTool ? `🔧 ${ITEMS[w.tool].name} nálad: +1 termés` : `💡 Egy ${ITEMS[w.tool].name.toLowerCase()} a táskádban +1 termést adna`) : "";
+  const box = panel(`${WORK_TITLE[w.stage] || "Gyűjtés"} · ${icon(w.item, 22)} ${esc(ITEMS[w.item].name)}`,
+    `<p class="gmuted">${w.energy ? `⚡ ${w.energy.now}/${w.energy.max} (−${w.cost}) · ` : ""}${SKILLS[w.skill]?.icon || ""} ${w.level}. szint${toolTxt ? ` · ${toolTxt}` : ""}</p><div id="gWorkMg"></div>`);
+  $("gpClose").hidden = true;
+  const mg = box.querySelector("#gWorkMg") || box; mg.classList?.add("mg");
+  let j;
+  try {
+    const [score] = await runStages(mg, {}, [w.stage]);
+    j = await api("work/finish", { token: w.token, score });
+  } catch (e) { busy = false; $("gpClose").hidden = false; toast(e.message, true); return closePanel(); }
+  busy = false; $("gpClose").hidden = false;
+  const r = j.result, en = S.energy;
+  const body = panel("Eredmény", `<div class="gresult">${r.n ? icon(r.item, 64) : ""}<h3>${r.n ? `${esc(ITEMS[r.item].name)} × ${r.n}` : "Most nem jött össze… 😅"}</h3>
+    <p>${r.score} pont · ${SKILLS[r.skill]?.icon || ""} +${r.xp} XP${r.tool ? ` · 🔧 ${esc(ITEMS[r.tool].name)} +1` : ""}${ctx.spot && en ? ` · ⚡ ${en.now}/${en.max}` : ""}</p></div>
+    <div class="gbtns">${ctx.spot ? `<button type="button" id="gWorkAgain">🔁 Még egyszer${w.cost ? ` (⚡ ${w.cost})` : ""}</button>` : ""}<button type="button" id="gWorkClose">Kész</button></div>`);
+  body.querySelector("#gWorkAgain")?.addEventListener("click", () => startWork(ctx));
+  body.querySelector("#gWorkClose")?.addEventListener("click", closePanel);
+}
+/* Gyuri gazda: a felesleges energia leadása (Gazdaerő-főzet lesz belőle a Bájitalosnál) */
+async function openEnergyGive() {
+  await loadState(); if (!S) return;
+  const e = S.energy || { now: 0, max: 0 }, can = Math.floor(e.now / ENERGY_GIVE.per);
+  const body = panel("⚡ Energia Gyuri gazdának", `<p>„Ha ma már nem bírsz többet, add ide az erődet! Marika ${ENERGY_GIVE.per} pontból egy Gazdaerő-főzetet főz, a Bájitalos árulja — aki sokat dolgozik, megveszi. Egy főzet ${ITEMS.gazdaero.energy} pontot ad vissza.”</p>
+    <p class="gmuted">Most: ⚡ ${e.now}/${e.max} · főzetenként ${money(ENERGY_GIVE.pay)} jár neked, és a Bájitalos beszállítói között is ott leszel.</p>
+    <div class="gbtns">${[1, 2, 5].filter(n => n <= can).map(n => `<button type="button" data-give="${n}">${n} főzet (−${n * ENERGY_GIVE.per} ⚡)</button>`).join("")}${can > 5 ? `<button type="button" data-give="${can}">Mind: ${can} (−${can * ENERGY_GIVE.per} ⚡)</button>` : ""}</div>
+    ${can ? "" : `<p class="gmuted">Ehhez legalább ${ENERGY_GIVE.per} energia kell.</p>`}`);
+  body.onclick = async ev => { const b = ev.target.closest("button[data-give]"); if (!b) return; try { const j = await api("energy/give", { n: +b.dataset.give }); toast(j.msg); openEnergyGive(); } catch (er) { toast(er.message, true); } };
 }
 
 /* ── Karakterkészítő és Borbély ──
@@ -944,7 +980,8 @@ export function runAction(action) {
   else if (action === "home:edit") openHomeEditor();
   else if (kind === "shop") openShop(arg);
   else if (kind === "craft") openCraft(arg);
-  else if (kind === "farm") api("farm", { spot: arg }).then(j => toast(j.msg)).catch(e => toast(e.message, true));
+  else if (kind === "farm") startWork({ spot: arg });
+  else if (action === "energy:give") openEnergyGive();
   else if (action === "farmmgr") openFarm();
   else if (action === "farmtower") openTower();
   else if (kind === "plot") plotAction(+arg);
@@ -966,7 +1003,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206n").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206n").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206o").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206o").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

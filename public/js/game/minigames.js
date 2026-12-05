@@ -1,6 +1,6 @@
 /* ── Mini-játékok a készítéshez: mindegyik 0–100 pontot ad, ebből lesz a minőség (craft-data.js qualityOf) ──
    Telefonon a nagy gombbal, gépen szóközzel is játszható. A szerver ellenőrzi az eltelt időt is. */
-import { ITEMS, STAGE_NAMES } from "./craft-data.js?v=20261206n";
+import { ITEMS, STAGE_NAMES } from "./craft-data.js?v=20261206o";
 
 const HELP = {
   heat: "Tartsd a vasat a zöld sávban! Nyomkodd a fújtatót, de ne hevítsd túl.",
@@ -21,6 +21,16 @@ const HELP = {
   sneak: "Lopakodj! Tartsd a lépteid zaját a zöld sávban: ha túl hangos vagy, megneszel.",
   trap: "Állítsd élesre a csapdát, amikor a szerkezet a jelölt sávba ér!",
   strike: "Most! Sújts le, amikor a jel a zöld sávban van! 5 csapás.",
+  // gyűjtőmunkák (12-05)
+  dig: "Áss! Nyomkodd a gombot, amíg a gödör a zöld sávba ér — túl mélyre ne áss!",
+  pick: "Szedd le, amikor a jel a zöld sávban van! 5 szem/termés.",
+  reap: "Arass ütemesen: suhints felváltva jobbra-balra, egyenletesen!",
+  milk: "Fejj! Felváltva a két kézzel, nyugodt, egyenletes ütemben.",
+  eggs: "Óvatosan nyúlj be a tyúk alá: akkor vedd ki a tojást, amikor a jel a sávba ér!",
+  smoke: "Tartsd a füstöt a zöld sávban: ha kevés, a méhek csípnek, ha sok, elszállnak. A sáv lassan vándorol.",
+  draw: "Húzd fel a vödröt egyenletes erővel: tartsd a kötelet a zöld sávban!",
+  chopwood: "Vágd a fát! Csapj le, amikor a jel a zöld sávban van — 5 csapás.",
+  mine: "Bányássz! Üss a csákánnyal, amikor a jel a zöld sávban van — 5 ütés.",
 };
 const BTN = { strike: "⚔️ Csapás", heat: "🔥 Fújtató", hammer: "🔨 Ütés", quench: "💧 Bele!", grind: "🥣 Őrlés", dry: "✋ Most!", distill: "🔥 Láng",
   fry: "🔥 Láng", cook: "🔥 Láng", bake: "🧤 Kiveszem!", plane: "🪵 Tolás", sand: "🧽 Csiszolás" };
@@ -84,16 +94,16 @@ async function holdGame(area, ctl, { dur, decay, push, zone, drift, label, color
 }
 
 /* ütés a mozgó jelzővel */
-async function hammerGame(area, ctl) {
+async function hammerGame(area, ctl, label = BTN.hammer, icons = ["✨", "👍", "💥"]) {
   const B = bar(area); const hits = h("div", "mg-hits"); area.appendChild(hits);
   let pos = 0, scores = [], center = 35 + Math.random() * 30, period = 1300, t0 = performance.now();
   B.zone(center - 7, center + 7);
   let done = false;
-  const off = bigButton(ctl, BTN.hammer, () => {
+  const off = bigButton(ctl, label, () => {
     if (done) return;
     const s = Math.max(0, Math.round(100 - Math.abs(pos - center) * 5));
     scores.push(s);
-    hits.textContent = scores.map(x => x >= 80 ? "✨" : x >= 50 ? "👍" : "💥").join(" ");
+    hits.textContent = scores.map(x => x >= 80 ? icons[0] : x >= 50 ? icons[1] : icons[2]).join(" ");
     area.classList.remove("mg-flash"); void area.offsetWidth; area.classList.add("mg-flash");
     if (scores.length >= 5) done = true;
     else { center = 25 + Math.random() * 50; B.zone(center - 7, center + 7); period *= 0.92; }
@@ -252,6 +262,15 @@ export async function runStages(root, recipe, stages) {
     else if (st === "strike") s = await hammerGame(area, ctl);
     else if (st === "knead") s = await alternateGame(area, ctl, ["👊 Bal", "👊 Jobb"]);
     else if (st === "saw") s = await alternateGame(area, ctl, ["⬅️ Húz", "➡️ Tol"]);
+    else if (st === "dig") s = await grindGame(area, ctl, "⛏️ Ásás", "#92400e");
+    else if (st === "pick") s = await hammerGame(area, ctl, "🧺 Szedd!", ["🍎", "👌", "🍂"]);
+    else if (st === "reap") s = await alternateGame(area, ctl, ["🌾 Suhint", "🌾 Vissza"]);
+    else if (st === "milk") s = await alternateGame(area, ctl, ["🤚 Bal", "🤚 Jobb"], 14);
+    else if (st === "eggs") s = await timingGame(area, ctl, { dur: 3800, color: v => `hsl(${40 - v * 0.2}, 70%, ${85 - v * 0.4}%)`, label: "🥚 Most!" });
+    else if (st === "smoke") s = await holdGame(area, ctl, { dur: 6500, decay: 18, push: 8, zone: [38, 56], drift: 10, label: "💨 Füst", color: () => "#a8a29e" });
+    else if (st === "draw") s = await holdGame(area, ctl, { dur: 6000, decay: 20, push: 9, zone: [50, 70], drift: 6, label: "🪣 Húzás", color: () => "#2563eb" });
+    else if (st === "chopwood") s = await hammerGame(area, ctl, "🪓 Csapás", ["🪵", "👍", "💥"]);
+    else if (st === "mine") s = await hammerGame(area, ctl, "⛏️ Ütés", ["💎", "👍", "💥"]);
     scores.push(s);
     ctl.innerHTML = "";
     area.appendChild(h("div", "mg-score", `${s >= 85 ? "Tökéletes!" : s >= 60 ? "Szép munka!" : s >= 25 ? "Megjárja." : "Ez nem sikerült..."} <b>${s}</b> pont`));

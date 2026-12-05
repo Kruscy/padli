@@ -19,7 +19,7 @@ import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
 import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD,
   STOCKED, WORKSHOPS, GATHERED, shopItems, STOCK_BASE, STOCK_LOW, STOCK_WANT, commissionFee, guildPay, commissionNeed,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor } from "../../public/js/game/craft-data.js";
+  JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor, WORKS, workYield, energyMax, ENERGY_PER_MIN, ENERGY_GIVE } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
 const START_KIT = { vaserc: 4, szen: 2, fa: 1, kamilla: 3, forrasviz: 1, uvegcse: 1 };
@@ -137,7 +137,7 @@ async function state(c, pl) {
   const { rows: jobs } = await c.query(`SELECT id, recipe, total, done, start_at, next_at, dest, status, note, made, earned, updated_at FROM game_jobs
     WHERE user_id = $1 AND (status = 'run' OR updated_at > now() - interval '24 hours') ORDER BY (status = 'run') DESC, id DESC LIMIT 12`, [pl.user_id]);
   return { coins: pl.coins, quests, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until,
-           home, shop: shop || null, helper: helper || null, homeBought: !!pl.home_bought, innKeyUntil: pl.inn_key_until, vit: vitals(pl),
+           home, shop: shop || null, helper: helper || null, homeBought: !!pl.home_bought, energy: energyNow(pl), innKeyUntil: pl.inn_key_until, vit: vitals(pl),
            farm: await farmView(c, pl), jobs,
            items, orders, ordersDone: done, gathered: cool.map(r => r.spot) };
 }
@@ -292,67 +292,104 @@ router.post("/commission", handle((req, uid) => {
   });
 }));
 
-router.post("/gather", handle((req, uid) => {
-  const x = parseInt(req.body.x), y = parseInt(req.body.y);
-  const w0 = at(uid);
-  if (w0.map.startsWith("melyseg")) return gatherDeep(uid, w0, x, y);
-  const w = at(uid, "town");
-  if (Math.abs(w.x - x) + Math.abs(w.y - y) > 1) throw err(400, "Menj közelebb.");
-  const item = GATHER[MAPS.town.grid[y]?.[x]];
-  if (!item) throw err(400, "Itt nincs mit szedni.");
-  const spot = `${x},${y}`;
-  return tx(uid, async (c, pl) => {
-    const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now())
-                             ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
-                             WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, spot, GATHER_COOLDOWN_MIN]);
-    if (!r.rowCount) throw err(400, "Ezt nemrég szedted le, még nem nőtt újra.");
-    const n = 1 + crypto.randomInt(2);
-    await addItem(c, uid, item, 0, n);
-    return { ...(await state(c, pl)), msg: `+${n} ${ITEMS[item].name}` };
-  });
-}));
-
-/* Tanya: gyűjtés a gazda udvarán (Gazdálkodás); a hozam a szakma szintjével nő */
-router.post("/farm", handle((req, uid) => {
-  const id = String(req.body.spot || ""), f = FARM_SPOTS[id];
-  if (!f) throw err(400, "Itt nincs mit gyűjteni.");
-  const w = at(uid, "tanya");
-  if (Math.abs(w.x - f.x) + Math.abs(w.y - f.y) > 1) throw err(400, "Menj közelebb.");
-  return tx(uid, async (c, pl) => {
-    const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now())
-                             ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
-                             WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, `tanya:${id}`, GATHER_COOLDOWN_MIN]);
-    if (!r.rowCount) throw err(400, "Ezt nemrég gyűjtötted be, még nincs újra mit.");
-    const L = levelOf(pl.farm_xp || 0), n = 1 + crypto.randomInt(2) + Math.floor((L - 1) / 3), xp = 4;
-    await addItem(c, uid, id, 0, n);
-    await c.query(`UPDATE game_players SET farm_xp = farm_xp + $2 WHERE user_id = $1`, [uid, xp]);
-    pl.farm_xp = (pl.farm_xp || 0) + xp;
-    return { ...(await state(c, pl)), msg: `+${n} ${ITEMS[id].name} · 🌾 +${xp} XP` };
-  });
-}));
-
-/* Gyűjtés a Mélykazamatában: a hozam a szakma szintjétől függ (a kovács több ércet, az alkimista több növényt talál) */
+/* ── Gyűjtőmunkák (12-05): minden gyűjtés mini-játék (a böngészőben), a szerver az indításkor ellenőriz és levon (energia / visszanövés),
+   a befejezéskor a 0–100 pontból és a szintből számolja a hozamot; a hozzá illő szerszám a táskában +1.
+   Tanya: energia (percenként 1 pont töltődik, max a Gazdálkodás szintjével nő) — nincs 15 perces várakozás.
+   Város (virág, bokor): 15 perc visszanövés; Mélykazamata: 20 perc. ── */
 const DEEP_COOLDOWN_MIN = 20;
-function gatherDeep(uid, w, x, y) {
-  const node = MAPS[w.map]?.node?.(x, y);
-  if (!node) throw err(400, "Itt nincs mit gyűjteni.");
-  if (Math.abs(w.x - x) + Math.abs(w.y - y) > 1) throw err(400, "Menj közelebb.");
-  const def = NODES[node.type], spot = `${w.map}:${x},${y}`;
-  return tx(uid, async (c, pl) => {
-    const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now())
-                             ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
-                             WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, spot, DEEP_COOLDOWN_MIN]);
-    if (!r.rowCount) throw err(400, "Ezt nemrég kitermelted, még nem nőtt / gyűlt újra.");
-    const L = lvl(pl, def.skill);
-    let item = def.item, n = 1 + Math.floor(L / 3) + crypto.randomInt(2);
-    if (def.rare) { if (crypto.randomInt(100) < 25 + L * 2) n = 1; else { item = "csalan"; n = 1 + crypto.randomInt(2); } }
-    await addItem(c, uid, item, 0, n);
-    const xpCol = XPCOL[def.skill];
-    await c.query(`UPDATE game_players SET ${xpCol} = ${xpCol} + 1 WHERE user_id = $1`, [uid]);   // egy kis szakmai tapasztalat is
-    pl[xpCol] += 1;
-    return { ...(await state(c, pl)), msg: `+${n} ${ITEMS[item].name}${L >= 3 ? ` (${SKILLS[def.skill].name} ${L}. szint)` : ""}` };
-  });
+const works = new Map();   // token → { uid, item, stage, tool, skill, kind, t0, rare }
+setInterval(() => { const old = Date.now() - 5 * 60e3; for (const [k, v] of works) if (v.t0 < old) works.delete(k); }, 60e3).unref();
+function energyNow(pl) {
+  const max = energyMax(levelOf(pl.farm_xp || 0));
+  if (pl.energy == null) return { now: max, max };
+  const mins = pl.energy_at ? (Date.now() - new Date(pl.energy_at)) / 60e3 : 0;
+  return { now: Math.min(max, Math.floor(pl.energy + mins * ENERGY_PER_MIN)), max };
 }
+async function setEnergy(c, pl, v) {
+  await c.query(`UPDATE game_players SET energy = $2, energy_at = now() WHERE user_id = $1`, [pl.user_id, v]);
+  pl.energy = v; pl.energy_at = new Date();
+}
+const WORK_SKILL = { kamilla: "alch", csipkebogyo: "alch" };
+router.post("/work/start", handle(async (req, uid) => {
+  const w = at(uid);
+  let job;
+  if (w.map === "tanya") {
+    const id = String(req.body.spot || ""), f = FARM_SPOTS[id], W = WORKS[id];
+    if (!f || !W) throw err(400, "Itt nincs mit gyűjteni.");
+    if (Math.abs(w.x - f.x) + Math.abs(w.y - f.y) > 1) throw err(400, "Menj közelebb.");
+    job = { item: id, stage: W.stage, toolItem: W.tool, skill: "farm", kind: "farm", cost: W.energy || 5 };
+  } else {
+    const x = parseInt(req.body.x), y = parseInt(req.body.y);
+    if (Math.abs(w.x - x) + Math.abs(w.y - y) > 1) throw err(400, "Menj közelebb.");
+    if (w.map.startsWith("melyseg")) {
+      const node = MAPS[w.map]?.node?.(x, y);
+      if (!node) throw err(400, "Itt nincs mit gyűjteni.");
+      const def = NODES[node.type];
+      job = { item: def.item, stage: WORKS[def.item]?.stage || "pick", toolItem: WORKS[def.item]?.tool, skill: def.skill, kind: "deep", rare: !!def.rare, spot: `${w.map}:${x},${y}`, cd: DEEP_COOLDOWN_MIN };
+    } else if (w.map === "town") {
+      const item = GATHER[MAPS.town.grid[y]?.[x]];
+      if (!item) throw err(400, "Itt nincs mit szedni.");
+      job = { item, stage: WORKS[item].stage, toolItem: WORKS[item].tool, skill: WORK_SKILL[item] || "alch", kind: "town", spot: `${x},${y}`, cd: GATHER_COOLDOWN_MIN };
+    } else throw err(400, "Itt nincs mit gyűjteni.");
+  }
+  return tx(uid, async (c, pl) => {
+    let energy = null;
+    if (job.kind === "farm") {
+      const e = energyNow(pl);
+      if (e.now < job.cost) throw err(400, `Elfogyott az energiád (⚡ ${e.now}/${e.max}). Percenként 1 pont visszajön — vagy igyál Gazdaerő-főzetet (Bájitalos).`);
+      await setEnergy(c, pl, e.now - job.cost);
+      energy = { now: e.now - job.cost, max: e.max };
+    } else {
+      const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now())
+                               ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
+                               WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, job.spot, job.cd]);
+      if (!r.rowCount) throw err(400, job.kind === "deep" ? "Ezt nemrég kitermelted, még nem nőtt / gyűlt újra." : "Ezt nemrég szedted le, még nem nőtt újra.");
+    }
+    const tool = job.toolItem && await hasItem(c, uid, job.toolItem);
+    const token = crypto.randomBytes(12).toString("hex");
+    works.set(token, { uid, ...job, tool, L: lvl(pl, job.skill), t0: Date.now() });
+    return { token, stage: job.stage, item: job.item, tool: job.toolItem || null, hasTool: !!tool, energy, cost: job.cost || 0, level: lvl(pl, job.skill), skill: job.skill };
+  });
+}));
+router.post("/work/finish", handle((req, uid) => {
+  const j = works.get(String(req.body.token || ""));
+  if (!j || j.uid !== uid) throw err(400, "Ez a munka már lezárult.");
+  works.delete(req.body.token);
+  if (Date.now() - j.t0 < 2500) throw err(400, "Ez túl gyors volt.");
+  const score = Math.max(0, Math.min(100, Math.round(Number(req.body.score) || 0)));
+  return tx(uid, async (c, pl) => {
+    let item = j.item, n = workYield(j.L, score, j.tool);
+    if (j.rare) { if (n > 0 && crypto.randomInt(100) < 20 + j.L * 2 + Math.floor(score / 5)) n = 1; else { item = "csalan"; n = Math.max(1, Math.min(2, n)); } }
+    if (n > 0) await addItem(c, uid, item, 0, n);
+    const col = XPCOL[j.skill], xp = j.kind === "farm" ? 3 + Math.round(score / 25) : 1 + Math.round(score / 50);
+    await c.query(`UPDATE game_players SET ${col} = ${col} + $2 WHERE user_id = $1`, [uid, xp]); pl[col] = (pl[col] || 0) + xp;
+    const st = await state(c, pl);
+    return { ...st, result: { item, n, xp, score, skill: j.skill, tool: j.tool ? j.toolItem : null },
+             msg: n ? `+${n} ${ITEMS[item].name} · ${SKILLS[j.skill].icon} +${xp} XP` : `Most nem jött össze… · +${xp} XP` };
+  });
+}));
+/* régi, mini-játék nélküli gyűjtés: egy frissítés után már nem hívja a böngésző */
+router.post("/gather", handle(() => { throw err(400, "Frissítsd az oldalt (F5): a gyűjtés mostantól mini-játék."); }));
+router.post("/farm", handle(() => { throw err(400, "Frissítsd az oldalt (F5): a gyűjtés mostantól mini-játék."); }));
+
+/* ── Energia leadása Gyuri gazdának: 40 pontból 1 Gazdaerő-főzet lesz a Bájitalosnál, érte 20 bronz jár ── */
+const GAZDA = MAPS.tanya.npcs.find(n => n.id === "gazda");
+router.post("/energy/give", handle((req, uid) => {
+  const w = at(uid, "tanya");
+  if (Math.abs(w.x - GAZDA.x) + Math.abs(w.y - GAZDA.y) > 3) throw err(400, "Menj oda Gyuri gazdához.");
+  const want = Math.max(1, Math.min(50, parseInt(req.body.n) || 1));
+  return tx(uid, async (c, pl) => {
+    const e = energyNow(pl), n = Math.min(want, Math.floor(e.now / ENERGY_GIVE.per));
+    if (n < 1) throw err(400, `Egy főzethez ${ENERGY_GIVE.per} energia kell (most ⚡ ${e.now}).`);
+    await setEnergy(c, pl, e.now - n * ENERGY_GIVE.per);
+    await npcDaily(c);
+    await stockAdd(c, "bajitalbolt", ENERGY_GIVE.item, n);
+    const pay = n * ENERGY_GIVE.pay;
+    await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, pay]); pl.coins += pay;
+    await contrib(c, "bajitalbolt", uid, n, pay);
+    return { ...(await state(c, pl)), msg: `⚡ −${n * ENERGY_GIVE.per} energia → ${n} Gazdaerő-főzet a Bájitalosnak · +${moneyText(pay)}` };
+  });
+}));
 
 /* Pihenés a kazamata pihenőhelyén: teljes gyógyulás neked és a társaidnak (5 percenként) */
 const restAt = new Map();
@@ -1282,6 +1319,14 @@ async function helperOutput(c, uid, h, item, q, n) {
 /* ── Bájitalok bárhol (harcon kívül is): gyógyítás, mana ── */
 router.post("/use", handle((req, uid) => {
   const item = String(req.body.item || ""), bi = BATTLE_ITEMS[item];
+  if (ITEMS[item]?.energy) return tx(uid, async (c, pl) => {
+    const e = energyNow(pl);
+    if (e.now >= e.max) throw err(400, "Tele vagy energiával, kár lenne elpazarolni.");
+    await takeItem(c, uid, item, 1);
+    const v = Math.min(e.max, e.now + ITEMS[item].energy);
+    await setEnergy(c, pl, v);
+    return { ...(await state(c, pl)), msg: `${ITEMS[item].name}: ⚡ +${v - e.now} energia (${v}/${e.max})` };
+  });
   if (!bi || ITEMS[item]?.food) throw err(400, "Ezt nem lehet így használni.");
   if (!bi.heal && !bi.mana) throw err(400, "Ez a főzet csak harc közben hat (a harci menü „Tárgy” gombjával).");
   if (playerObj(uid)?.inBattle) throw err(400, "Harc közben a harci menüből használd.");
