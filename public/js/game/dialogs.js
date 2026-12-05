@@ -28,10 +28,15 @@ export const DIALOGS = {
       a: { text: "Csitt! ...Ó, bocsánat, azt hittem, megint a fordítók zajonganak. Üdv a Könyvtárban, {nev}!", next: "b" },
       b: { text: "Itt őrzöm a város összes történetét. Segítenél rendet tenni?", choices: [
         { label: "Milyen munka van itt?", next: "munka" },
+        { label: "📜 Írnál nekem visszatérés-tekercset?", next: "tekercs" },
         { label: "Majd visszajövök.", next: "vissza" },
       ] },
       munka: { text: "Manga-kvíz! Mutatok egy borítót vagy egy idézetet, te pedig kitalálod, melyik műből van. Minél többet olvastál az oldalon, annál könnyebb.", next: "hamar" },
       hamar: { text: soon, next: null },
+      tekercs: { text: "A régi kazamata-térképekből kimásoltam egy igét: aki felolvassa, egy szempillantás alatt a bejárat előtt találja magát. Hozz levendulapárlatot a tintához és szárított kamillát a pecséthez, és egy kis díjért megírom.", choices: [
+        { label: "📜 Mutasd!", action: "scroll" },
+        { label: "Majd később.", next: "vissza" },
+      ] },
       vissza: { text: "Várlak. A könyvek nem szaladnak el. Általában.", next: null },
     },
   },

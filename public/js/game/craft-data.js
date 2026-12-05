@@ -86,6 +86,7 @@ export const ITEMS = {
   rubin:      { name: "Sárkányvér-rubin",  icon: "gem-red.png", value: 300 },
   ametiszt:   { name: "Árnyék-ametiszt",   icon: "gem-purple.png", value: 260 },
   tuztekercs: { name: "Tűztekercs",        icon: "scroll-fire.png", value: 180 },
+  visszateres: { name: "Visszatérés-tekercs", icon: "scroll.png", filter: "hue-rotate(180deg) saturate(1.6)", value: 40, recall: true },
   aranykehely:{ name: "Aranykehely",       icon: "cup-gold.png", value: 500 },
   szobor:     { name: "Rejtélyes szobor",  icon: "f-statue.png", value: 650 },
 };
@@ -282,3 +283,6 @@ export const commissionFee = item => Math.max(2, Math.round(ITEMS[item].value * 
 export const guildPay = (shopId, item) => Math.max(2, Math.round(buyPrice(shopId, item) * 0.9));
 /* B adagot kapsz; ehhez B + ceil(0,15·B) adag anyag kell */
 export const commissionNeed = B => B + Math.ceil(B * COMMISSION_TAX);
+
+/* Visszatérés-tekercs: a Könyvtáros írja meg (alapanyag + díj); a kazamatából egy pillanat alatt a bejárat elé visz */
+export const SCROLL_RECIPE = { item: "visszateres", in: { levendulaparlat: 1, szaritott_kamilla: 1 }, fee: 20 };

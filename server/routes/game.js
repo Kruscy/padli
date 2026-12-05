@@ -8,7 +8,7 @@ import crypto from "crypto";
 import fs from "fs";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
-import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks } from "../lib/game-town.js";
+import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, playerObj } from "../lib/game-town.js";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";   // harcmotor (a városi szerver WebSocketjén fut)
@@ -16,7 +16,7 @@ import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, 
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD,
+import { SCROLL_RECIPE, ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD,
   STOCKED, WORKSHOPS, GATHERED, shopItems, STOCK_BASE, STOCK_LOW, STOCK_WANT, commissionFee, guildPay, commissionNeed } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
@@ -717,6 +717,31 @@ router.post("/avatar/request", handle(async (req, uid) => {
 }));
 
 /* ── Evés: jóllakottan +20% tapasztalat (az étel értékétől függő ideig, legfeljebb 3 óra) ── */
+/* Visszatérés-tekercs: megíratás a Könyvtárosnál, használat a kazamatában */
+router.post("/scroll/make", handle((req, uid) => {
+  at(uid, "konyvtar");
+  const n = Math.max(1, Math.min(10, parseInt(req.body.n) || 1));
+  return tx(uid, async (c, pl) => {
+    if (pl.coins < SCROLL_RECIPE.fee * n) throw err(400, `A Könyvtáros díja ${moneyText(SCROLL_RECIPE.fee * n)}.`);
+    for (const [it, k] of Object.entries(SCROLL_RECIPE.in)) await takeItem(c, uid, it, k * n);
+    await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, SCROLL_RECIPE.fee * n]);
+    pl.coins -= SCROLL_RECIPE.fee * n;
+    await addItem(c, uid, SCROLL_RECIPE.item, 0, n);
+    return { ...(await state(c, pl)), msg: `📜 A Könyvtáros megírta: ${n} Visszatérés-tekercs.` };
+  });
+}));
+router.post("/recall", handle(async (req, uid) => {
+  const w = wherePlayer(uid);
+  if (!w) throw err(409, "Előbb lépj be a városba.");
+  if (!w.map.startsWith("melyseg")) throw err(400, "A tekercs csak a kazamatában működik.");
+  if (playerObj(uid)?.inBattle) throw err(400, "Harc közben nem tudod elolvasni a tekercset!");
+  const r = await tx(uid, async (c, pl) => { await takeItem(c, uid, "visszateres", 1); return state(c, pl); });
+  if (!(await teleport(uid, "town", 43, 5, "down"))) {   // közben harcba keveredett: visszakapja
+    await tx(uid, c => addItem(c, uid, "visszateres", 0, 1));
+    throw err(400, "Harc közben nem tudod elolvasni a tekercset!");
+  }
+  return { ...r, msg: "📜 A tekercs fénybe borul… és már a Mélykazamata bejárata előtt állsz." };
+}));
 router.post("/eat", handle((req, uid) => {
   const item = String(req.body.item || ""), it = ITEMS[item];
   if (!it?.food) throw err(400, "Ez nem étel.");

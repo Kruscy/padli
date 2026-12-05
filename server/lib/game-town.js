@@ -154,6 +154,22 @@ export function setLook(userId, sprite) {
 }
 /* A REST-műveletek (bolt, készítés, gyűjtés) ehhez ellenőrzik, hol áll a játékos */
 /* a harcmotornak: üzenet egy játékosnak / egy helyszínen állóknak, harci állapot */
+/* Átvitel egy másik helyszínre (pl. visszatérés-tekercs): ugyanúgy, mintha ajtón lépett volna át */
+export async function teleport(userId, map, x, y, dir = "down") {
+  for (const [ws, p] of players) {
+    if (p.id !== userId) continue;
+    if (p.inBattle) return false;
+    const fromMap = p.map;
+    toMap(p.map, { t: "g:leave", id: p.id }, ws);
+    dirty.delete(p);
+    Object.assign(p, { map, x, y, dir });
+    send(ws, { t: "g:room", map: p.map, you: pub(p), players: inMap(p.map, p), online: players.size, ...(roomHooks.roomInfo?.(p.map) || {}) });
+    toMap(p.map, { t: "g:join", p: pub(p) }, ws);
+    if (roomHooks.onLeave) await roomHooks.onLeave(fromMap, map, p.id).catch(() => null);
+    return true;
+  }
+  return false;
+}
 export function sendToUser(userId, o) { for (const [ws, p] of players) if (p.id === userId) send(ws, o); }
 export function sendToMap(mapId, o) { toMap(mapId, o); }
 export function playerObj(userId) { for (const p of players.values()) if (p.id === userId) return p; return null; }
