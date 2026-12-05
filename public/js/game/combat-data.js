@@ -75,6 +75,30 @@ export const BATTLE_ITEMS = {
   gulyas: { heal: 0.3, fx: "aura" }, lecso: { heal: 0.25, fx: "aura" }, kenyer: { heal: 0.15, fx: "aura" }, almaspite: { heal: 0.3, fx: "aura" },
 };
 
+/* ── A Rejtélyes kalandor vadászatai (12-05): sorban nyílnak; a szörny a Mélykazamata 1. szintjének egy zsákutcájában (lair: a búvóhely sorszáma,
+   lásd dungeon-gen.js lairs), a térkép mutatja, hol. Szakaszok: 1 elvállalva (vadászat) → 2 legyőzve → 3 jelentve (jutalom). ── */
+export const HUNTS = [
+  { id: "h_mocsar", foe: "mocsarkiraly", pack: ["mocsarkiraly", "slime"], lair: 0, rec: 2, name: "A Mocsárkirály",
+    story: "Egy szokatlanul nagy slime telepedett meg a kazamata egyik nyirkos zsákutcájában. A többi slime mind neki engedelmeskedik. Vess véget az uralmának!",
+    reward: { coins: 60, xp: 40, items: { gyogyital: 2 } } },
+  { id: "h_spora", foe: "sporaanya", pack: ["sporaanya", "gomba"], lair: 1, rec: 2, name: "A Spóraanya",
+    story: "A mérges gombák egy anyagombából sarjadnak. Amíg él, újra és újra kinőnek. Vigyél gyógyitalt: a spórái mérgeznek.",
+    reward: { coins: 80, xp: 55, items: { manaital: 2 } } },
+  { id: "h_verszivo", foe: "verszivo", pack: ["verszivo", "denever", "denever"], lair: 2, rec: 3, name: "A Vérszívó",
+    story: "Egy denevérraj vezére a vándorokra vadászik. Gyors és kegyetlen — és sosem jár egyedül.",
+    reward: { coins: 110, xp: 75, items: { erosito: 1, gyogyital: 1 } } },
+  { id: "h_kigyo", foe: "kiralykigyo", pack: ["kiralykigyo", "kigyo"], lair: 3, rec: 3, name: "A Királykígyó",
+    story: "Mélyen, egy eldugott üregben alszik a Királykígyó. Ha felébred, az egész szint kígyói vele tartanak. Előzd meg!",
+    reward: { coins: 140, xp: 90, items: { erositoko: 1 } } },
+  { id: "h_liderc", foe: "liderckiraly", pack: ["liderckiraly", "lang"], lair: 4, rec: 4, name: "A Lidérckirály",
+    story: "Lángoló fény táncol a kazamata távoli zugában. Aki követi, nem tér vissza. A víz és a jég az ellensége.",
+    reward: { coins: 200, xp: 120, items: { visszateres: 2, erositoko: 1 } } },
+  { id: "h_csontlovag", foe: "csontlovag", pack: ["csontlovag", "csontvaz"], lair: 5, rec: 5, name: "A Csontlovag",
+    story: "Egy rég elesett lovag csontjai nem nyugszanak. A szint legtávolabbi zugában őrzi a kincsét. A fény sebzi a legjobban.",
+    reward: { coins: 300, xp: 170, items: { erositoko: 2, ametiszt: 1 } } },
+];
+export const HUNT_MAP = "melyseg1";
+
 /* Ellenségek. sheet: 64×64-es lap (16×16 kockák, mint a figuráké) vagy boss: idle csík (frames × size) */
 export const ENEMIES = {
   slime:    { name: "Slime",          sheet: "slime.png",    el: "viz",    lvl: 1, hp: 26,  atk: 6,  mag: 4,  def: 2,  spd: 4,  xp: 8,   gold: 4,  drops: { kamilla: 0.3 } },
@@ -95,6 +119,13 @@ export const ENEMIES = {
                   drops: { ametiszt: 0.6, aranykehely: 0.25, szobor: 0.1 }, magic: true, status: { id: "fagyott", turns: 1, chance: 0.25 } },
   fenevad:  { name: "Holdfény-fenevad", sheet: "fenevad.png", el: "arnyek", lvl: 4, hp: 150, atk: 14, mag: 11, def: 6, spd: 9, xp: 70, gold: 0, drops: {},
               magic: true, quest: true, status: { id: "sebezheto", turns: 2, chance: 0.35 } },
+  // a Rejtélyes kalandor vadászatai (12-05): a Mélykazamata 1. szintjének zsákutcáiban, csak a küldetésen lévőnek látszanak
+  mocsarkiraly: { name: "Mocsárkirály",  sheet: "slime.png",  el: "viz",  lvl: 2, hp: 95,  atk: 9,  mag: 7,  def: 3, spd: 4,  xp: 45, gold: 0, drops: {}, quest: true, status: { id: "fagyott", turns: 1, chance: 0.2 } },
+  sporaanya:    { name: "Spóraanya",     sheet: "gomba.png",  el: "fold", lvl: 2, hp: 110, atk: 10, mag: 8,  def: 4, spd: 3,  xp: 50, gold: 0, drops: {}, quest: true, status: { id: "mergezett", turns: 3, chance: 0.4 } },
+  verszivo:     { name: "Vérszívó",      sheet: "denever.png",el: "szel", lvl: 3, hp: 120, atk: 13, mag: 5,  def: 3, spd: 12, xp: 60, gold: 0, drops: {}, quest: true, status: { id: "sebezheto", turns: 2, chance: 0.3 } },
+  kiralykigyo:  { name: "Királykígyó",   sheet: "kigyo.png",  el: "fold", lvl: 3, hp: 150, atk: 14, mag: 5,  def: 6, spd: 7,  xp: 70, gold: 0, drops: {}, quest: true, status: { id: "mergezett", turns: 3, chance: 0.35 } },
+  liderckiraly: { name: "Lidérckirály",  sheet: "lang.png",   el: "tuz",  lvl: 4, hp: 160, atk: 10, mag: 17, def: 4, spd: 9,  xp: 90, gold: 0, drops: {}, quest: true, magic: true, status: { id: "eges", turns: 2, chance: 0.35 } },
+  csontlovag:   { name: "Csontlovag",    sheet: "csontvaz.png",el: "arnyek", lvl: 5, hp: 190, atk: 17, mag: 6, def: 8, spd: 6,  xp: 120, gold: 0, drops: {}, quest: true, status: { id: "sebezheto", turns: 2, chance: 0.3 } },
   demonkuklopsz: { name: "Démon-küklopsz", boss: { file: "boss-demonkuklopsz.png", frames: 5, size: 50 }, el: "arnyek", lvl: 7,
               hp: 260, atk: 18, mag: 16, def: 10, spd: 6, xp: 120, gold: 80, drops: { rubin: 0.5, aranykehely: 0.15 }, magic: true, status: { id: "sebezheto", turns: 2, chance: 0.3 } },
 };

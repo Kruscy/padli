@@ -6,17 +6,24 @@
 import crypto from "crypto";
 import { pool } from "../db.js";
 import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap } from "./game-town.js";
-import { MOBS, FENEVAD } from "../../public/js/game/town-map.js";
+import { MOBS, FENEVAD, MAPS } from "../../public/js/game/town-map.js";
 import { ITEMS } from "../../public/js/game/craft-data.js";
 import { addWear } from "./game-gear.js";
-import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS, SPECIAL } from "../../public/js/game/combat-data.js";
+import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS, SPECIAL, HUNTS, HUNT_MAP } from "../../public/js/game/combat-data.js";
 
 const ROUND_MS = 25e3, MAX_PARTY = 4;
 const battles = new Map();            // id → battle
 const mobState = new Map();           // mob id → { deadUntil, battle }
 const rand = (a, b) => a + Math.random() * (b - a);
 /* Küldetés-szörnyek: csak annak létezik, aki a küldetés adott szakaszában jár (egyedül harcol vele) */
-const QUEST_MOBS = { "q:fenevad": { id: "q:fenevad", map: "town", x: FENEVAD.x, y: FENEVAD.y, pack: ["fenevad"], boss: true, quest: "fenevad", stage: 2, cooldown: 5 * 60e3 } };
+const QUEST_MOBS = { "q:fenevad": { id: "q:fenevad", map: "town", x: FENEVAD.x, y: FENEVAD.y, pack: ["fenevad"], boss: true, quest: "fenevad", stage: 2, winStage: 3, trophy: "fenevadkoponya",
+  cooldown: 5 * 60e3, intro: "A Holdfény-fenevad előtör a fák közül! Nincs menekvés!", escaped: "A fenevad elmenekült az erdőbe. Várj egy kicsit, amíg visszatér..." } };
+/* a Rejtélyes kalandor vadászatai: a Mélykazamata 1. szintjének zsákutcáiban */
+for (const h of HUNTS) {
+  const l = MAPS[HUNT_MAP]?.lairs?.[h.lair]; if (!l) continue;
+  QUEST_MOBS[`q:${h.id}`] = { id: `q:${h.id}`, map: HUNT_MAP, x: l.x, y: l.y, pack: h.pack, boss: true, quest: h.id, stage: 1, winStage: 2, cooldown: 2 * 60e3,
+    intro: `${ENEMIES[h.foe].name} felbőszülten rád támad!`, escaped: `${ENEMIES[h.foe].name} visszahúzódott a sötétbe. Várj egy kicsit, és próbáld újra!` };
+}
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
 /* ── szörnyek a térképen ── */
@@ -184,7 +191,7 @@ async function startQuest(p, mob) {
   if (p.inBattle) return;
   const { rows: [q] } = await pool.query(`SELECT stage, data FROM game_quests WHERE user_id = $1 AND quest = $2`, [p.id, mob.quest]);
   if ((q?.stage || 0) !== mob.stage) return sendToUser(p.id, { t: "g:toast", text: "Itt nincs semmi... csak a szél." });
-  if (q.data?.escapedAt && Date.now() - q.data.escapedAt < mob.cooldown) return sendToUser(p.id, { t: "g:toast", text: "A fenevad elmenekült az erdőbe. Várj egy kicsit, amíg visszatér..." });
+  if (q.data?.escapedAt && Date.now() - q.data.escapedAt < mob.cooldown) return sendToUser(p.id, { t: "g:toast", text: mob.escaped });
   const me = await loadFighter(p.id, p.name);
   const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: true, solo: true, round: 1, phase: "choose",
               party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i)), deadline: Date.now() + ROUND_MS, log: [] };
@@ -192,7 +199,7 @@ async function startQuest(p, mob) {
   battles.set(b.id, b);
   p.inBattle = b.id;
   schedule(b);
-  broadcast(b, [{ kind: "start", text: "A Holdfény-fenevad előtör a fák közül! Nincs menekvés!" }]);
+  broadcast(b, [{ kind: "start", text: mob.intro }]);
 }
 async function join(p, id) {
   const b = battles.get(id);
@@ -440,11 +447,13 @@ async function finish(b, result, events) {
   if (mob.quest) {   // küldetés: győzelem → trófea és a következő szakasz; vereség → a fenevad elmenekül egy időre
     for (const f of members.filter(x => !x.fled && !x.comp)) {
       if (result === "win") {
-        await pool.query(`INSERT INTO game_quests (user_id, quest, stage, data) VALUES ($1, $2, 3, $3)
-          ON CONFLICT (user_id, quest) DO UPDATE SET stage = 3, data = game_quests.data || $3, updated_at = now()`, [f.uid, mob.quest, { huntedAt: Date.now() }]);
-        await pool.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1, 'fenevadkoponya', 3, 1)
-          ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid]);
-        rewards[f.uid].trophy = "fenevadkoponya";   // közvetlenül került a táskába (★★★), nem a zsákmánnyal
+        await pool.query(`INSERT INTO game_quests (user_id, quest, stage, data) VALUES ($1, $2, $4, $3)
+          ON CONFLICT (user_id, quest) DO UPDATE SET stage = $4, data = game_quests.data || $3, updated_at = now()`, [f.uid, mob.quest, { huntedAt: Date.now() }, mob.winStage || 3]);
+        if (mob.trophy) {
+          await pool.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1, $2, 3, 1)
+            ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid, mob.trophy]);
+          rewards[f.uid].trophy = mob.trophy;   // közvetlenül került a táskába (★★★), nem a zsákmánnyal
+        }
       } else {
         await pool.query(`UPDATE game_quests SET data = data || $3, updated_at = now() WHERE user_id = $1 AND quest = $2`, [f.uid, mob.quest, { escapedAt: Date.now() }]);
       }

@@ -136,7 +136,27 @@ export function genFloor(n) {
     nodes.push({ x, y, type: np[ri(0, np.length - 1)] }); occupied.add(`${x},${y}`);
   }
   for (const rs of rests) { occupied.add(`${rs.fire}`); occupied.add(`${rs.alch}`); }
-  return { n, w: W, h: H, grid, up, down, mobs, nodes, rooms, rests };
+  /* búvóhelyek (12-05) a Rejtélyes kalandor vadászataihoz: zsákutca-termek (egy folyosó vezet beléjük), amelyek nincsenek
+     a bejárat → lejárat úton; a bejárattól távolodva sorban (a későbbi küldetés mélyebben). A generálás többi részét nem változtatja. */
+  const adj = rooms.map(() => []);
+  for (const [i, j] of edges) { adj[i].push(j); adj[j].push(i); }
+  const hops = new Map([[0, 0]]), par = new Map([[0, null]]), qq = [0];
+  while (qq.length) { const i = qq.shift(); for (const j of adj[i]) if (!hops.has(j)) { hops.set(j, hops.get(i) + 1); par.set(j, i); qq.push(j); } }
+  const onPath = new Set(); for (let i = 1; i != null; i = par.get(i)) onPath.add(i);   // rooms[1] = a főellenség terme
+  const leaves = rooms.map((o, i) => i).filter(i => rooms[i].kind === "room" && adj[i].length === 1 && !onPath.has(i) && !onPath.has(adj[i][0]) && hops.has(i))
+    .sort((a, b) => hops.get(a) - hops.get(b) || a - b);
+  const lairs = [];
+  for (const k of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
+    const i = leaves[Math.min(leaves.length - 1, Math.floor(leaves.length * k))]; if (i == null || lairs.some(l => l.room === i)) continue;
+    const o = rooms[i];
+    let spot = null;
+    for (let d = 0; d < 6 && !spot; d++) for (let yy = o.cy - d; yy <= o.cy + d && !spot; yy++) for (let xx = o.cx - d; xx <= o.cx + d && !spot; xx++)
+      if (grid[yy]?.[xx] === "." && !occupied.has(`${xx},${yy}`)) spot = [xx, yy];
+    if (!spot) continue;
+    occupied.add(`${spot}`);
+    lairs.push({ room: i, x: spot[0], y: spot[1], hops: hops.get(i) });
+  }
+  return { n, w: W, h: H, grid, up, down, mobs, nodes, rooms, rests, lairs };
 }
 
 /* térkép-objektum a városi rendszerhez (blocked/portal/spawn), és a szörnylista */
@@ -149,7 +169,7 @@ export function buildDepth(entrance) {
     const restAt = new Set(f.rests.flatMap(q => [`${q.fire}`, `${q.alch}`]));
     const prev = floors[i - 1], next = floors[i + 1];
     maps[id] = {
-      id, kind: "dungeon", name: `Mélykazamata – ${f.n}. szint`, depth: f.n, w: f.w, h: f.h, grid: f.grid, npcs: [], nodes: f.nodes, rests: f.rests,
+      id, kind: "dungeon", name: `Mélykazamata – ${f.n}. szint`, depth: f.n, w: f.w, h: f.h, grid: f.grid, npcs: [], nodes: f.nodes, rests: f.rests, lairs: f.lairs,
       spots: f.rests.flatMap(q => [{ x: q.fire[0], y: q.fire[1], action: "rest:fire", label: "🔥 Tábortűz" }, { x: q.alch[0], y: q.alch[1], action: "rest:alch", label: "⚗️ Alkimista asztal" }]),
       spawn: [f.up[0] + 1, f.up[1]],
       up: f.up, down: next ? f.down : null,   // a térképhez

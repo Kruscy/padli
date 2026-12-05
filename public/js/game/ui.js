@@ -1,10 +1,10 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261206x";
-import { runStages } from "./minigames.js?v=20261206x";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS } from "./combat-data.js?v=20261206x";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206x";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261206y";
+import { runStages } from "./minigames.js?v=20261206y";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS } from "./combat-data.js?v=20261206y";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206y";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -703,6 +703,33 @@ export function openAsk() {
   draw(); setTimeout(() => inp.focus?.(), 50);
 }
 
+/* ── A Rejtélyes kalandor vadászatai ── */
+export async function openHunts() {
+  await loadState(); if (!S) return;
+  const st = id => S.quests?.[id]?.stage || 0;
+  const rw = R => `${money(R.coins)} · ${R.xp} harci XP${Object.entries(R.items || {}).map(([k, n]) => ` · ${n}× ${esc(ITEMS[k]?.name || k)}`).join("")}`;
+  const rows = HUNTS.map((h, i) => {
+    const s = st(h.id), open = i === 0 || st(HUNTS[i - 1].id) >= 3;
+    if (!open) return `<div class="merc locked"><div class="gname"><b>🔒 ${i + 1}. ???</b><small>Előbb intézd el az előzőt.</small></div></div>`;
+    const status = s === 3 ? `<small class="okc">✅ Teljesítve</small>`
+      : s === 2 ? `<div class="gbtns" style="justify-content:flex-start"><button type="button" data-hreport="${h.id}">🏆 Jelentem: legyőztem!</button></div>`
+      : s === 1 ? `<small>⏳ Folyamatban — Mélykazamata 1. szint, egy zsákutcában.</small><div class="gbtns" style="justify-content:flex-start"><button type="button" class="ghost" data-huntmap="1">🗺️ Mutasd a térképen</button></div>`
+      : `<div class="gbtns" style="justify-content:flex-start"><button type="button" data-haccept="${h.id}">Elvállalom</button></div>`;
+    return `<div class="merc ${s === 3 ? "hired" : ""}"><div class="gname"><b>💀 ${esc(h.name)}</b> <small>${esc(ENEMIES[h.foe].name)} · ajánlott ${h.rec}. szint · ${ELEMENTS[ENEMIES[h.foe].el]?.emoji || ""}</small>
+      <small>${esc(h.story)}</small><small class="gstages">Jutalom: ${rw(h.reward)}</small>${status}</div></div>`;
+  }).join("");
+  const body = panel("💀 A kalandor vadászatai", `<p class="gmuted">„A kazamata első szintjén vannak, akiknek nem kéne ott lenniük. Mindegyik egy eldugott zsákutcában lapul — megjelölöm neked a térképen.”</p>${rows}`);
+  body.onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    try {
+      if (b.dataset.haccept) toast((await api("quest/hunt/accept", { id: b.dataset.haccept })).msg);
+      if (b.dataset.hreport) toast((await api("quest/hunt/report", { id: b.dataset.hreport })).msg);
+      if (b.dataset.huntmap) return mapHandler?.("melyseg1");
+      openHunts();
+    } catch (er) { toast(er.message, true); }
+  };
+}
+
 /* ── Kovács: javítás és fejlesztés ── */
 export async function openForge() {
   await loadState(); if (!S) return;
@@ -894,6 +921,10 @@ export async function openQuestLog() {
       <b>${esc(s.name)}</b><small>${s.stage === 2 ? "✅ A főellenség legyőzve — vedd át a jutalmat a Céhmesternél (Céhház, emelet)!"
         : `Győzd le: ${esc(ENEMIES[s.boss]?.name || s.boss)} · Mélykazamata ${s.floor}. szint`}</small>
       <small class="gmuted">Jutalom: ${moneyText(s.reward.coins)} · ${s.reward.xp} XP${s.reward.items ? " · " + Object.entries(s.reward.items).map(([k, n]) => `${n} ${esc(ITEMS[k]?.name || k)}`).join(", ") : ""}</small></div>`).join(""));
+  if (r.hunts?.length) sec.push(`<h4>💀 A Rejtélyes kalandor vadászatai</h4>` + r.hunts.map(h => `<div class="ql-item ${h.stage === 2 ? "ready" : ""}">
+      <b>${esc(h.name)}</b> <small class="gmuted">· ajánlott ${h.rec}. szint</small><small>${h.stage === 2 ? "✅ Legyőzted — számolj be a Rejtélyes kalandornak (Fogadó, emelet)!"
+        : `Győzd le: ${esc(ENEMIES[h.foe]?.name || h.foe)} · Mélykazamata 1. szint, egy zsákutcában — a térképen 💀 jelöli`}</small>
+      ${h.stage === 1 ? `<button type="button" class="ghost" data-huntmap="1">🗺️ Mutasd a térképen</button>` : ""}</div>`).join(""));
   if (r.fenevad) sec.push(`<h4>🌕 Titkos küldetés: a Holdfény-fenevad</h4><div class="ql-item ${r.fenevad === 3 ? "ready" : ""}"><small>${FEN[r.fenevad]}</small></div>`);
   sec.push(`<h4>⚔️ Szörnyvadászat (${r.bounties.length}/3)</h4>` + (r.bounties.map(b => `<div class="ql-item ${b.progress >= b.need ? "ready" : ""}">
       <b>${esc(ENEMIES[b.target]?.name || b.target)} × ${b.need}</b> <small class="gmuted">· ajánlott ${b.rec}. szint</small>
@@ -903,7 +934,8 @@ export async function openQuestLog() {
       <b>${icon(o.item, 18)} ${esc(ITEMS[o.item]?.name || o.item)} × ${o.qty}${o.min_q > 1 ? ` (legalább ${"★".repeat(o.min_q)})` : ""}</b> <small class="gmuted">· ${esc(GIVERS[o.giver]?.name || o.giver)}</small>
       ${bar(Math.min(o.have, o.qty), o.qty)}<small>${o.have >= o.qty ? "✅ Megvan — add le a Céhházban!" : `Nálad: ${o.have} / ${o.qty}`}</small>
       <small class="gmuted">Jutalom: ${moneyText(o.reward)} · ${o.xp} XP · ${leftText(o.expires_at)}</small></div>`).join("") || `<p class="gmuted">Nincs felvett városi megbízás — a Céhház megbízás-tábláján találsz.</p>`));
-  panel("📜 Küldetések", sec.join(""));
+  const body = panel("📜 Küldetések", sec.join(""));
+  body.onclick = e => { if (e.target.closest("[data-huntmap]")) mapHandler?.("melyseg1"); };
 }
 /* Más játékos karakterlapja (ha odamész hozzá) */
 export async function openPlayerCard(id) {
@@ -1095,6 +1127,7 @@ export function runAction(action) {
   else if (action === "farmtower") openTower();
   else if (action === "forge") openForge();
   else if (action === "padli:ask") openAsk();
+  else if (action === "quest:hunts") openHunts();
   else if (kind === "plot") plotAction(+arg);
   else if (action === "sleep") doSleep();
   else if (action === "home:buy") buyHome();
@@ -1114,7 +1147,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206x").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206x").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206y").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206y").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

@@ -69,6 +69,7 @@ export const GAME_GUIDE = `
 
 ## Titkos dolgok
 - A Fogadó emeletén a Rejtélyes kalandor titkos küldetést ad (a Holdfény-fenevad). Részleteket ne árulj el előre, csak tereld oda a kérdezőt.
+- A Rejtélyes kalandornak vadászatai is vannak (sorban nyílnak, 6 db): különleges szörnyek a Mélykazamata 1. szintjének zsákutcáiban (Mocsárkirály, Spóraanya, Vérszívó, Királykígyó, Lidérckirály, Csontlovag). Elvállalás után a térkép (M) 💀 jellel mutatja, hol lapulnak; legyőzés után a kalandornak kell beszámolni a jutalomért. A szörny csak annak látszik, aki épp rá vadászik.
 
 ## Első lépések (kezdőknek)
 1. Nézz körül: nyisd meg a térképet (M), beszélgess a szereplőkkel.

@@ -196,6 +196,7 @@ export const DIALOGS = {
       a: { text: "...Csukd be az ajtót. Halkabban. Nem akarom, hogy a fél fogadó hallja.", mood: "titokzatos", next: "b" },
       b: { text: "Egy fenevad ólálkodik a keleti erdő szélén. Holdfényes éjszakákon jön elő. Kell valaki, aki nem fél tőle.", choices: [
         { label: "🗡️ Mesélj a küldetésről", action: "quest:fenevad" },
+        { label: "💀 Van más munkád is? (vadászatok a kazamatában)", action: "quest:hunts" },
         { label: "Ki vagy te egyáltalán?", next: "ki" },
         { label: "Majd máskor.", next: "pa" },
       ] },

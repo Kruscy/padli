@@ -1,13 +1,15 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206x";
-import { DIALOGS } from "./dialogs.js?v=20261206x";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261206x";
-import { FURNITURE, ITEMS } from "./craft-data.js?v=20261206x";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206x";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206x";
-import { ENEMIES, recommendedLevel } from "./combat-data.js?v=20261206x";
+import { TOWN, MAPS, mapOf, FENEVAD } from "./town-map.js?v=20261206y";
+import { DIALOGS } from "./dialogs.js?v=20261206y";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261206y";
+import { FURNITURE, ITEMS } from "./craft-data.js?v=20261206y";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261206y";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261206y";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP } from "./combat-data.js?v=20261206y";
+/* a Rejtélyes kalandor vadászatai: amelyik szörnyre épp vadászol (1. szakasz), az ott lapul a búvóhelyén */
+const activeHunts = () => HUNTS.filter(h => gameState()?.quests?.[h.id]?.stage === 1).map(h => ({ h, lair: MAPS[HUNT_MAP]?.lairs?.[h.lair] })).filter(x => x.lair);
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -438,6 +440,11 @@ cv.addEventListener("pointerdown", e => {
     path = findPath(sp.x, sp.y); spotAfter = sp; talkAfter = null; portalAfter = null; return;
   }
   // a fenevad (küldetésen): ha elég közel vagy, indul a vadászat
+  const hm = curId === HUNT_MAP && activeHunts().find(x => x.lair.x === tx && x.lair.y === ty && canSee(tx, ty));
+  if (hm) {
+    if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 2) { ws?.readyState === 1 && ws.send(JSON.stringify({ t: "g:b_start", mob: `q:${hm.h.id}` })); return; }
+    path = findPath(tx, ty); mobAfter = { id: `q:${hm.h.id}`, x: tx, y: ty }; talkAfter = null; portalAfter = null; return;
+  }
   if (curId === "town" && gameState()?.quests?.fenevad?.stage === 2 && tx === FENEVAD.x && ty === FENEVAD.y) {
     if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 2) { ws?.readyState === 1 && ws.send(JSON.stringify({ t: "g:b_start", mob: "q:fenevad" })); return; }
     path = findPath(tx, ty); mobAfter = { id: "q:fenevad", x: tx, y: ty }; talkAfter = null; portalAfter = null; return;
@@ -631,7 +638,7 @@ async function openMap(sel) {
   updateVision();
   const any = id => !!EXPL.get(id)?.bits.some(b => b);
   const floors = Object.keys(MAPS).filter(k => k.startsWith("melyseg")).sort((a, b) => parseInt(a.slice(7)) - parseInt(b.slice(7)));
-  const ids = ["town", "tanya", ...floors].filter(id => id === "town" || any(id) || id === curId);
+  const ids = ["town", "tanya", ...floors].filter(id => id === "town" || any(id) || id === curId || (id === HUNT_MAP && activeHunts().length));
   const id = ids.includes(sel) ? sel : (cur.kind === "dungeon" || cur.kind === "town") ? curId : "town";
   const m = MAPS[id], B = built(m), ps = Math.max(3, Math.floor(2400 / m.w)), k = ps / T;
   const c = document.createElement("canvas"); c.width = m.w * ps; c.height = m.h * ps; c.className = "gmap";
@@ -650,6 +657,12 @@ async function openMap(sel) {
     if (m.up) mark(m.up[0], m.up[1], "⬆️", ps * 5);
     if (m.down) mark(m.down[0], m.down[1], "⬇️", ps * 5);
     for (const r of m.rests || []) mark(r.fire[0], r.fire[1], "🔥", ps * 5);
+    if (id === HUNT_MAP) for (const { h, lair } of activeHunts()) {     // a kalandor megjelölte: akkor is látszik, ha még nem jártál arra
+      const x = (lair.x + .5) * ps, y = (lair.y + .5) * ps;
+      g.beginPath(); g.arc(x, y, ps * 4.5, 0, Math.PI * 2); g.fillStyle = "rgba(220,38,38,.35)"; g.fill(); g.lineWidth = Math.max(2, ps * .6); g.strokeStyle = "#ef4444"; g.stroke();
+      g.font = `${ps * 6}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("💀", x, y);
+      g.font = `700 ${ps * 3}px system-ui`; g.fillStyle = "#fecaca"; g.textBaseline = "top"; g.fillText(ENEMIES[h.foe].name, x, y + ps * 4.5);
+    }
   } else {
     g.font = `600 ${Math.round(ps * 0.9)}px system-ui`; g.textAlign = "center"; g.textBaseline = "bottom";
     for (const hs of m.houses || []) {
@@ -666,11 +679,12 @@ async function openMap(sel) {
   }
   const tabs = ids.map(t => `<button type="button" data-map="${t}" class="${t === id ? "on" : ""}">${t === "town" ? "🏘️ Townia" : t === "tanya" ? "🌾 Tanya" : `🕳️ ${parseInt(t.slice(7))}. szint`}</button>`).join("");
   const body = panel("🗺️ Térkép", `<div class="gtabs gmap-tabs">${tabs}</div><div id="gMapWrap"></div>
-    <p class="gmuted">${m.kind === "dungeon" ? `Bejárva: ${open ? Math.round(seenN / open * 100) : 0}% · ⬆️ feljáró · ⬇️ lejárat · 🔥 pihenőhely` : "Csak azt mutatja, amerre már jártál."}${id === curId ? " · 🔴 itt vagy" : ""}</p>`);
+    <p class="gmuted">${m.kind === "dungeon" ? `Bejárva: ${open ? Math.round(seenN / open * 100) : 0}% · ⬆️ feljáró · ⬇️ lejárat · 🔥 pihenőhely${id === HUNT_MAP && activeHunts().length ? " · 💀 a kalandor célpontja" : ""}` : "Csak azt mutatja, amerre már jártál."}${id === curId ? " · 🔴 itt vagy" : ""}</p>`);
   const wrap = body.querySelector("#gMapWrap");
   wrap.className = "gmap-view"; wrap.appendChild(c);
   wrap.insertAdjacentHTML("beforeend", `<div class="gmap-zoom"><button type="button" data-z="1.4">＋</button><button type="button" data-z="0.7">－</button><button type="button" data-z="0">⟲</button></div>`);
-  mapZoom(wrap, c, here ? [(here.x + .5) / m.w, (here.y + .5) / m.h] : null);
+  const huntFocus = !here && id === HUNT_MAP && activeHunts()[0]?.lair;
+  mapZoom(wrap, c, here ? [(here.x + .5) / m.w, (here.y + .5) / m.h] : huntFocus ? [(huntFocus.x + .5) / m.w, (huntFocus.y + .5) / m.h] : null);
   body.onclick = e => { const b = e.target.closest("button[data-map]"); if (b) openMap(b.dataset.map); };
 }
 /* nagyítás (görgő, csípés, gombok) és húzogatás, mint egy képen */
@@ -781,6 +795,11 @@ function render(now) {
   list.push({ base: mfy + .02, x: mfx, y: mfy, sprite: me.sprite || lookOf(me.look), dir: me.dir, name: me.name, mine: true,
               frame: myAnim ? walkFrame : 0, bubble: myBubble?.until > now ? myBubble.text : null });
   updateVision();
+  if (curId === HUNT_MAP) for (const { h, lair } of activeHunts()) {
+    const e = ENEMIES[h.foe]; if (!canSee(lair.x, lair.y)) continue;
+    list.push({ base: lair.y + .01, x: lair.x, y: lair.y, mob: { kind: h.foe }, sprite: `${A}mobs/${e.sheet}`, dir: "down", name: `💀 ${e.name} (${h.rec}+)`,
+                npc: { name: e.name }, frame: Math.floor(now / 200) % 4 });
+  }
   for (const q of mobs) {
     const e = ENEMIES[q.kind]; if (!e || !canSee(q.x, q.y)) continue;
     list.push({ base: q.y + .01, x: q.x, y: q.y, mob: q, sprite: e.boss ? null : `${A}mobs/${e.sheet}`, dir: "down", name: `${q.boss ? "👹 " : ""}${e.name} (${q.rec || 1}+)${q.busy ? " ⚔️" : ""}`,

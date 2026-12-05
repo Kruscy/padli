@@ -16,7 +16,7 @@ import { addWear } from "../lib/game-gear.js";
 import { GAME_GUIDE } from "../lib/game-guide.js";
 import { callGemini } from "../lib/gemini-client.js";
 import padliConfig from "../padli-config.js";   // harcmotor (a városi szerver WebSocketjén fut)
-import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL, BATTLE_ITEMS } from "../../public/js/game/combat-data.js";
+import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL, BATTLE_ITEMS, HUNTS, HUNT_MAP } from "../../public/js/game/combat-data.js";
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
 import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
@@ -719,7 +719,8 @@ router.get("/questlog", handle((req, uid) => tx(uid, async (c, pl) => {
   const st = Object.fromEntries(qs.map(r => [r.quest, r.stage]));
   const specials = SPECIAL.filter(s => st[s.id] === 1 || st[s.id] === 2)
     .map(s => ({ id: s.id, name: s.name, desc: s.desc, boss: s.boss, floor: s.floor, reward: s.reward, stage: st[s.id] }));
-  return { bounties: bounties.map(r => ({ ...r, rec: recommendedLevel(r.target) })), orders, specials,
+  const hunts = HUNTS.filter(h => st[h.id] === 1 || st[h.id] === 2).map(h => ({ id: h.id, name: h.name, foe: h.foe, rec: h.rec, stage: st[h.id], lair: MAPS[HUNT_MAP].lairs?.[h.lair] || null }));
+  return { bounties: bounties.map(r => ({ ...r, rec: recommendedLevel(r.target) })), orders, specials, hunts,
            fenevad: st.fenevad >= 1 && st.fenevad <= 3 ? st.fenevad : 0 };
 })));
 router.get("/bounties", handle((req, uid) => tx(uid, async (c, pl) => ({ bounties: await bountyView(c, pl), level: combatLevel(pl.combat_xp) }))));
@@ -1314,6 +1315,31 @@ router.post("/quest/fenevad/report", handle((req, uid) => { atKalandor(uid); ret
   pl.coins += QUEST_FENEVAD.reward;
   await setQuest(c, uid, "fenevad", 4);
   return { ...(await state(c, pl)), msg: `A kalandor elismerően biccent: +${moneyText(QUEST_FENEVAD.reward)}. A koponyát megtarthatod... vagy eladhatod az Árnyárusnak.` };
+}); }));
+
+/* ── A Rejtélyes kalandor vadászatai (sorban nyílnak; a szörny a Mélykazamata 1. szintjének egy zsákutcájában) ── */
+const huntOpen = (st, i) => i === 0 || (st[HUNTS[i - 1].id] || 0) >= 3;
+router.post("/quest/hunt/accept", handle((req, uid) => { atKalandor(uid); return tx(uid, async (c, pl) => {
+  const i = HUNTS.findIndex(h => h.id === req.body.id), h = HUNTS[i];
+  if (!h) throw err(400, "Nincs ilyen megbízás.");
+  const { rows } = await c.query(`SELECT quest, stage FROM game_quests WHERE user_id = $1`, [uid]);
+  const st = Object.fromEntries(rows.map(r => [r.quest, r.stage]));
+  if (!huntOpen(st, i)) throw err(400, "Előbb az előzőt intézd el.");
+  if (st[h.id]) throw err(400, "Ezt már elvállaltad.");
+  await setQuest(c, uid, h.id, 1, { acceptedAt: Date.now() });
+  return { ...(await state(c, pl)), msg: `🗡️ Elvállaltad: ${h.name}. A térképen (M) a Mélykazamata 1. szintjén 💀 jelöli, hol rejtőzik.` };
+}); }));
+router.post("/quest/hunt/report", handle((req, uid) => { atKalandor(uid); return tx(uid, async (c, pl) => {
+  const h = HUNTS.find(x => x.id === req.body.id);
+  if (!h) throw err(400, "Nincs ilyen megbízás.");
+  const { stage } = await questStage(c, uid, h.id);
+  if (stage !== 2) throw err(400, stage === 1 ? "Még él a szörny… a kalandor türelmesen vár." : "Erről nincs mit jelentened.");
+  await setQuest(c, uid, h.id, 3, { doneAt: Date.now() });
+  const R = h.reward;
+  await c.query(`UPDATE game_players SET coins = coins + $2, combat_xp = combat_xp + $3 WHERE user_id = $1`, [uid, R.coins, R.xp]);
+  pl.coins += R.coins; pl.combat_xp += R.xp;
+  for (const [it, n] of Object.entries(R.items || {})) await addItem(c, uid, it, RECIPES[it] && !ITEMS[it].gather ? 1 : 0, n);
+  return { ...(await state(c, pl)), msg: `A kalandor bólint: +${moneyText(R.coins)}, +${R.xp} harci XP${Object.entries(R.items || {}).map(([k, n]) => `, ${n}× ${ITEMS[k].name}`).join("")}` };
 }); }));
 
 /* ── Fogadó: felszolgálós memóriajáték ──
