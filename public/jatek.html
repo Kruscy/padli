@@ -139,8 +139,9 @@
   .gm { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; }
   .gm img { width: 14px; height: 14px; image-rendering: pixelated; }
   #gCoins { color: #fff; }
-  .gbag { position: fixed; left: 10px; bottom: 60px; z-index: 5; width: 58px; height: 58px; font-size: 30px; line-height: 1; border-radius: 16px;
-    background: #a16207; border: 2px solid #fde68a; color: #fff; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+  .gbag { position: fixed; left: 10px; bottom: 60px; z-index: 5; width: 58px; height: 58px; padding: 0; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+    background: rgba(20,14,10,.85); border: 2px solid #d9a441; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+  .gbag img { width: 44px; height: 44px; image-rendering: pixelated; }
   .gbag:active { transform: scale(.95); }
   /* mini-játékok */
   .mg-title { font-weight: 800; color: #fde68a; font-size: 18px; }
@@ -184,7 +185,7 @@
   <input id="gSay" maxlength="120" placeholder="Írj valamit a többieknek… (Enter)">
   <button type="submit">➤</button>
 </form>
-<button type="button" id="gBagBtn" class="gbag" title="Táska (I)">🎒</button>
+<button type="button" id="gBagBtn" class="gbag" title="Táska (I)"><img src="/assets/game/items/handbag.png" alt="Táska"></button>
 <div class="help">Mozgás: nyilak / WASD vagy koppintás · Házba: koppints a házra · Beszélgetés: 💬 vagy szóköz · Táska: I</div>
 <div id="vn" hidden>
   <div class="vn-portrait vn-me"><img id="vnMe" alt="" hidden></div>
@@ -196,6 +197,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261205i"></script>
+<script type="module" src="/js/game/town.js?v=20261205j"></script>
 </body>
 </html>
