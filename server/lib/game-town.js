@@ -5,7 +5,7 @@
    Rácsalapú mozgás: a kliens a célmezőt küldi, a szerver ellenőrzi (szomszédos, járható, nem túl gyors);
    ajtóra (átjáróra) lépve másik helyszínre kerül. 10-szer másodpercenként küldi szét a változásokat.
    Amíg készül: csak adminok (GAME_OPEN=1 a .env-ben → minden belépett felhasználó). */
-import { MAPS, mapOf } from "../../public/js/game/town-map.js";
+import { MAPS, mapOf, LOCKED } from "../../public/js/game/town-map.js";
 import { pool } from "../db.js";
 
 const players = new Map();
@@ -33,6 +33,7 @@ export function attachGame(ws, getUser) {
     let m;
     try { m = JSON.parse(String(raw)); } catch { return; }
     if (typeof m?.t !== "string" || !m.t.startsWith("g:")) return;
+    if (m.t === "g:ping") return;   // életjel: a Cloudflare kb. 100 mp csend után bontja a kapcsolatot
 
     if (m.t === "g:join") {
       if (players.has(ws)) return;
@@ -44,11 +45,18 @@ export function attachGame(ws, getUser) {
       const [sx, sy] = MAPS.town.spawn;
       const p = { id: user.id, name: String(user.username || "?").slice(0, 24), role: user.role, map: "town",
                   x: sx, y: sy, dir: "down", look: user.id % 8, lastSay: 0, moves: [] };
-      // a karakterkészítőben választott pixeles figura (ha van)
-      p.sprite = (await pool.query(`SELECT sprite_file FROM game_players WHERE user_id = $1`, [user.id]).catch(() => ({ rows: [] }))).rows[0]?.sprite_file || null;
+      // a karakterkészítőben választott pixeles figura (ha van), és ahol legutóbb volt (újracsatlakozás, újraindítás után is)
+      const row = (await pool.query(`SELECT sprite_file, last_map, last_x, last_y, last_dir FROM game_players WHERE user_id = $1`, [user.id]).catch(() => ({ rows: [] }))).rows[0];
+      p.sprite = row?.sprite_file || null;
+      const back = row?.last_map && restorable(row.last_map, user.id) ? mapOf(row.last_map) : null;
+      if (back && !back.blocked(row.last_x, row.last_y) && !back.portal(row.last_x, row.last_y)) {
+        if (row.last_map !== "town" && roomHooks.onEnter) await roomHooks.onEnter(row.last_map, user.id).catch(() => {});
+        Object.assign(p, { map: row.last_map, x: row.last_x, y: row.last_y, dir: row.last_dir || "down" });
+      }
+      p.savedKey = `${p.map}|${p.x}|${p.y}`;
       if (players.has(ws)) return;
       players.set(ws, p);
-      send(ws, { t: "g:welcome", map: p.map, you: pub(p), players: inMap(p.map, p), online: players.size });
+      send(ws, { t: "g:welcome", map: p.map, you: pub(p), players: inMap(p.map, p), online: players.size, ...(p.map !== "town" ? roomHooks.roomInfo?.(p.map) || {} : {}) });
       toMap(p.map, { t: "g:join", p: pub(p) }, ws);
       ws.once("close", () => leave(ws));
       return;
@@ -105,9 +113,24 @@ export function attachGame(ws, getUser) {
   });
 }
 
+/* hova lehet visszatenni: létező helyszín; privát (home:/shop:) csak a sajátja; zárt ajtó mögé nem */
+function restorable(mapId, uid) {
+  if (!mapOf(mapId)) return false;
+  const [base, owner] = String(mapId).split(":");
+  if (owner && +owner !== uid) return false;
+  return !LOCKED[base];
+}
+async function savePos(p) {
+  const key = `${p.map}|${p.x}|${p.y}`;
+  if (p.savedKey === key) return;
+  p.savedKey = key;
+  await pool.query(`UPDATE game_players SET last_map = $2, last_x = $3, last_y = $4, last_dir = $5 WHERE user_id = $1`, [p.id, p.map, p.x, p.y, p.dir]).catch(() => {});
+}
+setInterval(() => { for (const p of players.values()) savePos(p); }, 15000).unref();   // 15 mp-enként (újraindításkor is megmarad)
 function leave(ws) {
   const p = players.get(ws);
   if (!p) return;
+  savePos(p);
   players.delete(ws);
   dirty.delete(p);
   toMap(p.map, { t: "g:leave", id: p.id });

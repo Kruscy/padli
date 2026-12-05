@@ -187,7 +187,10 @@ addEventListener("resize", resize); resize();
 function connect() {
   const url = location.protocol === "https:" ? `wss://${location.hostname}/ws` : `ws://${location.hostname}:${parseInt(location.port) + 1}/`;
   ws = new WebSocket(url);
+  clearInterval(connect.ping);
+  connect.ping = setInterval(() => { if (ws?.readyState === 1) ws.send('{"t":"g:ping"}'); }, 25000);
   ws.onopen = () => { status(""); ws.send(JSON.stringify({ t: "g:join" })); };
+  // életjel 25 mp-enként: különben csendes helyen (pl. egy műhelyben) a kapcsolat ~100 mp után megszakad
   ws.onclose = () => { if (!stopReconnect) { status("Kapcsolat megszakadt, újracsatlakozás…"); setTimeout(connect, 3000); } };
   ws.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
