@@ -142,6 +142,10 @@
   .gbag { position: fixed; left: 10px; bottom: 60px; z-index: 5; width: 58px; height: 58px; padding: 0; border-radius: 16px; display: flex; align-items: center; justify-content: center;
     background: rgba(20,14,10,.85); border: 2px solid #d9a441; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
   .gbag img { width: 44px; height: 44px; image-rendering: pixelated; }
+  .gquest { bottom: 188px; font-size: 28px; color: #fff; }
+  .ql-item { background: rgba(255,255,255,.05); border: 1px solid rgba(217,164,65,.35); border-radius: 10px; padding: 7px 10px; margin: 6px 0; display: flex; flex-direction: column; gap: 3px; }
+  .ql-item.ready { border-color: #22c55e; background: rgba(34,197,94,.1); }
+  .ql-bar { margin: 2px 0; }
   .gprof { bottom: 124px; font-size: 28px; overflow: hidden; color: #fff; }
   .gprof img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; image-rendering: auto; }
   .pf-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
@@ -275,6 +279,7 @@
   <input id="gSay" maxlength="120" placeholder="Írj valamit a többieknek… (Enter)">
   <button type="submit">➤</button>
 </form>
+<button type="button" id="gQuestBtn" class="gbag gquest" title="Küldetések (K)">📜</button>
 <button type="button" id="gProfBtn" class="gbag gprof" title="Profil (P)">👤</button>
 <button type="button" id="gBagBtn" class="gbag" title="Táska (I)"><img src="/assets/game/items/handbag.png" alt="Táska"></button>
 <div class="help">Mozgás: nyilak / WASD vagy koppintás · Házba: koppints a házra · Beszélgetés: 💬 vagy szóköz · Táska: I</div>
@@ -288,6 +293,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261206f"></script>
+<script type="module" src="/js/game/town.js?v=20261206g"></script>
 </body>
 </html>

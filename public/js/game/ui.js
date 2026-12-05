@@ -1,8 +1,8 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
-import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206f";
-import { runStages } from "./minigames.js?v=20261206f";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206f";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206f";
+import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay } from "./craft-data.js?v=20261206g";
+import { runStages } from "./minigames.js?v=20261206g";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT } from "./combat-data.js?v=20261206g";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206g";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -61,6 +61,7 @@ export function closePanel() { if (busy || $("gpClose").hidden) return; $("gPane
 $("gpClose").addEventListener("click", closePanel);
 $("gBagBtn").addEventListener("click", () => openBag());
 $("gProfBtn").addEventListener("click", () => openProfile());
+$("gQuestBtn").addEventListener("click", () => openQuestLog());
 
 /* ── Táska ── */
 function skillBar(label, sk) {
@@ -493,6 +494,30 @@ export async function openQuestFenevad() {
 /* ── Profil: kis portré, harci értékek, tulajdonságpontok és képességek erősítése ── */
 const CLS_NAME = { harcos: "Harcos", magus: "Mágus", vadasz: "Vadász", gyogyito: "Gyógyító" };
 const RACE_NAME = { ember: "Ember", tunde: "Tünde", felork: "Félork", rokanep: "Rókanép", demon: "Démon", felsarkany: "Félsárkány" };
+/* Küldetésnapló (K): minden felvett küldetés egy helyen */
+const leftText = t => { const h = Math.max(0, Math.round((new Date(t) - Date.now()) / 3.6e6)); return h >= 24 ? `még ${Math.floor(h / 24)} nap ${h % 24} óra` : `még ${h} óra`; };
+const bar = (a, b) => `<div class="gxp ql-bar"><span style="width:${Math.min(100, a / b * 100)}%"></span></div>`;
+export async function openQuestLog() {
+  let r;
+  try { r = await api("questlog"); } catch (e) { return toast(e.message, true); }
+  const FEN = { 1: "Vidd el a Rejtélyes kalandornak (Fogadó, emelet): " + Object.entries(QUEST_FENEVAD.need).map(([k, [n, q]]) => `${n} ${ITEMS[k]?.name || k}${q > 1 ? ` (legalább ${"★".repeat(q)})` : ""}`).join(", ") + ".",
+                2: "Vadászd le a Holdfény-fenevadat a keleti erdő szélén!", 3: "Megvan a fenevad! Számolj be a Rejtélyes kalandornak a Fogadó emeletén." };
+  const sec = [];
+  if (r.specials.length) sec.push(`<h4>👑 Céhmesteri megbízások</h4>` + r.specials.map(s => `<div class="ql-item ${s.stage === 2 ? "ready" : ""}">
+      <b>${esc(s.name)}</b><small>${s.stage === 2 ? "✅ A főellenség legyőzve — vedd át a jutalmat a Céhmesternél (Céhház, emelet)!"
+        : `Győzd le: ${esc(ENEMIES[s.boss]?.name || s.boss)} · Mélykazamata ${s.floor}. szint`}</small>
+      <small class="gmuted">Jutalom: ${moneyText(s.reward.coins)} · ${s.reward.xp} XP${s.reward.items ? " · " + Object.entries(s.reward.items).map(([k, n]) => `${n} ${esc(ITEMS[k]?.name || k)}`).join(", ") : ""}</small></div>`).join(""));
+  if (r.fenevad) sec.push(`<h4>🌕 Titkos küldetés: a Holdfény-fenevad</h4><div class="ql-item ${r.fenevad === 3 ? "ready" : ""}"><small>${FEN[r.fenevad]}</small></div>`);
+  sec.push(`<h4>⚔️ Szörnyvadászat (${r.bounties.length}/3)</h4>` + (r.bounties.map(b => `<div class="ql-item ${b.progress >= b.need ? "ready" : ""}">
+      <b>${esc(ENEMIES[b.target]?.name || b.target)} × ${b.need}</b> <small class="gmuted">· ajánlott ${b.rec}. szint</small>
+      ${bar(b.progress, b.need)}<small>${b.progress >= b.need ? "✅ Kész — vedd át a jutalmat a Céhházban!" : `${b.progress} / ${b.need} legyőzve`}</small>
+      <small class="gmuted">Jutalom: ${moneyText(b.reward)} · ${b.xp} XP · ${leftText(b.expires_at)}</small></div>`).join("") || `<p class="gmuted">Nincs felvett szörnyvadászat — a Céhház szörnytábláján találsz.</p>`));
+  sec.push(`<h4>📦 Városi megbízások</h4>` + (r.orders.map(o => `<div class="ql-item ${o.have >= o.qty ? "ready" : ""}">
+      <b>${icon(o.item, 18)} ${esc(ITEMS[o.item]?.name || o.item)} × ${o.qty}${o.min_q > 1 ? ` (legalább ${"★".repeat(o.min_q)})` : ""}</b> <small class="gmuted">· ${esc(GIVERS[o.giver]?.name || o.giver)}</small>
+      ${bar(Math.min(o.have, o.qty), o.qty)}<small>${o.have >= o.qty ? "✅ Megvan — add le a Céhházban!" : `Nálad: ${o.have} / ${o.qty}`}</small>
+      <small class="gmuted">Jutalom: ${moneyText(o.reward)} · ${o.xp} XP · ${leftText(o.expires_at)}</small></div>`).join("") || `<p class="gmuted">Nincs felvett városi megbízás — a Céhház megbízás-tábláján találsz.</p>`));
+  panel("📜 Küldetések", sec.join(""));
+}
 /* Más játékos karakterlapja (ha odamész hozzá) */
 export async function openPlayerCard(id) {
   let r;
@@ -688,8 +713,9 @@ export function runAction(action) {
   else if (action === "guildreq") openGuildRequests();
   else if (kind === "rest") openRest(arg);
   else if (action === "profile") openProfile();
+  else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206f").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206f").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206g").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206g").then(m => m.startShift());
 }
-addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });
+addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

@@ -491,6 +491,20 @@ async function bountyView(c, pl) {
   const { rows } = await c.query(`SELECT id, target, need, progress, reward, xp, status, expires_at FROM game_bounties WHERE user_id = $1 AND status IN ('offer','accepted') ORDER BY status DESC, id`, [pl.user_id]);
   return rows.map(r => ({ ...r, rec: recommendedLevel(r.target) }));
 }
+/* Küldetésnapló: minden, amit a játékos felvett (szörnyvadászat, városi megbízás, céhmesteri különleges, titkos küldetés) */
+router.get("/questlog", handle((req, uid) => tx(uid, async (c, pl) => {
+  const { rows: bounties } = await c.query(`SELECT id, target, need, progress, reward, xp, expires_at FROM game_bounties
+                                            WHERE user_id = $1 AND status = 'accepted' ORDER BY expires_at`, [uid]);
+  const { rows: orders } = await c.query(`SELECT o.id, o.giver, o.item, o.qty, o.min_q, o.reward, o.xp, o.expires_at,
+      COALESCE((SELECT sum(i.qty) FROM game_items i WHERE i.user_id = o.user_id AND i.item = o.item AND i.q >= o.min_q), 0)::int AS have
+    FROM game_orders o WHERE o.user_id = $1 AND o.status = 'accepted' ORDER BY o.expires_at`, [uid]);
+  const { rows: qs } = await c.query(`SELECT quest, stage FROM game_quests WHERE user_id = $1`, [uid]);
+  const st = Object.fromEntries(qs.map(r => [r.quest, r.stage]));
+  const specials = SPECIAL.filter(s => st[s.id] === 1 || st[s.id] === 2)
+    .map(s => ({ id: s.id, name: s.name, desc: s.desc, boss: s.boss, floor: s.floor, reward: s.reward, stage: st[s.id] }));
+  return { bounties: bounties.map(r => ({ ...r, rec: recommendedLevel(r.target) })), orders, specials,
+           fenevad: st.fenevad >= 1 && st.fenevad <= 3 ? st.fenevad : 0 };
+})));
 router.get("/bounties", handle((req, uid) => tx(uid, async (c, pl) => ({ bounties: await bountyView(c, pl), level: combatLevel(pl.combat_xp) }))));
 router.post("/bounties/accept", handle((req, uid) => { at(uid, "cehhaz"); return tx(uid, async (c, pl) => {
   const { rows: [{ n }] } = await c.query(`SELECT count(*)::int n FROM game_bounties WHERE user_id = $1 AND status = 'accepted'`, [uid]);
