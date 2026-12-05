@@ -1,10 +1,10 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q } from "./craft-data.js?v=20261206t";
-import { runStages } from "./minigames.js?v=20261206t";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS } from "./combat-data.js?v=20261206t";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206t";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q } from "./craft-data.js?v=20261206v";
+import { runStages } from "./minigames.js?v=20261206v";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS } from "./combat-data.js?v=20261206v";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261206v";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -635,6 +635,35 @@ export async function placeFurniture(item, x, y) {
   try { await api("home/place", { item, x, y }); toast("A helyére került!"); return true; } catch (e) { toast(e.message, true); return false; }
 }
 
+/* ── Padli: szabad kérdés (a szerver a játék kalauza alapján válaszol) ── */
+const askHist = [];
+export function openAsk() {
+  const body = panel("💬 Kérdezd Padlit!", `<div class="gask-log" id="gAskLog"></div>
+    <form class="gask" id="gAskForm"><input type="text" id="gAskQ" maxlength="300" placeholder="pl. Hol tudok gyógyitalt főzni?" autocomplete="off"><button type="submit">Kérdezem</button></form>
+    <div class="gask-tips">${["Mivel kezdjek?", "Hogyan keressek pénzt?", "Hol veszek kardot?", "Mire jó a tanya?", "Hogyan gyógyulok meg?"].map(t => `<button type="button" data-tip="${esc(t)}">${esc(t)}</button>`).join("")}</div>`);
+  const logEl = body.querySelector("#gAskLog"), form = body.querySelector("#gAskForm"), inp = body.querySelector("#gAskQ");
+  const draw = () => {
+    logEl.innerHTML = (askHist.length ? askHist : [{ who: "padli", text: "Kérdezz bátran bármit a városról, a szakmákról, a harcról — segítek! 😊" }])
+      .map(h => `<div class="gask-msg ${h.who}">${h.who === "padli" ? "<b>Padli:</b> " : ""}${esc(h.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</div>`).join("");
+    logEl.scrollTop = logEl.scrollHeight;
+  };
+  const send = async q => {
+    q = String(q || "").trim(); if (!q || form.dataset.busy) return;
+    form.dataset.busy = "1"; inp.value = "";
+    askHist.push({ who: "me", text: q }); askHist.push({ who: "padli", text: "…" }); draw();
+    try {
+      const r = await fetch("/api/game/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q, history: askHist.slice(0, -2).slice(-6) }) });
+      const j = await r.json().catch(() => ({}));
+      askHist[askHist.length - 1].text = r.ok ? j.answer : (j.error || "Hiba történt.");
+    } catch { askHist[askHist.length - 1].text = "Nem értem el a szervert… próbáld újra!"; }
+    while (askHist.length > 20) askHist.shift();
+    delete form.dataset.busy; draw(); inp.focus?.();
+  };
+  form.onsubmit = e => { e.preventDefault(); send(inp.value); };
+  body.querySelectorAll("[data-tip]").forEach(b => b.addEventListener("click", () => send(b.dataset.tip)));
+  draw(); setTimeout(() => inp.focus?.(), 50);
+}
+
 /* ── Kovács: javítás és fejlesztés ── */
 export async function openForge() {
   await loadState(); if (!S) return;
@@ -1026,6 +1055,7 @@ export function runAction(action) {
   else if (action === "farmmgr") openFarm();
   else if (action === "farmtower") openTower();
   else if (action === "forge") openForge();
+  else if (action === "padli:ask") openAsk();
   else if (kind === "plot") plotAction(+arg);
   else if (action === "sleep") doSleep();
   else if (action === "home:buy") buyHome();
@@ -1045,7 +1075,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261206t").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261206t").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261206v").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261206v").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); });

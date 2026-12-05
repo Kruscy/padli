@@ -11,15 +11,56 @@ export const DIALOGS = {
   padli: {
     start: "a",
     nodes: {
-      a: { text: "Szia, {nev}! Üdv Towniában! Én vagyok Padli, a város... hát, mindenese.", mood: "vidam", next: "b" },
-      b: { text: "Mit szeretnél tudni?", choices: [
-        { label: "Mit lehet itt csinálni?", next: "mit" },
-        { label: "Kik laknak itt?", next: "kik" },
+      a: { text: "Szia, {nev}! Üdv Towniában! Én vagyok Padli, a város... hát, mindenese. Bármit kérdezhetsz, szívesen segítek!", mood: "vidam", next: "b" },
+      b: { text: "Miben segíthetek?", choices: [
+        { label: "💬 Kérdezek valamit (bármit!)", action: "padli:ask" },
+        { label: "🐣 Új vagyok, mivel kezdjem?", next: "kezd1" },
+        { label: "🗺️ Mi merre van?", next: "hol" },
+        { label: "🎮 Hogyan irányítok?", next: "ir1" },
+        { label: "💰 Hogyan keressek pénzt?", next: "penz1" },
+        { label: "⚒️ Mik azok a szakmák?", next: "szak1" },
+        { label: "⚔️ Harc és kazamata", next: "harc1" },
         { label: "Semmi, csak köszöntem.", next: "pa" },
       ] },
-      mit: { text: "Minden házba be tudsz menni: koppints rá, vagy állj az ajtó elé, és lépj be. A Céhházban megbízásokat vállalhatsz, a Kovácsműhelyben kovácsolhatsz, a Bájitalboltban főzhetsz. A virágokról kamillát, a bokrokról csipkebogyót szedhetsz: koppints rájuk! Keleten van a Lakóház (Irén, az ingatlanos árulja a lakást), az Üzletsor, ahol boltot bérelhetsz, az Asztalosműhely és a Piac — a főúton tovább keletre, az erdőn túl pedig Gyuri gazda tanyája.", next: "b" },
-      kik: { text: "A Könyvtáros, a Pék néni, a Fordítómester, a Fogadós, a Kovács, a Bájitalos, a Borbély és a Céhmester. Mindenki a saját házában dolgozik, menj be hozzájuk nyugodtan!", next: "b" },
-      pa: { text: "Akkor jó szaladgálást! Itt leszek a szökőkútnál.", mood: "vidam", next: null },
+      // első lépések
+      kezd1: { text: "Semmi pánik, mindenki így kezdte! Először nyisd meg a térképet (az M gombbal, vagy a bal felső gombban 🗺️), és sétálj egyet: minden házba be lehet menni.", next: "kezd2" },
+      kezd2: { text: "Utána szedj egy kis kamillát a virágokról és csipkebogyót a bokrokról: csak koppints rájuk! Ezekből bájitalt lehet főzni.", next: "kezd3" },
+      kezd3: { text: "Aztán menj le délre a Céhházba: Ilka a pultnál, a falon a táblák. A 📜 Megbízások táblán vállalj el valamit — a hozzávalót a műhelyekben elkészítheted, és szépen fizetnek érte.", next: "kezd4" },
+      kezd4: { text: "Ha kalandra vágysz: főzz gyógyitalt a Bájitalboltban, vegyél kezdő kardot a Kovácsnál, és nézz be a Mélykazamata 1. szintjére, fent északon a kőboltívnél. Az első szint pont egy főre van szabva!", next: "kezd5" },
+      kezd5: { text: "Ha már van egy kis pénzed, Irén a keleti negyedben lakást árul — ott főzhetsz és alhatsz. A főúton keletre pedig Gyuri gazda tanyája vár, ott mindig van munka. És ha bármi kérdésed van, gyere vissza hozzám!", mood: "vidam", next: "b" },
+      // hol mi van
+      hol: { text: "Itt vagyunk a város közepén, a szökőkútnál. Melyik részt mutassam?", choices: [
+        { label: "⬆️ Észak és északnyugat", next: "eszak" },
+        { label: "⬇️ Dél és délnyugat", next: "del" },
+        { label: "➡️ A keleti negyed", next: "kelet" },
+        { label: "🌾 Gyuri gazda tanyája", next: "tanya" },
+        { label: "Köszi, ennyi elég.", next: "b" },
+      ] },
+      eszak: { text: "Északnyugaton a Könyvtár (visszatérés-tekercs a kazamatához), a Pékség (reggeli műszak pénzért) és a Borbély (új külső). Északon a Fordítóműhely és a nagy Fogadó: felszolgálhatsz, és szobát is kivehetsz éjszakára.", next: "eszak2" },
+      eszak2: { text: "A város északi szélén, a kőboltív alatt nyílik a Mélykazamata: 8 szint szörnyekkel, kincsekkel és ércekkel. Lefelé egyre veszélyesebb!", next: "hol" },
+      del: { text: "Délnyugaton a Kovácsműhely (kovácsolás, fegyverek, javítás és fejlesztés) és a Bájitalbolt (bájitalok főzése és vásárlása). Délen, a tó felé a Céhház: megbízások, szörnyvadászat, és ott bérelhetsz kalandor-társakat is.", next: "del2" },
+      del2: { text: "A Céhház emeletén a Céhmester ül: ha már erős vagy, ő ad különleges, főellenséges megbízásokat, nagy jutalommal.", next: "hol" },
+      kelet: { text: "Keleten az Üzletsor: ott saját boltot bérelhetsz, és segédet is felvehetsz. Mellette a Lakóház — Irén, az ingatlanos áll előtte, tőle veheted meg a lakásodat.", next: "kelet2" },
+      kelet2: { text: "Lejjebb az Asztalosműhely (bútorok, kosár) és a Piac, ahol az árusnál konyhai alapanyagokat veszel. A főúton tovább keletre, az erdőn át jutsz Gyuri tanyájára.", next: "hol" },
+      tanya: { text: "Gyuri tanyáján mindig van mit csinálni! Fejhetsz, tojást szedhetsz, arathatsz, fát vághatsz — minden munka egy kis mini-játék, és energiába kerül, ami lassan visszatöltődik.", next: "tanya2" },
+      tanya2: { text: "Gyuritól földet is bérelhetsz, ott magad vetsz és aratsz. A birtok délkeleti szélén van a kőfejtő: csákánnyal, baltával, ásóval dupla annyit hozol. Ha a táskádban van a jó szerszám, mindenhol többet gyűjtesz.", next: "hol" },
+      // irányítás
+      ir1: { text: "Koppints oda, ahová menni szeretnél — vagy használd a nyilakat, illetve a WASD-t. Ha valakivel beszélni akarsz, koppints rá, vagy állj mellé, és nyomd meg az E-t.", next: "ir2" },
+      ir2: { text: "Bal fent van a portréd egy kis ☰ jellel: abból nyílik a Táska (I), a Profil (P), a Küldetések (K) és a Térkép (M). Jobb fent látod a pénzedet és a tanyai energiádat (⚡). Enterrel írhatsz a közös csevegőbe.", next: "ir3" },
+      ir3: { text: "A táskában koppints egy tárgyra: megmutatja, mire jó, és ha ital vagy étel, ott meg is ihatod vagy eheted. A csillagok színe a minőséget mutatja: zöld, kék, lila, és a legjobb a narancs!", next: "b" },
+      // pénz
+      penz1: { text: "100 bronz egy ezüst, 100 ezüst egy arany. Pénzt sokféleképpen kereshetsz: a Céhházban megbízásokkal és szörnyvadászattal, vagy ha eladod, amit készítettél vagy gyűjtöttél.", next: "penz2" },
+      penz2: { text: "A Pékségben reggeli műszakot vállalhatsz, a Fogadóban felszolgálhatsz — mindkettő egy gyors kis játék. Később saját boltot is nyithatsz az Üzletsoron, ahol a vevők akkor is vásárolnak, ha nem vagy ott.", next: "penz3" },
+      penz3: { text: "Tipp: ha a Céhházban „bolti kérést” látsz, az azt jelenti, hogy valamelyik boltban elfogyott valami — ilyenkor a céh jól megfizeti, ha hozol belőle!", next: "b" },
+      // szakmák
+      szak1: { text: "Öt szakma van: Kovácsolás, Alkímia (bájitalok), Főzés, Asztalosság és Gazdálkodás. Mindegyiknek saját szintje van, a táskádban látod őket.", next: "szak2" },
+      szak2: { text: "Készítéskor mini-játékokat játszol: hevítés, kalapálás, keverés, fűrészelés... Minél jobban megy, annál több csillagot ér a tárgy, és annál többet fizetnek érte.", next: "szak3" },
+      szak3: { text: "Főzni a saját lakásod tűzhelyén vagy a kazamata tábortüzénél lehet. 3. szinttől pedig gyártási rendet is beállíthatsz: a műhely magától gyárt, amíg máshol jársz — akár estére időzítve!", next: "b" },
+      // harc
+      harc1: { text: "A Mélykazamata a város északi szélén van. A szörnyek felett látod, hányas szinttől ajánlott megküzdeni velük. Az első szint egyedül is jól megy, lejjebb már társak kellenek!", next: "harc2" },
+      harc2: { text: "Harcban támadhatsz (jókor nyomd a gombot!), varázsolhatsz (manába kerül), ihatsz gyógyitalt vagy manaitalt, védekezhetsz vagy elfuthatsz. A Céhházban kalandor-társakat bérelhetsz, és más játékosok is beszállhatnak melléd.", next: "harc3" },
+      harc3: { text: "Eldugott tábortüzeknél pihenhetsz, és a Könyvtárostól kért visszatérés-tekercs egy pillanat alatt kihoz. A fegyvered kopik: időnként vidd el a Kovácshoz javítani! Szintlépéskor a Profilban oszthatsz el pontokat.", next: "b" },
+      pa: { text: "Akkor jó szaladgálást! Itt leszek a szökőkútnál, ha kellek.", mood: "vidam", next: null },
     },
   },
   gazda: {

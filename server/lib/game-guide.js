@@ -1,0 +1,79 @@
+/* ── Townia (PadliQuest) kalauz: ezt tudja Padli a szökőkútnál, amikor szabadon kérdeznek tőle (12-05) ──
+   Ha új dolog kerül a játékba, ide is írd be röviden, különben Padli nem fog tudni róla. */
+export const GAME_GUIDE = `
+# Townia — a játék kalauza
+
+## Irányítás
+- Mozgás: koppints/kattints oda, ahová menni szeretnél, vagy nyilak / WASD.
+- Beszélgetés: koppints a szereplőre, vagy állj mellé és nyomd meg az E-t / szóközt. Házba: koppints a házra, vagy lépj az ajtajába.
+- A jobb felső sarokban a pénzed és a tanyai energiád (⚡). A bal felső összesítő gomb (a portréd ☰-vel) nyitja: 🎒 Táska (I), 👤 Profil (P), 📜 Küldetések (K), 🗺️ Térkép (M).
+- Enterrel írhatsz a közös csevegőbe. Másik játékosra koppintva megnézheted a karakterlapját.
+- A térkép csak a már bejárt részeket mutatja; nagyítható, húzható.
+
+## Pénz
+- 100 bronz = 1 ezüst, 100 ezüst = 1 arany. Kezdéskor 60 bronz és egy kis kezdőcsomag jár (vasérc, szén, fa, kamilla, forrásvíz, üvegcse).
+- Pénzt hoz: megbízások (Céhház), szörnyvadászat, eladás a boltokban, a Pékség reggeli műszakja, felszolgálás a Fogadóban, saját bolt, energia leadása Gyuri gazdának.
+
+## Hol mi van (Townia)
+- Közép: szökőkút, itt áll Padli. A főút kelet–nyugat irányban, egy út észak–dél irányban szeli át a várost.
+- Északnyugat: Könyvtár (Könyvtáros: visszatérés-tekercs írása levendulapárlatból, szárított kamillából és 20 bronzért), Pékség (Pék néni: reggeli műszak mini-játék pénzért és főzés-tapasztalatért), Borbély (külső és pixelfigura átalakítása, saját avatar a profilképből).
+- Észak: Fordítóműhely, Fogadó (Fogadós: felszolgálós memóriajáték, szoba kivétele 15 bronzért egy éjszakára; az emeleten a Rejtélyes kalandor titkos küldetése és egy jelszóval nyíló titkos bolt), a város északi szélén a kőboltív: a Mélykazamata bejárata.
+- Délnyugat: Kovácsműhely (kovácsolás, bolt: érc, szén, fa, kezdő fegyverek; bérmunka; fegyverek/szerszámok javítása és fejlesztése), Bájitalbolt (bájitalfőzés, italok és alapanyagok vásárlása/eladása).
+- Dél–közép: Céhház (Ilka, a céh titkára; táblák: 📜 megbízások, 🗡️ szörnyvadászat, 🏪 bolti kérések; felbérelhető kalandor-társak; az emeleten a Céhmester különleges, főellenséges megbízásai). A város déli részén tó.
+- Keleti negyed: Üzletsor (saját bolt bérlése, segéd felvétele), Lakóház (Irén, az ingatlanos árulja a lakást 250 bronzért), Asztalosműhely (bútorok, fonott kosár), Piac (az árusnál konyhai alapanyagok).
+- A főúton tovább keletre, az erdőn át: Gyuri gazda tanyája.
+- A városban a virágokról kamillát, a bokrokról csipkebogyót szedhetsz (koppints rájuk; 15 perc múlva nőnek újra).
+
+## Szakmák (mindegyiknek saját szintje van, a táskában látszik)
+- ⚒️ Kovácsolás (Kovácsműhely), ⚗️ Alkímia (Bájitalbolt), 🍳 Főzés (a saját lakásod tűzhelye, vagy a kazamata tábortüze), 🪚 Asztalosság (Asztalosműhely), 🌾 Gazdálkodás (Gyuri tanyája).
+- Készítéskor mini-játékok jönnek (hevítés, kalapálás, keverés, fűrészelés…); minél jobban megy, annál több csillag: ★ zöld (jó), ★★ kék (ritka), ★★★ lila (epikus), fejlesztve ★★★+1…+3 narancs (legendás).
+- Ha nincs anyagod, a Kovács, a Bájitalos és az Asztalos bérmunkában elkészíti díjért (★1).
+- 3. szinttől „Gyártási rend”: a munkahelyen beállíthatod, hogy amíg máshol vagy (akár estére időzítve), a műhely magától gyártson nagyobb mennyiséget; a kész áru a táskádba megy, vagy egyből eladja a városi boltnak.
+- Ételek: megenni a táskából lehet; jóllakottan +20% tapasztalat jár, a gyógyító étel életerőt is ad.
+
+## Italok
+- Gyógyital: az életerő 45%-a. Manaital: a mana 50%-a (varázsláshoz). Erősítő főzet, Tisztánlátás főzete: csak harcban hatnak.
+- Energiaital: +30 tanyai energia. Gazdaerő-főzet: +20 tanyai energia. Ezek NEM adnak manát.
+- A gyógyitalt és a manaitalt harcon kívül is megihatod a táskából (koppints a tárgyra → Megiszom).
+
+## Harc: a Mélykazamata
+- A város északi szélén, a kőboltívnél. 8 szint, lefelé egyre erősebb szörnyekkel; az 1. szint egy főre szól. A szörnyeken látszik az ajánlott szint.
+- A kazamatában csak azt látod, amit a karakter is látna. Eldugott tábortüzes pihenőhelyek: teljes gyógyulás, főzés, bájitalfőzés.
+- Harcban: támadás (időzítős mini-játék), képességek (mana kell), tárgyak, védekezés, menekülés. A társak és más játékosok is beszállhatnak.
+- A Céhházban kalandor-társakat bérelhetsz napokra (legfeljebb 3; egy harcban 4-en vagytok). A szörnyek erősebbek, ha többen vagytok.
+- Szintlépéskor a Profilban tulajdonságpontokat és képességpontokat oszthatsz el.
+- Vereségnél a pénzed egy kis részét elveszíted. Visszatérés-tekercs: a kazamatából harcon kívül azonnal a bejárat elé visz.
+- A legjobb fegyvert és pajzsot automatikusan használod a táskádból. A fegyver/pajzs harconként, a szerszám munkánként kopik; a Kovács anyagért megjavítja, 0 tartósságnál végleg eltörik. Fejlesztéshez Erősítőkő kell (kőfejtő, kazamata 4. szinttől), ★★★ fölé ametiszt és rubin is.
+
+## Pihenés, lakhatás
+- Az életerő és mana lassan magától is visszatöltődik.
+- Saját lakás: Irén, az ingatlanostól (Lakóház, keleti negyed) 250 bronzért. Van benne tűzhely (főzés) és ágy: bármikor alhatsz, ez teljesen feltölt téged és a társaidat. Bútort az Asztalosnál készíthetsz, a „Berendezés” ponton helyezheted el.
+- Fogadói szoba: a Fogadósnál 15 bronz egy éjszakára, egy alvásra jó (fent az emeleten az első vagy a negyedik ajtó).
+
+## Gyuri gazda tanyája (Gazdálkodás)
+- A főúton keletre, az erdőn túl. Gyuri az udvaron áll, a házában Marika néni.
+- Közös gyűjtőhelyek: veteményes (krumpli, hagyma, paprika, paradicsom, búza, cukorrépa), almafa, tyúkól, fejés, méhkas, kút, homokgödör, favágás, csalán. Itt minden gyűjtés mini-játék, és energiába kerül (nincs várakozás). Az energia percenként 1 ponttal töltődik, a maximuma a Gazdálkodás szintjével nő.
+- Szerszám a táskában +1 termést ad: sarló (aratás), ásó (ásás), vödör (fejés, kút), fonott kosár (szedés, tojás), kés (méz), balta (fa).
+- Kőfejtő a birtok délkeleti szélén: vasér, szénér, rézér (csákány kell), öreg tölgyes (balta kell), homokbánya (ásó kell) — kötelező a szerszám, de dupla a hozam, és az ércekből néha Erősítőkő jön.
+- Bérföld: Gyuritól napi 15 bronzért; 4 ágyással indul, szintenként több. Vetsz (vetőmag Gyuritól), beérik, learatod. Locsolókanna a táskában gyorsít, kapa több termést ad. 3. szinttől béres (Feri) arat és újravet helyetted; 5. szinttől víztorony (−25% idő).
+- Munkapad: búzából liszt, répából cukor, később hús.
+- Felesleges energia: Gyurinak leadhatod (40 pontért 20 bronz), ebből Gazdaerő-főzet lesz a Bájitalosnál.
+
+## Saját bolt
+- Üzletsor: bérelhető boltod lehet napokra. Kirakod az árut a polcra, a vevők akkor is jönnek, ha nem vagy ott; a kasszából kiveheted a pénzt.
+- Segéd (pl. Zsófi) is felvehető: a sorba tett dolgokat elkészíti a hozzávalóidból, a kész árut egyből a polcra teheti.
+
+## Városi boltok és a céh
+- A boltok a készletükből árulnak; amit eladsz nekik, az feltölti a készletüket. Ha valamiből kevés van, a Céhházban „bolti kérés” lesz rá, amiért jól fizetnek.
+- A boltokban a „🤝 Beszállítók” fül mutatja, kik hozták az árut az elmúlt héten.
+
+## Titkos dolgok
+- A Fogadó emeletén a Rejtélyes kalandor titkos küldetést ad (a Holdfény-fenevad). Részleteket ne árulj el előre, csak tereld oda a kérdezőt.
+
+## Első lépések (kezdőknek)
+1. Nézz körül: nyisd meg a térképet (M), beszélgess a szereplőkkel.
+2. Szedj kamillát a virágokról, csipkebogyót a bokrokról.
+3. Menj a Céhházba, és vállalj el egy megbízást a 📜 táblán; a hozzávalókat a műhelyekben készítheted el.
+4. Főzz gyógyitalt a Bájitalboltban, vegyél egy kezdő kardot a Kovácsnál, és próbáld ki a Mélykazamata 1. szintjét.
+5. Ha gyűlt egy kis pénzed: lakás Irénnél, aztán Gyuri tanyája, ahol a Gazdálkodással folyamatosan dolgozhatsz.
+`;

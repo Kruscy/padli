@@ -12,7 +12,10 @@ import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, p
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";
-import { addWear } from "../lib/game-gear.js";   // harcmotor (a városi szerver WebSocketjén fut)
+import { addWear } from "../lib/game-gear.js";
+import { GAME_GUIDE } from "../lib/game-guide.js";
+import { callGemini } from "../lib/gemini-client.js";
+import padliConfig from "../padli-config.js";   // harcmotor (a városi szerver WebSocketjén fut)
 import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL, BATTLE_ITEMS } from "../../public/js/game/combat-data.js";
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
@@ -447,6 +450,54 @@ router.post("/forge/upgrade", handle((req, uid) => {
     await addItem(c, uid, item, q + 1, 1);
     return { ...(await state(c, pl)), msg: `✨ Fejlesztve: ${ITEMS[item].name} ${q + 1 > 3 ? `★★★+${q - 2}` : "★".repeat(q + 1)} — erősebb és tartósabb!` };
   });
+}));
+
+/* ── Padli a szökőkútnál: bármit kérdezhetsz a játékról (a kalauz + a te állapotod alapján válaszol, Geminivel) ── */
+const PADLI_NPC = MAPS.town.npcs.find(n => n.id === "padli");
+const STATION_NAME = { kovacsmuhely: "Kovácsműhely", bajitalbolt: "Bájitalbolt", konyha: "a lakásod tűzhelye / tábortűz", asztalos: "Asztalosműhely", tanya: "Gyuri munkapadja a tanyán" };
+const SHOP_NAME_HU = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", piac: "Piaci árus", asztalos: "Asztalos", titkosbolt: "Titkos bolt (Árnyárus)" };
+/* a receptek és a boltok kínálata a játék adataiból (mindig naprakész) */
+const RECIPE_LIST = () => "## Receptek (hol, hányas szinttől, mi kell hozzá)\n" + Object.entries(RECIPES).map(([id, r]) =>
+  `- ${ITEMS[id].name}${r.out > 1 ? ` (×${r.out})` : ""}: ${STATION_NAME[r.station] || r.station}, ${r.lvl}. szint — ${Object.entries(r.in).map(([k, n]) => `${n} ${ITEMS[k].name}`).join(", ")}`).join("\n")
+  + "\n\n## Boltok kínálata (amíg van készleten)\n" + Object.entries(SHOPS).filter(([k]) => k !== "titkosbolt").map(([k, sh]) => `- ${SHOP_NAME_HU[k]}: ${sh.buy.map(i => ITEMS[i].name).join(", ")}`).join("\n");
+const askLog = new Map();   // uid → [időbélyegek]
+router.post("/ask", handle(async (req, uid) => {
+  const w = at(uid, "town");
+  if (Math.abs(w.x - PADLI_NPC.x) + Math.abs(w.y - PADLI_NPC.y) > 4) throw err(400, "Menj oda Padlihoz, a szökőkúthoz.");
+  const q = String(req.body.q || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (q.length < 2) throw err(400, "Mit szeretnél kérdezni?");
+  const now = Date.now(), log = (askLog.get(uid) || []).filter(t => now - t < 3600e3);
+  if (log.length && now - log[log.length - 1] < 3000) throw err(429, "Lassabban, még az előzőn gondolkodom! 😅");
+  if (log.length >= 40) throw err(429, "Most már elfáradtam a sok kérdéstől… nézz vissza kicsit később!");
+  log.push(now); askLog.set(uid, log);
+  const hist = (Array.isArray(req.body.history) ? req.body.history : []).slice(-6)
+    .map(h => ({ role: h.who === "padli" ? "model" : "user", parts: [{ text: String(h.text || "").slice(0, 600) }] }));
+  // a kérdező állapota, hogy személyre szabottan tudjon tanácsot adni
+  const me = await tx(uid, async (c, pl) => {
+    const st = await state(c, pl);
+    const sk = Object.entries(st.skills).map(([k, v]) => `${SKILLS[k].name} ${v.lvl}.`).join(", ");
+    return `A kérdező neve: ${req.session.user.username}. Harci szint: ${combatLevel(pl.combat_xp)}. Kaszt: ${pl.class || "?"}, faj: ${pl.race || "?"}. Pénz: ${moneyText(st.coins)}. Szakmák: ${sk}. `
+      + `Lakás: ${st.homeBought ? "van" : "nincs"}. Bérföld: ${st.farm && new Date(st.farm.rented_until) > new Date() ? "van" : "nincs"}. Tanyai energia: ${st.energy.now}/${st.energy.max}. `
+      + `Táskában: ${st.items.slice(0, 25).map(i => `${ITEMS[i.item]?.name || i.item}${i.q ? ` ${"★".repeat(Math.min(3, i.q))}` : ""} ×${i.qty}`).join(", ") || "üres"}.`;
+  });
+  const system = `Te Padli vagy, Townia (egy magyar, böngészős pixel-RPG) kedves, vidám mindenese, aki a város közepén, a szökőkútnál áll. `
+    + `Egy játékos kérdez tőled. Válaszolj magyarul, tegezve, nagyon kezdőbarát módon: röviden (legfeljebb 5-6 mondat), konkrétan, `
+    + `hogy hova menjen, kihez, mit csináljon, lépésenként, ha kell. Csak a lenti kalauzban szereplő dolgokat állítsd a játékról; `
+    + `ha valamit nem tudsz, mondd meg őszintén, és javasolj valamit, ami biztosan létezik. Ne találj ki helyeket, tárgyakat, szereplőket. `
+    + `Ha nem a játékról kérdeznek, egy mondatban, kedvesen tereld vissza a beszélgetést a játékra. Ne használj Markdown-címsorokat; legfeljebb rövid felsorolást. `
+    + `${hist.length ? "Ez egy folytatódó beszélgetés: NE köszönj újra, és ne üdvözöld újra Towniában, rögtön válaszolj. " : "Ez az első kérdése: egy rövid, kedves köszönés belefér. "}`
+    + `Nézd meg a kérdező táskáját is, és ha kell, mondd meg pontosan, mi hiányzik még neki (pl. a kamillát előbb szárítani kell). `
+    + `Emojit mértékkel használhatsz. Ne használj **csillagos** kiemelést.\n\n${me}\n\n${GAME_GUIDE}\n\n${RECIPE_LIST()}`;
+  let text = null;
+  try {
+    const data = await callGemini(padliConfig.general.geminiModel, {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [...hist, { role: "user", parts: [{ text: q }] }],
+      generationConfig: { temperature: 0.6, maxOutputTokens: 600, thinkingConfig: { thinkingBudget: 0 } },
+    }, 30000, "padli-jatek");
+    text = data?.candidates?.[0]?.content?.parts?.map(p => p.text).join("").trim() || null;
+  } catch (e) { console.error("[játék] Padli kérdés:", e.message); }
+  return { answer: text || "Hűha, most összegabalyodtak a gondolataim… 😵 Kérdezd meg újra egy kicsit később, vagy válassz a kérdéseim közül!" };
 }));
 
 /* ── Energia leadása Gyuri gazdának: 40 pontból 1 Gazdaerő-főzet lesz a Bájitalosnál, érte 20 bronz jár ── */
