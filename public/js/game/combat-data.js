@@ -40,16 +40,20 @@ export function statsFor(cls, lvl) {
 export const SKILLS = {
   pajzstores:  { name: "Pajzstörés",      cls: "harcos",   lvl: 1, mp: 4,  kind: "dmg",  stat: "atk", pow: 1.2, el: "fizikai", status: { id: "sebezheto", turns: 3, chance: 1 }, fx: "slash" },
   csatakialtas:{ name: "Csatakiáltás",    cls: "harcos",   lvl: 3, mp: 6,  kind: "buff", status: { id: "erositett", turns: 3 }, fx: "boost" },
+  pajzsdofes:  { name: "Pajzsdöfés",      cls: "harcos",   lvl: 2, mp: 6,  kind: "dmg",  stat: "atk", pow: 0.7, el: "fizikai", status: { id: "kabult", turns: 1, chance: 1 }, stun: true, fx: "slash" },
   orvenycsapas:{ name: "Örvénycsapás",    cls: "harcos",   lvl: 5, mp: 9,  kind: "all",  stat: "atk", pow: 0.9, el: "fizikai", fx: "slash" },
   tuzgolyo:    { name: "Tűzgolyó",        cls: "magus",    lvl: 1, mp: 5,  kind: "dmg",  stat: "mag", pow: 1.5, el: "tuz", status: { id: "eges", turns: 2, chance: 0.3 }, fx: "fire" },
   jegszilank:  { name: "Jégszilánk",      cls: "magus",    lvl: 1, mp: 5,  kind: "dmg",  stat: "mag", pow: 1.4, el: "jeg", status: { id: "fagyott", turns: 1, chance: 0.25 }, fx: "ice" },
   villamcsapas:{ name: "Villámcsapás",    cls: "magus",    lvl: 3, mp: 8,  kind: "dmg",  stat: "mag", pow: 1.9, el: "villam", fx: "thunder" },
+  benitovillam:{ name: "Bénító villám",   cls: "magus",    lvl: 4, mp: 8,  kind: "dmg",  stat: "mag", pow: 0.8, el: "villam", status: { id: "kabult", turns: 1, chance: 1 }, stun: true, fx: "thunder" },
   meteor:      { name: "Meteor",          cls: "magus",    lvl: 6, mp: 16, kind: "all",  stat: "mag", pow: 1.3, el: "tuz", fx: "explosion" },
   celzottloves:{ name: "Célzott lövés",   cls: "vadasz",   lvl: 1, mp: 4,  kind: "dmg",  stat: "atk", pow: 1.3, el: "fizikai", crit: 0.5, fx: "cut" },
   meregnyil:   { name: "Méregnyíl",       cls: "vadasz",   lvl: 2, mp: 5,  kind: "dmg",  stat: "atk", pow: 0.9, el: "fold", status: { id: "mergezett", turns: 3, chance: 0.9 }, fx: "plant" },
+  kabitonyil:  { name: "Kábító nyíl",     cls: "vadasz",   lvl: 3, mp: 6,  kind: "dmg",  stat: "atk", pow: 0.6, el: "fizikai", status: { id: "kabult", turns: 1, chance: 1 }, stun: true, fx: "cut" },
   nyilzapor:   { name: "Nyílzápor",       cls: "vadasz",   lvl: 4, mp: 9,  kind: "all",  stat: "atk", pow: 0.8, el: "szel", fx: "cut" },
   gyogyitas:   { name: "Gyógyítás",       cls: "gyogyito", lvl: 1, mp: 5,  kind: "heal", stat: "mag", pow: 2.0, fx: "aura" },
   fenyvillanas:{ name: "Fényvillanás",    cls: "gyogyito", lvl: 1, mp: 5,  kind: "dmg",  stat: "mag", pow: 1.3, el: "feny", fx: "spark" },
+  vakitofeny:  { name: "Vakító fény",     cls: "gyogyito", lvl: 4, mp: 7,  kind: "dmg",  stat: "mag", pow: 0.6, el: "feny", status: { id: "kabult", turns: 1, chance: 1 }, stun: true, fx: "spark" },
   aldas:       { name: "Áldás",           cls: "gyogyito", lvl: 3, mp: 8,  kind: "buff", status: { id: "aldott", turns: 3 }, fx: "shield" },
   feltamasztas:{ name: "Feltámasztás",    cls: "gyogyito", lvl: 6, mp: 14, kind: "revive", fx: "spirit" },
   fajvarazs:   { name: "Ősi erő",         cls: "*",        lvl: 2, mp: 6,  kind: "dmg",  stat: "mag", pow: 1.4, el: "race", fx: "spark" },
@@ -58,7 +62,7 @@ export const skillsFor = (cls, lvl) => Object.entries(SKILLS).filter(([, s]) => 
 
 export const STATUS = {
   mergezett: { name: "Mérgezett", emoji: "☠️" }, eges: { name: "Ég", emoji: "🔥" }, fagyott: { name: "Fagyott", emoji: "🧊" },
-  sebezheto: { name: "Sebezhető", emoji: "💔" }, erositett: { name: "Erősített", emoji: "💪" }, aldott: { name: "Áldott", emoji: "😇" },
+  sebezheto: { name: "Sebezhető", emoji: "💔" }, kabult: { name: "Kábult", emoji: "💫" }, erositett: { name: "Erősített", emoji: "💪" }, aldott: { name: "Áldott", emoji: "😇" },
 };
 
 /* fegyverek és páncél a táskából (a legjobbat használja), a minőség (csillag) szorzóval */

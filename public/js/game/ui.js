@@ -1,12 +1,12 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261207d";
-import { runStages } from "./minigames.js?v=20261207d";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261207d";
-import { MOBS } from "./town-map.js?v=20261207d";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS } from "./combat-data.js?v=20261207d";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261207d";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS } from "./craft-data.js?v=20261207f";
+import { runStages } from "./minigames.js?v=20261207f";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261207f";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261207f";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS } from "./combat-data.js?v=20261207f";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261207f";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -746,6 +746,9 @@ const mobPic = (e, size = 48) => {
   return `<span class="gjpic" style="width:${size}px;height:${size}px;background:url('${A}mobs/${e.boss ? e.boss.file : e.sheet}') 0 0 / ${bg} no-repeat"></span>`;
 };
 let journalCache = null;
+/* a szereplő festett portréja (ha van), különben a pixeles arca */
+const npcSprite = id => Object.values(GMAPS).flatMap(m => m.npcs || []).find(n => n.id === id)?.sprite || "Villager";
+const npcFace = (id, big = false) => `<img class="gjface ${big ? "big" : ""}" src="${A}portraits/${id}-alap.webp?h=${Math.floor(Date.now() / 3.6e6)}" data-fb="${A}faces/${npcSprite(id)}.png" alt="">`;
 export async function openJournal(tab = "item", sel = null) {
   try { journalCache = await api("journal"); } catch (e) { return toast(e.message, true); }
   const J = journalCache, has = (k, id) => J[k].includes(id);
@@ -760,7 +763,7 @@ export async function openJournal(tab = "item", sel = null) {
   const tile = id => {
     const known = has(tab, id);
     if (!known) return `<button type="button" class="gjt unknown" disabled><span class="gjq">❓</span><small>???</small></button>`;
-    const pic = tab === "item" ? icon(id, 32) : tab === "mob" ? mobPic(ENEMIES[id], 32) : tab === "place" ? `<span class="gjq">${PLACE_INFO[id].icon}</span>` : `<span class="gjq">🧑</span>`;
+    const pic = tab === "item" ? icon(id, 32) : tab === "mob" ? mobPic(ENEMIES[id], 32) : tab === "place" ? `<span class="gjq">${PLACE_INFO[id].icon}</span>` : npcFace(id);
     const name = tab === "item" ? ITEMS[id].name : tab === "mob" ? ENEMIES[id].name : tab === "place" ? PLACE_INFO[id].name : NPC_INFO[id].name;
     return `<button type="button" class="gjt ${sel === id ? "on" : ""}" data-jsel="${id}">${pic}<small>${esc(name)}</small></button>`;
   };
@@ -775,9 +778,10 @@ export async function openJournal(tab = "item", sel = null) {
         <small>💰 ${e.xp} XP · ${e.gold} bronz${drops ? ` · zsákmány: ${drops}` : ""}</small>
         <small>📍 ${esc(mobWhere(sel).join("; ") || "ismeretlen helyen")}</small></div></div>`;
     } else if (tab === "place") detail = `<div class="ginfo"><span class="gjq big">${PLACE_INFO[sel].icon}</span><div><b>${esc(PLACE_INFO[sel].name)}</b><small>${esc(PLACE_INFO[sel].desc)}</small></div></div>`;
-    else detail = `<div class="ginfo"><span class="gjq big">🧑</span><div><b>${esc(NPC_INFO[sel].name)}</b><small>${esc(NPC_INFO[sel].desc)}</small><small>📍 ${esc(PLACE_INFO[NPC_INFO[sel].where]?.name || "")}</small></div></div>`;
+    else detail = `<div class="ginfo">${npcFace(sel, true)}<div><b>${esc(NPC_INFO[sel].name)}</b><small>${esc(NPC_INFO[sel].desc)}</small><small>📍 ${esc(PLACE_INFO[NPC_INFO[sel].where]?.name || "")}</small></div></div>`;
   }
   const body = panel("📖 Napló", `${tabs}${detail}<div class="gjgrid">${lists[tab].map(tile).join("")}</div>`);
+  body.querySelectorAll("img.gjface[data-fb]").forEach(img => img.addEventListener("error", () => { if (img.dataset.fb) { img.src = img.dataset.fb; img.dataset.fb = ""; img.classList.add("pixel"); } }));
   body.onclick = e => {
     const t = e.target.closest("[data-jtab]"); if (t) return openJournal(t.dataset.jtab);
     const b = e.target.closest("[data-jsel]"); if (b) return openJournal(tab, b.dataset.jsel === sel ? null : b.dataset.jsel);
@@ -913,7 +917,7 @@ export async function openFarm() {
       <button type="button" id="gPlantAll" ${empty ? "" : "disabled"}>Elvetem</button></div>
     <label class="gcheck"><input type="checkbox" id="gReplant" ${f.replant ? "checked" : ""}> Aratás után ugyanazt vetem újra (a vetőmag árát levonja)</label>
     <h4>👨‍🌾 Béres</h4>${L < FARM_WORKER_LVL ? `<p class="gmuted">${FARM_WORKER_LVL}. szintű Gazdálkodástól fogadhatsz bérest: magától arat és újravet, akkor is, ha nem vagy itt (a termés a táskádba kerül, a tapasztalat fele jár).</p>`
-      : `<p class="gmuted">${worker ? `Feri még ${Math.round((new Date(f.worker_until) - Date.now()) / 3.6e6)} óráig dolgozik neked: amit beérik, learatja és újraveti.` : "Feri, a béres magától arat és újravet, akkor is, ha nem vagy itt."}</p>
+      : `<p class="gmuted">${worker ? `Feri még ${Math.round((new Date(f.worker_until) - Date.now()) / 3.6e6)} óráig dolgozik neked: amit beérik, learatja és újraveti.` : "Feri, a béres magától arat és újravet, akkor is, ha nem vagy itt."} Ő lassabban gondozza: amit ő vet újra, 2,5-ször annyi idő alatt érik.</p>
         <div class="gbtns">${[1, 3, 7].map(d => `<button type="button" data-worker="${d}">${worker ? "+" : ""}${d} nap (${moneyText(FARM_WORKER_WAGE * d)})</button>`).join("")}</div>`}
     <h4>💧 Víztorony</h4>${f.tower ? `<p class="gmuted">✅ Áll a víztornyod: minden 25%-kal gyorsabban nő.</p>` : L < twr.lvl ? `<p class="gmuted">${twr.lvl}. szinttől építhetsz víztornyot: minden 25%-kal gyorsabban nő.</p>`
       : `<p class="gmuted">Ára: ${money(twr.fee)} + ${twNeed}</p><div class="gbtns"><button type="button" id="gTower">Megépíttetem</button></div>`}
@@ -1227,7 +1231,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261207d").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261207d").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261207f").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261207f").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });

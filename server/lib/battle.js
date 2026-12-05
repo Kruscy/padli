@@ -169,18 +169,35 @@ async function logBattle(b, result, rewards) {
 const fid = f => f.side === "party" ? (f.comp ? `c${f.uid}_${f.merc}` : `p${f.uid}`) : f.id;
 const fighterView = f => ({ side: f.side, id: fid(f), uid: f.uid, comp: !!f.comp, kind: f.kind, name: f.name, cls: f.cls, race: f.race, lvl: f.lvl,
   hp: f.hp, maxhp: f.maxhp, mp: f.mp, maxmp: f.maxmp, el: f.el, art: f.art, sprite: f.sprite, status: f.status, skills: f.skills, weapon: f.weapon, armor: f.armor,
-  fled: !!f.fled, ready: !!f.pending });
+  fled: !!f.fled, ready: !!f.pending, merc: f.merc || null, owner: f.owner || null,
+  order: f.order ? (f.order.type === "skill" ? SKILLS[f.order.skill]?.name || f.order.skill : f.order.type) : null,
+  intent: f.intent || null, special: !!f.intentSpecial });
 function view(b, events = []) {
-  return { t: "g:b_state", id: b.id, round: b.round, phase: b.phase, deadline: b.deadline, boss: b.boss, map: b.map,
+  return { t: "g:b_state", id: b.id, round: b.round, phase: b.phase, deadline: b.deadline, boss: b.boss, map: b.map, warn: b.warn || null,
            party: b.party.map(fighterView), enemies: b.enemies.map(fighterView), events, result: b.result || null };
 }
 // játékosonként egyszer (a felbérelt társak a gazdájuk azonosítóját viselik — különben annyiszor futna le az animáció, ahány társ van)
-const broadcast = (b, events) => { const v = view(b, events); for (const uid of new Set(b.party.map(f => f.uid))) sendToUser(uid, v); };
+const broadcast = (b, events) => {
+  const v = view(b, events);
+  for (const uid of new Set(b.party.map(f => f.uid))) {
+    const known = b.known?.[uid];
+    const hide = k => !known || !known.has(k);
+    if (!v.enemies.some(e => e.special && hide(e.kind)) && !events.some(ev => ev.kind === "warn" && hide(ev.kindOf))) { sendToUser(uid, v); continue; }
+    sendToUser(uid, { ...v,
+      enemies: v.enemies.map(e => e.special && hide(e.kind) ? { ...e, intent: "❓❓❓" } : e),
+      warn: v.warn ? v.warn.map((w, i) => { const e = b.enemies.filter(x => x.intentSpecial)[i]; return e && hide(e.kind) ? `❓ ${e.name} valamire készül… legyetek résen!` : w; }) : null,
+      events: events.map(ev => ev.kind === "warn" && hide(ev.kindOf) ? { ...ev, text: `❓ Valami készül… legyetek résen!` } : ev) });
+  }
+};
 
 /* Napló: ezekkel a szörnyekkel már harcolt */
-function discoverMobs(uid, b) {
-  for (const k of new Set(b.enemies.map(e => e.kind)))
-    pool.query(`INSERT INTO game_discover (user_id, kind, key) VALUES ($1, 'mob', $2) ON CONFLICT DO NOTHING`, [uid, k]).catch(() => {});
+async function discoverMobs(uid, b) {
+  try {
+    const { rows } = await pool.query(`SELECT key FROM game_discover WHERE user_id = $1 AND kind = 'mob'`, [uid]);
+    (b.known ||= {})[uid] = new Set(rows.map(r => r.key));   // amivel MÁR harcolt (a mostani harc előtt)
+    for (const k of new Set(b.enemies.map(e => e.kind)))
+      await pool.query(`INSERT INTO game_discover (user_id, kind, key) VALUES ($1, 'mob', $2) ON CONFLICT DO NOTHING`, [uid, k]);
+  } catch {}
 }
 /* ── harc indítása / csatlakozás ── */
 async function start(p, mobId) {
@@ -200,7 +217,7 @@ async function start(p, mobId) {
   partyScale(b);
   battles.set(b.id, b);
   mobState.set(mob.id, { battle: b.id });
-  p.inBattle = b.id; discoverMobs(p.id, b);
+  p.inBattle = b.id; await discoverMobs(p.id, b); setIntents(b, b.round);
   schedule(b);
   broadcast(b, [{ kind: "start", text: `${mob.boss ? "Főellenség! " : ""}${b.enemies.map(e => e.name).join(", ")} támad!${b.overLvl ? ` (⚔️ ${b.overLvl} szinttel az ajánlott fölött vagy — erősebb lett, de többet is ér!)` : ""}` }]);
   announceMobs(p.map);
@@ -221,7 +238,7 @@ async function startQuest(p, mob) {
   levelScale(b);
   partyScale(b);
   battles.set(b.id, b);
-  p.inBattle = b.id; discoverMobs(p.id, b);
+  p.inBattle = b.id; await discoverMobs(p.id, b); setIntents(b, b.round);
   schedule(b);
   broadcast(b, [{ kind: "start", text: mob.intro + (b.overLvl ? ` (⚔️ ${b.overLvl} szinttel az ajánlott fölött vagy — erősebb lett, de többet is ér!)` : "") }]);
 }
@@ -238,7 +255,7 @@ async function join(p, id) {
     b.party.splice(b.party.indexOf(swapped), 1);
     await pool.query(`UPDATE game_mercs SET hp = $3, mp = $4, hp_at = now() WHERE user_id = $1 AND merc = $2`, [swapped.owner, swapped.merc, Math.max(1, swapped.hp), swapped.mp]).catch(() => {});
   }
-  b.party.push(f); p.inBattle = b.id; discoverMobs(p.id, b);
+  b.party.push(f); p.inBattle = b.id; await discoverMobs(p.id, b);
   for (const m of await loadMercs(f)) if (b.party.filter(x => !x.fled).length < MAX_PARTY) b.party.push(m);
   for (const x of b.party) x.hp0 ??= x.hp;
   partyScale(b);
@@ -250,6 +267,18 @@ function schedule(b) { clearTimeout(b.timer); b.timer = setTimeout(() => resolve
 async function act(p, id, a) {
   const b = battles.get(id);
   if (!b || b.phase !== "choose") return;
+  if (a?.order) {   // parancs egy társnak erre a körre (különben magától dönt)
+    const m = b.party.find(x => x.comp && x.owner === p.id && x.merc === String(a.merc || "") && x.hp > 0 && !x.fled);
+    if (!m) return;
+    const t = String(a.type || "");
+    if (t === "auto") m.order = null;
+    else if (t === "defend" || t === "attack") m.order = { type: t };
+    else if (t === "skill" && m.skills.includes(a.skill)) {
+      if (m.mp < SKILLS[a.skill].mp) return sendToUser(p.id, { t: "g:toast", text: `${m.name}: ehhez nincs elég manája.` });
+      m.order = { type: "skill", skill: a.skill };
+    } else return;
+    return broadcast(b, []);
+  }
   const f = b.party.find(x => x.uid === p.id && !x.comp && !x.fled);
   if (!f || f.hp <= 0) return;
   const type = String(a?.type || "");
@@ -292,6 +321,11 @@ function damage(attacker, target, { stat, pow, el, crit = 0, score = null }) {
 }
 function applyStatus(t, s, ev) {
   if (!s || Math.random() > (s.chance ?? 1)) return;
+  if (s.id === "kabult" && t.side === "enemy") {
+    if (t.stunCd > 0) { ev.text = (ev.text || "") + " — de még kábulatából éledezve ellenáll! 💢"; return; }
+    t.stunCd = 5;   // a kábulás után 4 körig nem lehet újra elkábítani (így minden második nagy támadás ellen védekezni kell)
+    ev.text = (ev.text || "") + " — 💫 elkábult, kimarad ebből a körből!";
+  }
   t.status[s.id] = Math.max(t.status[s.id] || 0, s.turns);
   ev.status = s.id;
 }
@@ -299,7 +333,9 @@ async function resolveRound(b) {
   if (b.phase !== "choose") return;
   b.phase = "resolve"; clearTimeout(b.timer);
   const events = [];
-  for (const f of alive(b.party)) if (f.comp) f.pending = mercPlan(b, f); else if (!f.pending) f.pending = { type: "defend", auto: true };
+  const threatened = b.enemies.filter(e => e.hp > 0 && e.intentSpecial);
+  b.warn = null;
+  for (const f of alive(b.party)) if (f.comp) { f.pending = f.order ? orderPlan(b, f, f.order) : mercPlan(b, f, threatened); f.order = null; } else if (!f.pending) f.pending = { type: "defend", auto: true };
   for (const f of [...b.party, ...b.enemies]) f.defending = false;
   for (const f of alive(b.party)) if (f.pending.type === "defend") f.defending = true;
   for (const f of b.party) f.taunt = f.cls === "harcos" && f.defending && f.hp > 0;   // védekező harcos: ebben a körben magára vonja a támadásokat
@@ -312,6 +348,7 @@ async function resolveRound(b) {
       delete f.status.fagyott; events.push({ actor: who, kind: "ability", text: `❄️💥 ${f.name} szétzúzza a jeget!` });
     }
     if (f.status.fagyott) { events.push({ actor: who, kind: "frozen", text: `${f.name} meg van fagyva!` }); continue; }
+    if (f.status.kabult) { events.push({ actor: who, kind: "frozen", text: `💫 ${f.name} kábult, kimarad ebből a körből!` }); continue; }
     if (f.side === "party") {
       const foeHp = b.enemies.reduce((a, e) => a + e.hp, 0), allyHp = b.party.reduce((a, x) => a + x.hp, 0);
       await partyAct(b, f, who, events);
@@ -332,6 +369,12 @@ async function resolveRound(b) {
     for (const k of Object.keys(f.status)) if (--f.status[k] <= 0) delete f.status[k];
   }
   for (const e of alive(b.enemies)) if (PASSIVES[e.kind] && !e.spawned) PASSIVES[e.kind](b, e, events);
+  // a következő körben jövő nagy támadást előre jelzi, hogy legyen idő védekezni
+  const warns = [];
+  for (const e of alive(b.enemies)) { const w = !e.spawned && WARNINGS[e.kind]?.(b.round + 1); if (w) { warns.push(w); events.push({ actor: fid(e), kind: "warn", kindOf: e.kind, text: w }); } }
+  b.warn = warns.length ? warns : null;
+  for (const e of b.enemies) if (e.stunCd > 0) e.stunCd--;
+  setIntents(b, b.round + 1);
   for (const f of b.party) delete f.pending;
   tally(b, events);
   // vége?
@@ -406,8 +449,25 @@ async function partyAct(b, f, who, events) {
 }
 /* Társ: egyszerű, de értelmes döntések. Gyógyító: a legrosszabb állapotú szövetséges, ha 60% alatt van; mágus: az ellenség
    gyengeségét kereső elem; harcos: erősítés az első körben; mindenki: ha van mana és jó képesség, használja. */
-function mercPlan(b, f) {
+/* a gazdája parancsa: a célpontot a társ választja ki értelmesen */
+function orderPlan(b, f, o) {
   const foes = alive(b.enemies), allies = b.party.filter(x => !x.fled);
+  const weakest = foes.reduce((a, e) => (e.hp < a.hp ? e : a), foes[0]);
+  if (o.type === "defend") return { type: "defend" };
+  if (o.type === "attack") return { type: "attack", target: weakest.id, score: 70 };
+  const sk = SKILLS[o.skill];
+  if (!sk || f.mp < sk.mp) return mercPlan(b, f);
+  if (sk.kind === "dmg") return { type: "skill", skill: o.skill, target: weakest.id };
+  if (sk.kind === "heal") { const h = allies.filter(x => x.hp > 0).sort((a, c) => a.hp / a.maxhp - c.hp / c.maxhp)[0]; return { type: "skill", skill: o.skill, target: fid(h) }; }
+  if (sk.kind === "revive") { const d = allies.find(x => x.hp <= 0); return d ? { type: "skill", skill: o.skill, target: fid(d) } : mercPlan(b, f); }
+  return { type: "skill", skill: o.skill };
+}
+function mercPlan(b, f, threatened = []) {
+  const foes = alive(b.enemies), allies = b.party.filter(x => !x.fled);
+  // nagy támadás készül: ha tudja, elkábítja (hacsak valaki más már nem tervezi)
+  const stunId = f.skills.find(id => SKILLS[id]?.stun && f.mp >= SKILLS[id].mp);
+  const tgt = threatened.find(e => !(e.stunCd > 0) && !b.party.some(x => x !== f && x.pending?.target === e.id && SKILLS[x.pending?.skill]?.stun));
+  if (stunId && tgt) return { type: "skill", skill: stunId, target: tgt.id };
   const target = foes.reduce((a, e) => (e.hp < a.hp ? e : a), foes[0]);
   const can = id => f.skills.includes(id) && f.mp >= SKILLS[id].mp;
   const hurt = allies.filter(x => x.hp > 0).sort((a, c) => a.hp / a.maxhp - c.hp / c.maxhp)[0];
@@ -446,13 +506,31 @@ function spawnFoe(b, kind, name, scale, events, who) {
 function aoe(b, e, who, events, { pow, el, status, fx }) {
   for (const t of alive(b.party)) {
     const r = damage(e, t, { stat: "mag", pow, el });
+    let shield = 0;
+    if (t.cls === "magus" && t.defending && t.mp > 0) { shield = Math.min(t.mp, r.dmg); t.mp -= shield; r.dmg -= shield; }
     t.hp = Math.max(0, t.hp - r.dmg);
-    const ev = { actor: who, kind: "skill", target: fid(t), dmg: r.dmg, el, fx: fx || ELEMENT_FX[el], text: `${e.name} → ${t.name}: ${r.dmg}` };
+    const ev = { actor: who, kind: "skill", target: fid(t), dmg: r.dmg, el, fx: fx || ELEMENT_FX[el], text: `${e.name} → ${t.name}: ${r.dmg}${shield ? ` (🔮 manapajzs: −${shield} mana)` : t.defending ? " (kivédve felét)" : ""}` };
     if (t.hp > 0 && status && Math.random() < status.chance) applyStatus(t, status, ev);
     events.push(ev);
     if (t.hp <= 0) events.push({ kind: "ko", target: fid(t), text: `${t.name} elájult!` });
   }
 }
+/* Mire készül a szörny ebben a körben (a harci képernyőn a feje fölött): különleges támadás vagy sima ütés */
+const SPECIAL_NAME = { mocsarkiraly: "🌊 Mocsárhullám", sporaanya: "🍄 Spórafelhő", liderckiraly: "🔥 Lángeső", csontlovag: "⚔️ Halálos csapás" };
+function setIntents(b, round) {
+  for (const e of b.enemies) {
+    const sp = !e.spawned && WARNINGS[e.kind]?.(round) ? SPECIAL_NAME[e.kind] : null;
+    e.intentSpecial = sp;
+    e.intent = e.hp <= 0 ? null : sp || (e.magic ? "⚔️/🔮 Támad" : "⚔️ Támad");
+  }
+}
+/* figyelmeztetés egy körrel a nagy támadás előtt (a következő kör sorszámát kapja) */
+const WARNINGS = {
+  mocsarkiraly: r => r % 3 === 0 && "🌊 A Mocsárkirály vizet gyűjt… a következő körben az egész csapatot elönti! Védekezzetek!",
+  sporaanya: r => r % 3 === 0 && "🍄 A Spóraanya felfúvódik… a következő körben mérgező spórafelhő jön!",
+  liderckiraly: r => r % 3 === 0 && "🔥 A Lidérckirály lángja feltámad… a következő körben lángeső hull az egész csapatra!",
+  csontlovag: r => r % 4 === 0 && "⚔️ A Csontlovag kardja izzani kezd… a következő körben halálos csapás jön a legerősebbre!",
+};
 /* főellenség vagy vadászat-szörny (a csapat fő ellenfele, nem a kísérője) */
 const isBig = (b, e) => (b.mob?.boss || b.mob?.hunt) && e === b.enemies[0];
 /* passzív képességek: a kör végén, akkor is, ha a szörny nem került sorra (pl. fagyott volt) */

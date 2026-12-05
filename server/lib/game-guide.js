@@ -42,6 +42,9 @@ export const GAME_GUIDE = `
 - A kazamatában csak azt látod, amit a karakter is látna. Eldugott tábortüzes pihenőhelyek: teljes gyógyulás, főzés, bájitalfőzés.
 - Harcban: támadás (időzítős mini-játék), képességek (mana kell), tárgyak, védekezés, menekülés. A társak és más játékosok is beszállhatnak.
 - A főellenségek (a szintek bossai, a fenevad) és a kalandor vadászatainak szörnyei a csapat legmagasabb szintű tagjához igazodnak: az ajánlott szint fölött szintenként +10% életerő és +8% sebzés, de a jutalom is szintenként +10%.
+- A harci képernyőn minden szörny feje fölött látszik, mire készül abban a körben (sima támadás, vagy pirosan a különleges, pl. 🌊 Mocsárhullám). Amivel még nem harcoltál, annak a különleges támadása „❓❓❓”. A nagy, mindenkit eltaláló támadást egy körrel előbb jelzi: ilyenkor védekezzetek (felezi a sebzést), vagy kábítsátok el!
+- Kábító képességek: harcos – Pajzsdöfés (2. szint), vadász – Kábító nyíl (3.), mágus – Bénító villám (4.), gyógyító – Vakító fény (4.). A kábult szörny kimarad abból a körből; utána 4 körig nem lehet újra elkábítani (a következő nagy támadás ellen már védekezni kell). A társak maguktól is kábítanak, ha nagy támadás jön.
+- A kör elején a társaidnak parancsot adhatsz (védekezzen, támadjon, vagy melyik képességét használja), van „Mindenki védekezzen!” gomb is; különben maguktól döntenek.
 - A Céhházban kalandor-társakat bérelhetsz napokra (legfeljebb 3; egy harcban 4-en vagytok). A szörnyek erősebbek, ha többen vagytok.
 - Szintlépéskor a Profilban tulajdonságpontokat és képességpontokat oszthatsz el.
 - Vereségnél a pénzed egy kis részét elveszíted. Visszatérés-tekercs: a kazamatából harcon kívül azonnal a bejárat elé visz.
@@ -57,7 +60,7 @@ export const GAME_GUIDE = `
 - Közös gyűjtőhelyek: veteményes (krumpli, hagyma, paprika, paradicsom, búza, cukorrépa), almafa, tyúkól, fejés, méhkas, kút, homokgödör, favágás, csalán. Itt minden gyűjtés mini-játék, és energiába kerül (nincs várakozás). Az energia percenként 1 ponttal töltődik, a maximuma a Gazdálkodás szintjével nő.
 - Szerszám a táskában +1 termést ad: sarló (aratás), ásó (ásás), vödör (fejés, kút), fonott kosár (szedés, tojás), kés (méz), balta (fa).
 - Kőfejtő a birtok délkeleti szélén: vasér, szénér, rézér (csákány kell), öreg tölgyes (balta kell), homokbánya (ásó kell) — kötelező a szerszám, de dupla a hozam, és az ércekből néha Erősítőkő jön.
-- Bérföld: Gyuritól napi 15 bronzért; 4 ágyással indul, szintenként több. Vetsz (vetőmag Gyuritól), beérik, learatod. Locsolókanna a táskában gyorsít, kapa több termést ad. 3. szinttől béres (Feri) arat és újravet helyetted; 5. szinttől víztorony (−25% idő).
+- Bérföld: Gyuritól napi 15 bronzért; 4 ágyással indul, szintenként több. Vetsz (vetőmag Gyuritól), beérik, learatod. Locsolókanna a táskában gyorsít, kapa több termést ad. 3. szinttől béres (Feri) arat és újravet helyetted (ő lassabban: amit ő vet, 2,5× tovább érik); 5. szinttől víztorony (−25% idő).
 - Munkapad: búzából liszt, répából cukor, később hús.
 - Felesleges energia: Gyurinak leadhatod (40 pontért 20 bronz), ebből Gazdaerő-főzet lesz a Bájitalosnál.
 

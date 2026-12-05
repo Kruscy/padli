@@ -110,6 +110,19 @@
   .gjt small { font-size: 11px; line-height: 1.15; text-align: center; } .gjt.on { border-color: #a855f7; box-shadow: 0 0 0 2px #a855f7 inset; }
   .gjt.unknown { opacity: .45; cursor: default; } .gjq { font-size: 26px; line-height: 32px; } .gjq.big { font-size: 40px; }
   .gjpic { display: inline-block; image-rendering: pixelated; flex: none; }
+  .bt-warn { background: #7f1d1d; color: #fee2e2; border: 1px solid #ef4444; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-weight: 700; animation: btab 1.2s ease infinite alternate; }
+  .bt-orders { margin-top: 10px; background: rgba(15,118,110,.15); border: 1px solid #0f766e; border-radius: 10px; padding: 8px; }
+  .bt-orders-h { font-weight: 800; margin-bottom: 6px; } .bt-orders-h small { font-weight: 400; color: #a8a29e; }
+  .bt-order { display: flex; align-items: center; gap: 8px; margin: 4px 0; } .bt-order b { min-width: 70px; } .bt-order small { color: #93c5fd; min-width: 64px; }
+  .bt-order select { flex: 1; background: #0c0a09; color: #fff; border: 1px solid #57534e; border-radius: 8px; padding: 6px; font-size: 14px; }
+  .bt-alldef { margin-top: 6px; width: 100%; background: #0f766e !important; color: #fff; border: 0; border-radius: 10px; padding: 10px; font-weight: 800; cursor: pointer; }
+  .bt-foe, .bt-ally { position: relative; }
+  .bt-intent { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 3; background: rgba(15,10,20,.9); border: 1px solid #57534e; color: #e7e5e4; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+  .bt-intent.sp { background: #7f1d1d; border-color: #ef4444; color: #fee2e2; animation: btab 1s ease infinite alternate; }
+  .bt-intent.unk { background: #3b0764; border-color: #a855f7; color: #e9d5ff; }
+  .bt-intent.ally { background: #134e4a; border-color: #14b8a6; color: #ccfbf1; top: -8px; left: 40px; transform: none; }
+  .gjface { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; object-position: top; } .gjface.pixel { image-rendering: pixelated; object-fit: contain; }
+  .gjface.big { width: 96px; height: 96px; }
   .gtag.dim { background: #44403c; color: #d6d3d1; }
   .grank { font-weight: 800; color: #fbbf24; min-width: 24px; }
   .grow.me { border-color: #a855f7; }
@@ -368,6 +381,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261207d"></script>
+<script type="module" src="/js/game/town.js?v=20261207f"></script>
 </body>
 </html>

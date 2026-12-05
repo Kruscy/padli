@@ -1,9 +1,9 @@
 /* ── Townia harcképernyő (a szerver vezeti a harcot: server/lib/battle.js) ──
    Felül az ellenségek, alul a csapat; minden körben választasz (csapás időzítve / képesség / tárgy / védekezés / menekülés),
    aztán a szerver eseményeit sorban lejátsszuk (effekt, felugró szám, csíkok). */
-import { ITEMS } from "./craft-data.js?v=20261207d";
-import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261207d";
-import { toast, gameState, loadState } from "./ui.js?v=20261207d";
+import { ITEMS } from "./craft-data.js?v=20261207f";
+import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261207f";
+import { toast, gameState, loadState } from "./ui.js?v=20261207f";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -58,10 +58,12 @@ function render() {
   if (!B) return;
   $("btRound").textContent = `${B.boss ? "👹 Főellenség · " : ""}${B.round}. kör`;
   $("btEnemies").innerHTML = B.enemies.map(e => `<div class="bt-foe ${e.hp <= 0 ? "dead" : ""}" data-id="${e.id}">
+    ${e.hp > 0 && e.intent && B.phase === "choose" ? `<div class="bt-intent ${e.special ? "sp" : ""} ${e.intent === "❓❓❓" ? "unk" : ""}" title="Erre készül ebben a körben">${esc(e.intent)}</div>` : ""}
     <canvas width="96" height="96" data-kind="${e.kind}"></canvas><b>${esc(e.name)} ${ELEMENTS[e.el]?.emoji || ""}</b>
     <div class="bt-bar hp"><i style="width:${e.hp / e.maxhp * 100}%"></i></div><small>${statusIcons(e.status)}</small></div>`).join("");
   $("btParty").innerHTML = B.party.map(f => `<div class="bt-ally ${f.hp <= 0 ? "dead" : ""} ${f.fled ? "fled" : ""} ${f.uid === myId ? "me" : ""}" data-id="${f.id}">
     ${f.art ? `<img src="${A}${f.art}${f.comp ? `?h=${Math.floor(Date.now() / 3.6e6)}` : ""}" alt="">` : `<img src="${A}faces/Villager.png" alt="" class="pixel">`}
+    ${f.comp && f.order && B.phase === "choose" ? `<div class="bt-intent ally">${{ defend: "🛡️ Védekezik", attack: "⚔️ Támad" }[f.order] || `✨ ${esc(f.order)}`}</div>` : ""}
     <div class="bt-info"><b>${f.comp ? "🤝 " : ""}${esc(f.name)}</b> <small>${f.lvl}. szint ${statusIcons(f.status)} ${f.ready ? "✅" : ""}</small>
     <div class="bt-bar hp"><i style="width:${f.hp / f.maxhp * 100}%"></i><span>${f.hp}/${f.maxhp}</span></div>
     <div class="bt-bar mp"><i style="width:${(f.mp || 0) / (f.maxmp || 1) * 100}%"></i><span>${f.mp}/${f.maxmp}</span></div></div></div>`).join("");
@@ -90,7 +92,7 @@ async function playEvent(ev, next) {
   if (ev.text) { $("btLog").textContent = ev.text; }
   // szörnyképesség: új ellenfél pattan elő (pl. a Mocsárkirály osztódása) — rögtön megjelenik
   if (ev.kind === "spawn" && ev.foe && B && !B.enemies.some(x => x.id === ev.foe.id)) { B = { ...B, enemies: [...B.enemies, ev.foe] }; render(); }
-  if (ev.kind === "ability") { $("btLog").classList.remove("bt-ability"); void $("btLog").offsetWidth; $("btLog").classList.add("bt-ability"); }
+  if (ev.kind === "ability" || ev.kind === "warn") { $("btLog").classList.remove("bt-ability"); void $("btLog").offsetWidth; $("btLog").classList.add("bt-ability"); }
   const actor = ev.actor && elOf(ev.actor);
   if (actor) { actor.classList.add("acting"); setTimeout(() => actor.classList.remove("acting"), 450); }
   const target = ev.target && elOf(ev.target);
@@ -108,7 +110,7 @@ async function playEvent(ev, next) {
   }
   if (target && (ev.dmg || ev.heal)) liveHp(ev.target, (ev.heal || 0) - (ev.dmg || 0), target);
   if (target && ev.kill) target.classList.add("dead");   // elnyelt kis slime
-  await wait(ev.kind === "start" || ev.kind === "join" || ev.kind === "ability" ? 1100 : ev.kind === "end" ? 300 : 750);
+  await wait(ev.kind === "start" || ev.kind === "join" ? 1500 : ev.kind === "ability" || ev.kind === "warn" ? 1900 : ev.kind === "end" ? 400 : 1200);   // 12-05: lassabb, követhetőbb harc
 }
 // az életerő-csík azonnal kövesse a sebzést/gyógyítást (a kör végén a szerver állapota úgyis felülírja)
 function liveHp(id, delta, el) {
@@ -136,12 +138,29 @@ function showMenu() {
   if (!B || B.phase !== "choose") { cmd.innerHTML = ""; return; }
   if (!m || m.hp <= 0 || m.fled) { cmd.innerHTML = `<p class="gmuted">${m?.fled ? "Elmenekültél." : "Elájultál… a csapat harcol tovább."}</p>`; return; }
   if (m.ready || pendingSent) { cmd.innerHTML = `<p class="gmuted">Várakozás a többiekre…</p>`; tickTimer(); return; }
-  cmd.innerHTML = `<div class="bt-menu">
+  const warn = B.warn?.length ? `<div class="bt-warn">${B.warn.map(esc).join("<br>")}</div>` : "";
+  cmd.innerHTML = `${warn}<div class="bt-menu">
     <button type="button" data-c="attack">⚔️ Csapás</button><button type="button" data-c="skills">✨ Képesség</button>
     <button type="button" data-c="items">🧪 Tárgy</button><button type="button" data-c="defend">🛡️ Védekezés</button>
-    ${B.boss ? "" : `<button type="button" data-c="flee">🏃 Menekülés</button>`}</div>`;
+    ${B.boss ? "" : `<button type="button" data-c="flee">🏃 Menekülés</button>`}</div>${companionOrders()}`;
   tickTimer();
 }
+/* a társaid parancsai erre a körre (előbb add ki, aztán válaszd a saját lépésedet) */
+const myComps = () => (B?.party || []).filter(f => f.comp && f.owner === myId && f.hp > 0 && !f.fled);
+const ORDER_LABEL = { defend: "🛡️ Védekezik", attack: "⚔️ Támad" };
+function companionOrders() {
+  const comps = myComps(); if (!comps.length) return "";
+  return `<div class="bt-orders"><div class="bt-orders-h">🤝 Társaid ebben a körben <small>(előbb ezt állítsd be, utána a saját lépésedet)</small></div>
+    ${comps.map(f => `<label class="bt-order"><b>${esc(f.name)}</b> <small>${f.mp}/${f.maxmp} MP</small>
+      <select data-merc="${f.merc}"><option value="auto">🤖 Magától dönt</option><option value="defend" ${f.order === "defend" ? "selected" : ""}>🛡️ Védekezzen</option><option value="attack" ${f.order === "attack" ? "selected" : ""}>⚔️ Támadjon</option>
+      ${(f.skills || []).map(id => { const s = SKILLS[id]; return `<option value="skill:${id}" ${f.mp < s.mp ? "disabled" : ""} ${f.order === s.name ? "selected" : ""}>✨ ${esc(s.name)} (${s.mp} MP)</option>`; }).join("")}</select></label>`).join("")}
+    <button type="button" class="bt-alldef" data-c="alldefend">🛡️ Mindenki védekezzen!</button></div>`;
+}
+document.addEventListener("change", e => {
+  const sel = e.target.closest?.("select[data-merc]"); if (!sel || !B) return;
+  const v = sel.value, [type, skill] = v.split(":");
+  send({ t: "g:b_act", id: B.id, act: { order: true, merc: sel.dataset.merc, type, skill } });
+});
 function tickTimer() {
   clearInterval(tickTimer.i);
   tickTimer.i = setInterval(() => { if (!B || B.phase !== "choose") return clearInterval(tickTimer.i); $("btTimer").textContent = `⏱️ ${Math.max(0, Math.ceil((B.deadline - Date.now()) / 1000))}`; }, 300);
@@ -172,6 +191,7 @@ document.addEventListener("click", e => {
   if (c === "back") return showMenu();
   if (c === "attack") return chooseTarget("enemy", t => swingTiming(score => sendAct({ type: "attack", target: t, score })));
   if (c === "defend") return sendAct({ type: "defend" });
+  if (c === "alldefend") { for (const f of myComps()) send({ t: "g:b_act", id: B.id, act: { order: true, merc: f.merc, type: "defend" } }); return sendAct({ type: "defend" }); }
   if (c === "flee") return sendAct({ type: "flee" });
   if (c === "skills") {
     box.innerHTML = `<div class="bt-menu">${m.skills.map(id => { const s = SKILLS[id], el = s.el === "race" ? m.el : s.el;

@@ -1647,6 +1647,7 @@ router.get("/contrib", handle(async (req, uid) => {
 
 /* ── Bérföld (Gazdálkodás): Gyuri gazdától bérelt ágyások; 3. szinttől béres (magától arat és újravet, akkor is, ha nem vagy itt),
    5. szinttől víztorony (−25% növekedési idő). A termés a táskádba kerül. ── */
+const WORKER_SLOW = 2.5;   // amit a béres vet újra, 2,5-ször lassabban érik — a kézi munka a gyorsabb
 const farmLog = (f, text) => { f.log = [{ at: new Date(), text }, ...(Array.isArray(f.log) ? f.log : [])].slice(0, 15); };
 const hasItem = async (c, uid, item) => (await c.query(`SELECT 1 FROM game_items WHERE user_id = $1 AND item = $2 AND qty > 0 LIMIT 1`, [uid, item])).rowCount > 0;
 async function farmGear(c, uid) { return { can: await hasItem(c, uid, "locsolo"), hoe: await hasItem(c, uid, "kapa") }; }
@@ -1660,7 +1661,7 @@ async function harvestBed(c, pl, f, b, t, gear, auto) {
   const seed = CROPS[b.crop].seed;
   let replanted = false;
   if (f.replant && CROPS[b.crop].lvl <= levelOf(pl.farm_xp) && pl.coins >= seed) {
-    const g = cropMinutes(b.crop, { can: gear.can, tower: f.tower });
+    const g = cropMinutes(b.crop, { can: gear.can, tower: f.tower }) * (auto ? WORKER_SLOW : 1);   // a béres lassabban gondozza (12-05)
     await c.query(`UPDATE game_farm_beds SET planted_at = $3, grow_min = $4 WHERE user_id = $1 AND bed = $2`, [pl.user_id, b.bed, new Date(t), g]);
     await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [pl.user_id, seed]);
     pl.coins -= seed; b.planted_at = new Date(t); b.grow_min = g; replanted = true;
