@@ -460,5 +460,6 @@ export function runAction(action) {
   else if (kind === "look") openCreator({ barber: true });
   else if (kind === "photo") openPhotoRequest();
   else if (kind === "pixel") openPixelEditor();
+  else if (action === "inn:start") import("./inn.js?v=20261205l").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); });

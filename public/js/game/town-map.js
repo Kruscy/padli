@@ -33,7 +33,7 @@ const HOUSES = [
   { x: 5,  y: 5,  sprite: [464, 0, 64, 64], door: 1, name: "Könyvtár", id: "konyvtar" },
   { x: 14, y: 6,  sprite: [256, 0, 48, 48], door: 1, name: "Pékség", id: "pekseg" },
   { x: 29, y: 6,  sprite: [192, 0, 64, 48], door: 1, name: "Fordítóműhely", id: "forditomuhely" },
-  { x: 37, y: 6,  sprite: [304, 0, 64, 48], door: 2, name: "Fogadó", id: "fogado" },
+  { x: 37, y: 4,  sprite: [400, 224, 64, 80], door: 1, name: "Fogadó", id: "fogado" },   // 12-05: nagyobb, emeletes
   { x: 5,  y: 24, sprite: [368, 0, 48, 48], door: 1, name: "Kovácsműhely", id: "kovacsmuhely" },
   { x: 35, y: 24, sprite: [0, 0, 64, 48],   door: 1, name: "Céhház", id: "cehhaz" },
   { x: 10, y: 23, sprite: [64, 0, 64, 48],  door: 1, name: "Bájitalbolt", id: "bajitalbolt" },
@@ -78,7 +78,7 @@ for (const [x, y] of [[12, 10], [35, 12], [42, 15], [8, 14], [12, 21], [41, 21],
 /* Szereplők (NPC) — sprite: /assets/game/chars/<sprite>.png és faces/<sprite>.png.
    IDEIGLENES szereplők, amíg a valódiak elkészülnek; a párbeszédek a dialogs.js-ben. */
 const NPCS = [
-  { id: "padli", name: "Padli", x: 24, y: 21, dir: "down", sprite: "MaskFrog", color: "#7c3aed", talk: "padli" },
+  { id: "padli", name: "Padli", x: 24, y: 21, dir: "down", sprite: "Padli", color: "#7c3aed", talk: "padli" },
   { id: "arus", name: "Piaci árus", x: 58, y: 22, dir: "down", sprite: "Villager4", color: "#16a34a", talk: "arus" },
 ];
 
@@ -111,7 +111,7 @@ const E = {
 const WALLS = { light: [0, 0], orange: [5, 0], brown: [0, 6], green: [5, 6] };
 const FLOORS = { brick: [1, 1], tan: [12, 1], green: [12, 7] };
 const RW = 13, RH = 9, EXIT = [6, 8];
-const ROOM_SPAWN = { home: { x: 7, y: 8 }, shop: { x: 6, y: 7 } };
+const ROOM_SPAWN = { home: { x: 7, y: 8 }, shop: { x: 6, y: 7 }, fogado: { x: 9, y: 9 } };
 
 const ROOM_DEFS = {
   konyvtar: { wall: "brown", floor: "tan", items: [
@@ -125,10 +125,6 @@ const ROOM_DEFS = {
       [1, 1, E.DRAWERS], [2, 1, E.CAB], [9, 1, E.BIGSHELF], [11, 1, E.SHELF],
       [3, 4, E.TABLE], [6, 4, E.TABLE], [9, 4, E.TABLE], [3, 5, E.CHAIR], [6, 5, E.CHAIR], [9, 5, E.CHAIR], [11, 6, E.PLANT]],
     npc: { id: "forditomester", name: "Fordítómester", x: 6, y: 2, sprite: "OldMan2", color: "#16a34a" } },
-  fogado: { wall: "orange", floor: "tan", items: [
-      [3, 1, E.WIDESHELF], [1, 3, E.COUNTER], [7, 4, E.LONGTABLE], [7, 3, E.STOOL], [9, 3, E.STOOL], [7, 5, E.STOOL], [9, 5, E.STOOL],
-      [11, 1, E.PLANT], [1, 6, E.CHEST]],
-    npc: { id: "fogados", name: "Fogadós", x: 2, y: 2, sprite: "Monk", color: "#f59e0b" } },
   kovacsmuhely: { wall: "brown", floor: "brick", items: [
       [1, 1, E.CRATE], [2, 1, E.CRATE], [1, 2, E.CRATE], [10, 1, E.CRATE], [11, 1, E.CRATE], [11, 2, E.CRATE],
       [11, 5, E.CHEST], [1, 6, E.POT], [5, 4, E.TABLE], [7, 4, E.TABLE]],
@@ -198,5 +194,45 @@ MAPS.home = makePrivate("home", { w: 15, h: 10, wall: "orange", floor: "tan",
 MAPS.shop = makePrivate("shop", { w: 13, h: 9, wall: "light", floor: "tan",
   items: [[1, 1, E.WIDESHELF], [3, 1, E.WIDESHELF], [8, 1, E.WIDESHELF], [10, 1, E.WIDESHELF], [4, 4, E.COUNTER], [11, 6, E.PLANT], [1, 6, E.PLANT]],
   spots: [{ x: 5, y: 3, action: "shop:manage", label: "📋 Pult" }] });
+/* ── Nagy fogadó: földszint + emelet (létrával), vendégekkel — a felszolgálós memóriajáték helyszíne ── */
+function makeHall(id, { w, h, wall, floor, items, npcs, spots = [], portals = [], door = true }) {
+  const hs = HOUSES.find(x => x.id === "fogado");
+  const exit = [Math.floor(w / 2), h - 1];
+  const bl = new Set();
+  for (let x = 0; x < w; x++) { bl.add(`${x},0`); bl.add(`${x},${h - 1}`); }
+  for (let y = 0; y < h; y++) { bl.add(`0,${y}`); bl.add(`${w - 1},${y}`); }
+  if (door) bl.delete(`${exit[0]},${exit[1]}`);
+  for (const [x, y, sp, walk] of items) if (!walk) for (let dy = 0; dy < sp[3] / 16; dy++) for (let dx = 0; dx < sp[2] / 16; dx++) bl.add(`${x + dx},${y + dy}`);
+  for (const n of npcs) bl.add(`${n.x},${n.y}`);
+  const outside = [hs.x + hs.door, hs.y + hs.h];
+  return {
+    id, kind: "room", name: hs.name, w, h, npcs, looks: LOOKS, wall: WALLS[wall], floor: FLOORS[floor], items, exit: door ? exit : null, spots,
+    spawn: door ? [exit[0], exit[1] - 1] : [portals[0].x - 1, portals[0].y],
+    blocked: (x, y) => x < 0 || y < 0 || x >= w || y >= h || bl.has(`${x},${y}`),
+    portal: (x, y) => {
+      const p = portals.find(q => q.x === x && q.y === y); if (p) return { ...p.to };
+      return door && x === exit[0] && y === exit[1] ? { map: "town", x: outside[0], y: outside[1], dir: "down" } : null;
+    },
+  };
+}
+const LADDER = [384, 256, 16, 32];   // a létra a TilesetHouse.png-ben (az items-nél „h” forrással)
+const guest = (n, x, y, dir, sprite) => ({ id: `vendeg${n}`, name: "Vendég", x, y, dir, sprite, color: "#b45309", guest: true });
+MAPS.fogado = makeHall("fogado", { w: 19, h: 11, wall: "orange", floor: "tan",
+  items: [[1, 1, E.CRATE], [3, 1, E.WIDESHELF], [1, 3, E.COUNTER], [11, 1, E.PLANT], [1, 8, E.CHEST],
+          [6, 3, E.LONGTABLE], [11, 3, E.LONGTABLE], [6, 7, E.LONGTABLE], [11, 7, E.LONGTABLE],
+          [6, 2, E.STOOL], [8, 2, E.STOOL], [11, 2, E.STOOL], [13, 2, E.STOOL], [6, 8, E.STOOL], [8, 8, E.STOOL], [11, 8, E.STOOL], [13, 8, E.STOOL],
+          [17, 1, LADDER, true, "h"]],
+  npcs: [{ id: "fogados", name: "Fogadós", x: 2, y: 2, dir: "down", sprite: "Monk", color: "#f59e0b", talk: "fogados", innCounter: true },
+         guest(1, 7, 2, "down", "Villager"), guest(2, 12, 2, "down", "OldMan2"), guest(3, 7, 8, "up", "Woman"), guest(4, 12, 8, "up", "Villager5")],
+  portals: [{ x: 17, y: 2, to: { map: "fogado2", x: 16, y: 2, dir: "left" } }] });
+MAPS.fogado2 = makeHall("fogado2", { w: 19, h: 11, wall: "orange", floor: "tan", door: false,
+  items: [[1, 1, E.BIGSHELF], [5, 1, E.PLANT], [9, 1, E.DRESSER],
+          [3, 4, E.LONGTABLE], [9, 4, E.LONGTABLE], [3, 8, E.LONGTABLE], [9, 8, E.LONGTABLE],
+          [3, 3, E.STOOL], [5, 3, E.STOOL], [9, 3, E.STOOL], [11, 3, E.STOOL], [3, 7, E.STOOL], [5, 7, E.STOOL], [9, 7, E.STOOL], [11, 7, E.STOOL],
+          [14, 7, E.CHEST], [1, 8, E.PLANT], [17, 1, LADDER, true, "h"]],
+  npcs: [guest(5, 4, 3, "down", "Noble"), guest(6, 10, 3, "down", "Princess"), guest(7, 4, 7, "down", "Villager3"), guest(8, 10, 7, "down", "Monk")],
+  portals: [{ x: 17, y: 2, to: { map: "fogado", x: 16, y: 2, dir: "left" } }] });
+MAPS.fogado2.name = "Fogadó – emelet";
+
 /* „home:5” → a minta (MAPS.home) */
 export const mapOf = id => MAPS[String(id).split(":")[0]];

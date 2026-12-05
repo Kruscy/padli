@@ -143,6 +143,18 @@
     background: rgba(20,14,10,.85); border: 2px solid #d9a441; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
   .gbag img { width: 44px; height: 44px; image-rendering: pixelated; }
   .gbag:active { transform: scale(.95); }
+  /* fogadó: memóriajáték */
+  .inn-hud { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 5; background: rgba(120,53,15,.92); color: #fff; padding: 6px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; border: 1px solid #fbbf24; max-width: calc(100vw - 20px); text-align: center; }
+  .inn-pads { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); margin: 10px 0; }
+  .inn-pads.n5, .inn-pads.n6 { grid-template-columns: repeat(3, 1fr); }
+  .inn-pad { --c: #888; background: color-mix(in srgb, var(--c) 35%, #1c1410); border: 3px solid color-mix(in srgb, var(--c) 60%, #000); border-radius: 16px; padding: 14px 6px; color: #fff; cursor: pointer; transition: transform .08s, background .08s, box-shadow .08s; touch-action: manipulation; }
+  .inn-pad span { display: block; font-size: 34px; }
+  .inn-pad small { font-size: 13px; font-weight: 700; }
+  .inn-pad.lit { background: var(--c); box-shadow: 0 0 24px var(--c); transform: scale(1.06); }
+  .inn-pad:disabled { cursor: default; color: #fff; }
+  .inn-dots { text-align: center; font-size: 22px; letter-spacing: 4px; color: #fbbf24; min-height: 28px; }
+  .inn-hint { text-align: center; font-weight: 700; color: #fde68a; }
+  .inn-seq { text-align: center; font-size: 30px; }
   /* mini-játékok */
   .mg-title { font-weight: 800; color: #fde68a; font-size: 18px; }
   .mg-help { color: #d6d3d1; margin: 6px 0 14px; }
@@ -179,6 +191,7 @@
 <div class="hud"><span class="chip" id="gCoins">–</span></div>
 <div id="gToast"></div>
 <div id="gPanel" hidden><div class="gp"><header><span id="gpTitle"></span><button type="button" id="gpClose" aria-label="Bezárás">✕</button></header><div id="gpBody"></div></div></div>
+<div id="gInn" class="inn-hud" hidden></div>
 <div id="gStatus" hidden></div>
 <div id="gLog"></div>
 <form id="gSayForm" autocomplete="off">
@@ -197,6 +210,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261205k"></script>
+<script type="module" src="/js/game/town.js?v=20261205l"></script>
 </body>
 </html>

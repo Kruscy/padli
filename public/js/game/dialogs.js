@@ -64,14 +64,16 @@ export const DIALOGS = {
   fogados: {
     start: "a",
     nodes: {
-      a: { text: "Gyere csak, vándor! Ülj le, a kakaó már forr!", next: "b" },
-      b: { text: "Mi járatban?", choices: [
-        { label: "Munkát keresek.", next: "munka" },
+      a: { text: "Gyere csak, vándor! Ülj le, a kakaó már forr! Na, mi járatban?", next: "b" },
+      b: { text: "Pörög a fogadó, kellene egy ügyes felszolgáló...", choices: [
+        { label: "🍺 Felszolgálok!", action: "inn:start" },
+        { label: "Hogyan megy a felszolgálás?", next: "munka" },
         { label: "Kérek egy kakaót!", next: "kakao" },
       ] },
-      munka: { text: "Felszolgáló kellene! A vendégek rendelnek, te megjegyzed, ki mit kért, és kiviszed nekik. Ha mindenki jól jár, a borravaló a tiéd.", next: "hamar" },
-      hamar: { text: soon, next: null },
-      kakao: { text: "Tessék! ...Ja, hogy ez még csak helykitöltő kakaó. Majd ha kész a fogadó, igazit kapsz.", next: null },
+      munka: { text: "Odamész egy vendéghez, és ő elmondja, mit kér: figyelj, mert a tételek sorban felvillannak! Aztán gyere vissza ide a pulthoz, és mondd el nekem ugyanabban a sorrendben.", next: "munka2" },
+      munka2: { text: "Ha stimmel, kapsz egy tálcát: vidd ki annak, aki rendelte! Minden jó felszolgálás után többet rendelnek. Fent az emeleten is vannak vendégek, a létrán érsz fel.", next: "munka3" },
+      munka3: { text: "A borravaló az erszénybe megy. Ha kilépsz az ajtón, utánad dobom, ne félj!", next: "b" },
+      kakao: { text: "Tessék! Forró, édes, és ma ingyen van. Holnap már nem!", mood: "nevet", next: null },
     },
   },
   kovacs: {

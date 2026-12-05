@@ -111,6 +111,8 @@ async function state(c, pl) {
   }
   const { rows: [{ pend }] } = await c.query(`SELECT count(*)::int pend FROM avatar_requests WHERE user_id = $1 AND status = 'pending'`, [pl.user_id]);
   await helperTick(c, pl);
+  const { rows: [staleInn] } = await c.query(`SELECT 1 FROM game_inn_shift WHERE user_id = $1 AND updated_at < now() - interval '30 minutes'`, [pl.user_id]);
+  if (staleInn && !INN_MAPS.has(wherePlayer(pl.user_id)?.map)) { const got = await innPayout(c, pl.user_id); pl.coins += got; }
   const skills = Object.fromEntries(Object.entries(XPCOL).map(([k, col]) => [k, { xp: pl[col], lvl: levelOf(pl[col]) }]));
   const { rows: home } = await c.query(`SELECT id, item, x, y FROM game_home_items WHERE user_id = $1 ORDER BY id`, [pl.user_id]);
   const { rows: [shop] } = await c.query(`SELECT type, rented_until, cash, sold_total FROM game_shops WHERE user_id = $1`, [pl.user_id]);
@@ -622,6 +624,94 @@ router.post("/helper/clear", handle((req, uid) => {
   return tx(uid, async (c, pl) => {
     await c.query(`UPDATE game_helpers SET queue = '[]' WHERE user_id = $1`, [uid]);
     return { ...(await shopView(c, uid)), state: await state(c, pl) };
+  });
+}));
+
+/* ── Fogadó: felszolgálós memóriajáték ──
+   A vendég „elmondja” a rendelést (színes tételek sorban felvillannak), a pultnál ugyanabban a sorrendben kell
+   visszamondani, aztán kivinni. Minden sikerrel hosszabb a rendelés (3 → legfeljebb 10), 5. szinttől 5-féle, 8.-tól 6-féle tétel.
+   A borravaló az erszénybe megy; kilépéskor a Fogadós utánad dobja (g:purse). A legjobb szint megmarad (inn_level). */
+const INN_MAPS = new Set(["fogado", "fogado2"]);
+const innGuest = (mapId, gid) => MAPS[mapId]?.npcs.find(n => n.id === gid && n.guest);
+const near = (w, n, d = 2) => Math.abs(w.x - n.x) + Math.abs(w.y - n.y) <= d;
+const innLen = lv => Math.min(10, 2 + lv);
+const innColors = lv => lv >= 8 ? 6 : lv >= 5 ? 5 : 4;
+async function innPayout(c, uid) {
+  const { rows: [sh] } = await c.query(`DELETE FROM game_inn_shift WHERE user_id = $1 RETURNING wallet, served, level`, [uid]);
+  if (!sh) return 0;
+  if (sh.wallet) await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, sh.wallet]);
+  return sh.wallet;
+}
+roomHooks.onLeave = async (from, to, uid) => {
+  if (!INN_MAPS.has(from) || INN_MAPS.has(to)) return null;   // csak a fogadóból ki az utcára
+  const c = await pool.connect();
+  try { await c.query("BEGIN"); const purse = await innPayout(c, uid); await c.query("COMMIT"); return purse ? { purse } : null; }
+  catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
+};
+const innView = sh => sh ? { level: sh.level, wallet: sh.wallet, served: sh.served, stage: sh.stage, guest: sh.guest,
+  len: sh.seq?.length || innLen(sh.level), ncolors: sh.ncolors || innColors(sh.level) } : null;
+const innAt = uid => { const w = at(uid); if (!INN_MAPS.has(w.map)) throw err(409, "Ezt a fogadóban lehet."); return w; };
+
+router.post("/inn/start", handle((req, uid) => {
+  const w = innAt(uid);
+  const counter = MAPS.fogado.npcs.find(n => n.innCounter);
+  if (w.map !== "fogado" || !near(w, counter, 2)) throw err(400, "A Fogadóstól kérj munkát, a pultnál.");
+  return tx(uid, async (c, pl) => {
+    const lv = Math.max(1, (pl.inn_level || 1) - 1);
+    await c.query(`INSERT INTO game_inn_shift (user_id, level) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING`, [uid, lv]);
+    const { rows: [sh] } = await c.query(`SELECT * FROM game_inn_shift WHERE user_id = $1`, [uid]);
+    return { shift: innView(sh), msg: "Hajrá! Kérdezd meg a vendégeket, mit kérnek." };
+  });
+}));
+router.get("/inn", handle((req, uid) => tx(uid, async c => {
+  const { rows: [sh] } = await c.query(`SELECT * FROM game_inn_shift WHERE user_id = $1`, [uid]);
+  return { shift: innView(sh) };
+})));
+// rendelés felvétele a vendégnél: a sorrendet a szerver sorsolja
+router.post("/inn/take", handle((req, uid) => {
+  const w = innAt(uid), g = innGuest(w.map, String(req.body.guest || ""));
+  if (!g || !near(w, g)) throw err(400, "Menj közelebb a vendéghez.");
+  return tx(uid, async c => {
+    const { rows: [sh] } = await c.query(`SELECT * FROM game_inn_shift WHERE user_id = $1 FOR UPDATE`, [uid]);
+    if (!sh) throw err(400, "Előbb szólj a Fogadósnak, hogy felszolgálnál.");
+    if (sh.stage === "carry") throw err(400, sh.guest === g.id ? "Ő már várja a rendelését: koppints rá, és tálald!" : "Előbb vidd ki a tálcán lévő rendelést.");
+    const n = innColors(sh.level), seq = Array.from({ length: innLen(sh.level) }, () => crypto.randomInt(n));
+    await c.query(`UPDATE game_inn_shift SET stage = 'taken', guest = $2, seq = $3, ncolors = $4, updated_at = now() WHERE user_id = $1`, [uid, g.id, JSON.stringify(seq), n]);
+    return { seq, ncolors: n, speed: Math.max(320, 720 - sh.level * 40), shift: innView({ ...sh, stage: "taken", guest: g.id, seq, ncolors: n }) };
+  });
+}));
+// felmondás a pultnál
+router.post("/inn/recite", handle((req, uid) => {
+  const w = innAt(uid), counter = MAPS.fogado.npcs.find(n => n.innCounter);
+  if (w.map !== "fogado" || !near(w, counter, 2)) throw err(400, "A pultnál mondd fel a rendelést.");
+  const answer = Array.isArray(req.body.answer) ? req.body.answer.map(Number) : [];
+  return tx(uid, async (c, pl) => {
+    const { rows: [sh] } = await c.query(`SELECT * FROM game_inn_shift WHERE user_id = $1 FOR UPDATE`, [uid]);
+    if (!sh || sh.stage !== "taken") throw err(400, "Nincs felvett rendelés. Menj egy vendéghez!");
+    const ok = answer.length === sh.seq.length && answer.every((v, i) => v === sh.seq[i]);
+    if (!ok) {
+      const lv = Math.max(1, sh.level - 1);
+      await c.query(`UPDATE game_inn_shift SET stage = 'idle', guest = NULL, seq = NULL, level = $2, updated_at = now() WHERE user_id = $1`, [uid, lv]);
+      return { ok: false, correct: sh.seq, shift: innView({ ...sh, stage: "idle", guest: null, level: lv }), msg: "Hoppá, ez nem stimmelt. A vendég mást kért..." };
+    }
+    await c.query(`UPDATE game_inn_shift SET stage = 'carry', updated_at = now() WHERE user_id = $1`, [uid]);
+    return { ok: true, shift: innView({ ...sh, stage: "carry" }), msg: "Pontosan! Vidd ki a tálcát a vendégnek." };
+  });
+}));
+// tálalás a vendégnek
+router.post("/inn/serve", handle((req, uid) => {
+  const w = innAt(uid), g = innGuest(w.map, String(req.body.guest || ""));
+  if (!g || !near(w, g)) throw err(400, "Menj közelebb a vendéghez.");
+  return tx(uid, async (c, pl) => {
+    const { rows: [sh] } = await c.query(`SELECT * FROM game_inn_shift WHERE user_id = $1 FOR UPDATE`, [uid]);
+    if (!sh || sh.stage !== "carry") throw err(400, "Nincs nálad tálca.");
+    if (sh.guest !== g.id) throw err(400, "Ez nem az ő rendelése!");
+    const len = sh.seq.length, tip = Math.round((3 + len * 2) * (1 + sh.level * 0.1));
+    const lv = sh.level + 1;
+    await c.query(`UPDATE game_inn_shift SET stage = 'idle', guest = NULL, seq = NULL, wallet = wallet + $2, served = served + 1, level = $3, updated_at = now() WHERE user_id = $1`, [uid, tip, lv]);
+    await c.query(`UPDATE game_players SET inn_level = GREATEST(inn_level, $2), cook_xp = cook_xp + $3 WHERE user_id = $1`, [uid, lv, Math.round(len / 2)]);
+    return { tip, shift: innView({ ...sh, stage: "idle", guest: null, wallet: sh.wallet + tip, served: sh.served + 1, level: lv }),
+             msg: `A vendég elégedett! +${moneyText(tip)} borravaló az erszénybe.` };
   });
 }));
 

@@ -1,10 +1,11 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf } from "./town-map.js?v=20261205i";
-import { DIALOGS } from "./dialogs.js?v=20261205i";
-import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast } from "./ui.js?v=20261205k";
+import { TOWN, MAPS, mapOf } from "./town-map.js?v=20261205l";
+import { DIALOGS } from "./dialogs.js?v=20261205l";
+import { runAction, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast } from "./ui.js?v=20261205l";
 import { FURNITURE } from "./craft-data.js?v=20261205i";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261205l";
 
 const T = 16, STEP_MS = 150;
 const cv = document.getElementById("game");
@@ -107,7 +108,7 @@ function buildRoom(g, OBJECTS, room) {
     tile("TilesetWallSimple", wx + cx, wy + cy, x, y);
   }
   g.drawImage(IMG.TilesetElement, 96, 160, 16, 16, ex * T, (ey - 1) * T, T, T);   // lábtörlő a kijárat előtt
-  for (const [x, y, sp] of room.items) OBJECTS.push({ img: "TilesetElement", s: sp, x: x * T, y: y * T, base: y + sp[3] / 16 - 1 });
+  for (const [x, y, sp, walk, src] of room.items) OBJECTS.push({ img: src === "h" ? "TilesetHouse" : "TilesetElement", s: sp, x: x * T, y: y * T, base: walk ? y - 0.5 : y + sp[3] / 16 - 1 });
 }
 
 /* ── Alak: 16×16-os kockák a karakterlapon; oszlop = irány, sor = járás-fázis (0–3) ── */
@@ -131,7 +132,7 @@ const keys = [];
 let dialogOpen = false, ws = null, stopReconnect = false;
 let scale = 3, camX = 0, camY = 0, myBubble = null, mapReady = false;
 let cur = TOWN, curId = "town", portalAfter = null, waitPortal = 0, gatherAfter = null, spotAfter = null, placing = null;
-let customers = [], shopPoll = null;
+let customers = [], shopPoll = null, purse = null;   // purse: a Fogadós utánunk dobja az erszényt
 setPlaceHandler(item => { placing = item; });
 ready.then(() => { mapReady = true; });
 setAvatarChangeHandler(() => { const f = myAvatar()?.file; if (f) $("vnMe").src = `${A}${f}`; });
@@ -163,12 +164,14 @@ function connect() {
       others.clear(); for (const p of m.players) addOther(p);
       $("gPlace").textContent = cur.kind === "town" ? "🏘️ Townia" : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
       clearInterval(shopPoll); shopPoll = null;
+      if (curId === "fogado" || curId === "fogado2") loadShift().then(() => innHud(true)); else innHud(false);
       if (curId.startsWith("shop:")) { resetShopEvents(); pollShop(); shopPoll = setInterval(async () => { for (const e of await pollShop()) spawnCustomer(e); }, 4000); }
       if (m.t === "g:welcome") ensureCharacter();
       updateCount();
     }
     else if (m.t === "g:join") { addOther(m.p); updateCount(); log(`${m.p.name} ${cur.kind === "town" ? "megérkezett" : "bejött"}.`, true); }
     else if (m.t === "g:leave") { const o = others.get(m.id); if (o) log(`${o.name} elment.`, true); others.delete(m.id); updateCount(); }
+    else if (m.t === "g:purse") { purse = { x: m.x, y: m.y, amount: m.amount, t0: performance.now() + 250 }; }
     else if (m.t === "g:look") {
       if (me && m.id === me.id) me.sprite = m.sprite;
       else { const o = others.get(m.id); if (o) o.sprite = m.sprite; }
@@ -361,6 +364,8 @@ $("gSayForm").addEventListener("submit", e => {
 /* ── Visual novel párbeszéd ── */
 let dlg = null;   // { npc, tree, node, shown, full, typing }
 function openDialog(npc) {
+  if (npc.guest) return guestTap(npc);                                   // vendég: rendelés / tálalás
+  if (npc.innCounter && innShift()?.stage === "taken" && recite()) return;   // Fogadós: a rendelés felmondása
   const tree = DIALOGS[npc.talk]; if (!tree) return;
   dialogOpen = true; path = []; keys.length = 0;
   dlg = { npc, tree };
@@ -480,6 +485,11 @@ function render(now) {
     list.push({ base: st.y + .01, x: st.x, y: st.y, sprite: c.sprite, dir: st.dir, name: "", cust: true, frame: st.moving ? walkFrame : 0, bubble: st.bubble });
   }
   customers = customers.filter(c => now - c.t0 < c.total);
+  if (purse && cur.kind === "town") {          // a Fogadós kiszalad az ajtón
+    const t = now - purse.t0;
+    if (t > 0 && t < 2600) list.push({ base: purse.y + .01, x: purse.x, y: purse.y + Math.min(1, t / 300) * 0.3, sprite: "Monk", dir: "down", name: "Fogadós", npc: { name: "Fogadós" }, frame: 0,
+      bubble: t < 1500 ? "Hé! A borravalód!" : "Viszlát!" });
+  }
   list.sort((p, q) => p.base - q.base);
 
   const tags = [];
@@ -503,6 +513,17 @@ function render(now) {
     ctx.fillStyle = "rgba(124,58,237,.85)"; ctx.fillRect(cx - w / 2, y - fs * .2, w, fs * 1.4);
     ctx.fillStyle = "#fff"; ctx.fillText(sp.label, cx, y + fs * .9);
     ctx.strokeStyle = "rgba(250,204,21,.7)"; ctx.lineWidth = S; ctx.strokeRect(sp.x * T * S - camX + S, sp.y * T * S - camY + fs * 1.4, (T - 2) * S, (T - 2) * S - fs * 1.4);
+  }
+  if (purse && cur.kind === "town") {          // az erszény ívben repül felénk
+    const t = now - purse.t0 - 500, D = 900;
+    if (t > 0 && t < D) {
+      const k = t / D, sx = (purse.x + .5) * T * S - camX, sy = (purse.y + .3) * T * S - camY;
+      const ex = (mfx + .5) * T * S - camX, ey = (mfy + .4) * T * S - camY;
+      const x = sx + (ex - sx) * k, y = sy + (ey - sy) * k - Math.sin(Math.PI * k) * 40 * S;
+      if (!IMG.purse) loadImg("purse", `${A}items/purse.png`);
+      if (IMG.purse) ctx.drawImage(IMG.purse, x - 8 * S, y - 8 * S, 16 * S, 16 * S);
+    } else if (t >= D && !purse.shown) { purse.shown = true; toast(`💰 A Fogadós utánad dobta az erszényt: +${purse.amount} bronz!`); }
+    if (t > 2200) purse = null;
   }
   if (placing) { ctx.fillStyle = "rgba(0,0,0,.6)"; const msg = "🛋️ Koppints a padlóra, ahová a bútor kerüljön"; const w = ctx.measureText(msg).width + fs * 2; ctx.fillRect(W / 2 - w / 2, fs * 8, w, fs * 2); ctx.fillStyle = "#fde68a"; ctx.fillText(msg, W / 2, fs * 9.4); }
   for (const t of tags) {

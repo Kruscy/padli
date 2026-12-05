@@ -11,7 +11,7 @@ import { pool } from "../db.js";
 const players = new Map();
 /* Privát szobák bútorai (mapId → foglalt mezők) — a game.js tölti be belépéskor és frissíti elhelyezéskor */
 export const extraBlocked = new Map();
-export const roomHooks = { onEnter: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
+export const roomHooks = { onEnter: null, onLeave: null };          // ws → { id, name, role, map, x, y, dir, look, lastSay, moves }
 const dirty = new Set();
 const MAX_PLAYERS = 60;
 
@@ -70,9 +70,15 @@ export function attachGame(ws, getUser) {
         if (roomHooks.onEnter) await roomHooks.onEnter(target, p.id).catch(e => console.error("[város] szoba betöltése:", e.message));
         toMap(p.map, { t: "g:leave", id: p.id }, ws);
         dirty.delete(p);
+        const fromMap = p.map;
         Object.assign(p, { map: target, x: portal.x, y: portal.y, dir: portal.dir });
         send(ws, { t: "g:room", map: p.map, you: pub(p), players: inMap(p.map, p), online: players.size });
         toMap(p.map, { t: "g:join", p: pub(p) }, ws);
+        // kilépés egy helyről (pl. a fogadóból műszak közben → a Fogadós utánad dobja az erszényt)
+        if (roomHooks.onLeave) {
+          const r = await roomHooks.onLeave(fromMap, target, p.id).catch(e => { console.error("[város] kilépés:", e.message); return null; });
+          if (r?.purse) send(ws, { t: "g:purse", amount: r.purse, x: portal.x, y: portal.y - 1 });
+        }
         return;
       }
       if (map.blocked(x, y) || extraBlocked.get(p.map)?.has(`${x},${y}`)) return send(ws, { t: "g:pos", x: p.x, y: p.y });   // visszaigazítás
