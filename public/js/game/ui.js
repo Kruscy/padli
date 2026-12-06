@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY } from "./craft-data.js?v=20261208p";
-import { runStages } from "./minigames.js?v=20261208p";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208p";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208p";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208p";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208p";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY } from "./craft-data.js?v=20261208q";
+import { runStages } from "./minigames.js?v=20261208q";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208q";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208q";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208q";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208q";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -1308,7 +1308,8 @@ export function refreshProfileButton() {
 export async function openRequestForm(shopId, pick = null, all = false, rcat = "") {
   await loadState();
   // 12-06: olyan, mint a vásárlás — ikonos, kategóriás lista; alapból a bolt saját árui, egy gombbal minden tárgy
-  const own = SHOPS[shopId] ? [...new Set([...SHOPS[shopId].buy, ...shopItems(shopId)])] : [];
+  // a bolt saját árui + a kasztodhoz illő összes felszerelés (bármelyik műhely készíti — pl. a vadász bőrpáncélját az Asztalos)
+  const own = SHOPS[shopId] ? [...new Set([...SHOPS[shopId].buy, ...shopItems(shopId), ...Object.keys(GEAR).filter(id => GEAR[id].slot !== "eszkoz")])] : [];
   const myCls = S?.cls || "harcos";   // 12-06: felszerelést csak a saját kasztodnak kérhetsz
   const ids = (all || !own.length ? Object.keys(ITEMS) : own).filter(id => ITEMS[id] && !ITEMS[id].trophy && !(GEAR[id]?.set === "combat" && GEAR[id].cls && !GEAR[id].cls.includes(myCls))).sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name, "hu"));
   const it = pick && ITEMS[pick];
@@ -1324,7 +1325,7 @@ export async function openRequestForm(shopId, pick = null, all = false, rcat = "
       <button type="button" data-pick="${id}">📌 Ezt kérem</button></div>` }));
   const body = panel("📌 Kérés leadása", `<p class="gmuted">Válaszd ki, mit keresel. A jutalmat most leteszed (a céh őrzi), a kérés kikerül a <b>Kalandor céh falára</b> (Céhház), és Panni, a hírvivő végigszalad vele a városon.
       Aki elhozza, a céhben adja át, és a kis futár kiviszi neked, amint a városban vagy. ${REQ_DAYS_UI} nap után lejár, a maradék pénz visszajár.</p>${card}
-    <p class="gmuted" style="font-size:12px">Fegyvert és páncélt csak a saját kasztodnak (${esc(CLASS_HU[myCls] || myCls)}) kérhetsz.</p>
+    <p class="gmuted" style="font-size:12px">A bolt árui mellett itt a kasztodhoz (${esc(CLASS_HU[myCls] || myCls)}) illő összes felszerelés is kérhető, bármelyik műhely készíti. Más kaszt fegyverét és páncélját nem kérheted.</p>
     ${own.length ? `<div class="gbtns" style="justify-content:flex-start"><button type="button" class="gsecondary" data-all="${all ? "" : "1"}">${all ? "🏪 Csak ennek a boltnak az árui" : "🌐 Minden tárgy"}</button></div>` : ""}
     <div id="rqList">${catView(rows, rcat)}</div>`);
   if (it) {
@@ -1529,7 +1530,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208p").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208p").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261208q").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261208q").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
