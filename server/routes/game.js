@@ -1630,9 +1630,9 @@ router.post("/guard/kit", handle((req, uid) => { atGuards(uid); return tx(uid, a
   return { ...(await state(c, pl)), msg: `🗡️ Az őrök a kezedbe nyomták: ${got.join(" és ")} (★, már rajtad is van). Vigyázz magadra odalent!` };
 }); }));
 /* 12-06: Gyakorlótér — a mester ingyen meggyógyít (téged és a társaidat) */
-const ARENA_MASTER = MAPS.town.npcs.find(n => n.id === "gyakorlomester");
+const ARENA_MASTER = MAPS.gyakorloter.npcs[0];
 router.post("/arena/heal", handle((req, uid) => {
-  const w = at(uid, "town");
+  const w = at(uid, "gyakorloter");
   if (Math.abs(w.x - ARENA_MASTER.x) + Math.abs(w.y - ARENA_MASTER.y) > 3) throw err(400, "Menj oda a gyakorlómesterhez.");
   if (playerObj(uid)?.inBattle) throw err(400, "Harc közben nem.");
   return tx(uid, async (c, pl) => {

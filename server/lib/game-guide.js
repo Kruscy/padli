@@ -95,7 +95,7 @@ export const GAME_GUIDE = `
 - Új kérésnél Panni, a céh hírvivője végigszalad a városon és Gyuri tanyáján, és kiabál.
 
 ## Gyakorlótér
-- A főtértől délre, az elkerített kertben. Gábor, a gyakorlómester a bejáratnál elmagyarázza a harcot, és ingyen meggyógyít (téged és a társaidat).
+- A főtértől délre, a Gyakorlótér kunyhójában. Gábor, a gyakorlómester bent elmagyarázza a harcot, és ingyen meggyógyít (téged és a társaidat).
 - Három Gyakorlóárny (I. kezdőknek, II. kb. 3., III. kb. 5. szinthez): nem támadnak maguktól, rájuk kell kattintani. Ha kikapsz, nem veszítesz semmit (se pénzt, se tartósságot), teljes életerővel állsz fel. Pénzt és zsákmányt nem adnak; a tapasztalat 5. szintig teljes, utána egyre kevesebb.
 - Kezdő mágusnak/gyógyítónak: a képességükkel sebeznek igazán (mana), a bot ütése gyenge — osszák ki a pontjaikat (Ész).
 - Aki a Mélykazamatában elesik, azt az őrök kihozzák a bejárathoz.

@@ -1,5 +1,5 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261208s";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208s";
+import { buildDepth } from "./dungeon-gen.js?v=20261208t";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208t";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -45,7 +45,8 @@ const HOUSES = [
   { x: 57, y: 8,  sprite: [304, 0, 64, 48], door: 2, name: "Lakóház", id: "home", private: true },
   { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
   { x: 42, y: 23, sprite: [0, 0, 64, 48], door: 1, name: "Ékszerész", id: "ekszeresz" },   // 12-06: a Céhház mellett
-  { x: 33, y: 2,  sprite: [0, 112, 48, 48], door: 1, name: "Szabó", id: "szabo" },          // 12-06: a Fordítóműhely és a Fogadó között
+  { x: 33, y: 2,  sprite: [0, 112, 48, 48], door: 1, name: "Szabó", id: "szabo" },
+  { x: 27, y: 28, sprite: [48, 112, 48, 48], door: 1, name: "Gyakorlótér", id: "gyakorloter" },   // 12-06: bent a gyakorlóárnyak (a városban szaggatták a mozgást)          // 12-06: a Fordítóműhely és a Fogadó között
   { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },
 ];   // a Mélykazamata: kőboltív a város északi szélén (8 szint). A Tanya (12-05) a keleti kapun túl van, lásd lent.
 for (const hs of HOUSES) {
@@ -69,10 +70,7 @@ set(W - 3, 16, "s");
 // tó délen sziklákkal, bokros kert délkeleten
 rect(14, 26, 6, 5, "w");
 for (const [x, y] of [[13, 28], [20, 29], [16, 32]]) set(x, y, "x");
-for (let x = 26; x < 32; x++) { set(x, 27, "n"); set(x, 32, "n"); }
-for (let y = 27; y <= 32; y++) { set(26, y, "n"); set(31, y, "n"); }
-set(28, 27, "g"); set(29, 27, "g");
-rect(27, 28, 4, 4, "f");
+// 12-06: a bokros kert helyén a Gyakorlótér kunyhója áll (lásd HOUSES)
 
 // piac a keleti negyedben: standok hordókkal és ládákkal, előtte kövezett tér
 rect(55, 21, 7, 5, "p");
@@ -90,8 +88,6 @@ const NPCS = [
   { id: "padli", name: "Padli", x: 24, y: 21, dir: "down", sprite: "Padli", color: "#7c3aed", talk: "padli" },
   { id: "arus", name: "Piaci árus", x: 58, y: 22, dir: "down", sprite: "Villager4", color: "#16a34a", talk: "arus" },
   { id: "ingatlanos", name: "Irén, az ingatlanos", x: 61, y: 12, dir: "down", sprite: "Noble", color: "#0369a1", talk: "ingatlanos" },
-  // 12-06: a Gyakorlótér mestere (az elkerített kert bejáratánál)
-  { id: "gyakorlomester", name: "Gábor, a gyakorlómester", x: 27, y: 26, dir: "down", sprite: "Master", color: "#ca8a04", talk: "gyakorlomester" },
   // 12-06: őrök a Mélykazamata bejáratánál — megállítják, aki fegyver, páncél vagy társ nélkül menne le
   { id: "orbalint", name: "Bálint, a kazamata őre", x: 42, y: 6, dir: "right", sprite: "Knight", color: "#b91c1c", talk: "kazamataor" },
   { id: "orvazul", name: "Vazul, a kazamata őre", x: 44, y: 6, dir: "left", sprite: "Knight", color: "#b91c1c", talk: "kazamataor" },
@@ -164,6 +160,9 @@ const ROOM_DEFS = {
       [1, 1, E.WIDESHELF], [3, 1, E.CAB], [8, 1, E.DRAWERS], [9, 1, E.WIDESHELF], [11, 1, E.PLANT], [4, 4, E.COUNTER],
       [1, 6, E.PLANT], [11, 5, E.CHEST], [9, 4, E.TABLE]],
     npc: { id: "ekszeresz", name: "Ékszerész Edit", x: 5, y: 3, sprite: "Villager4", color: "#0891b2" } },
+  gyakorloter: { wall: "brown", floor: "brick", items: [
+      [1, 1, E.WIDESHELF], [10, 1, E.WIDESHELF], [4, 1, E.CRATE], [8, 1, E.CRATE], [1, 6, E.CRATE], [11, 6, E.CHEST], [5, 4, E.RUG, true], [7, 4, E.RUG, true]],
+    npc: { id: "gyakorlomester", name: "Gábor, a gyakorlómester", x: 6, y: 2, sprite: "Master", color: "#ca8a04" } },
   szabo: { wall: "orange", floor: "tan", items: [
       [1, 1, E.WIDESHELF], [3, 1, E.DRESSER], [8, 1, E.WIDESHELF], [10, 1, E.CAB], [11, 6, E.PLANT], [5, 4, E.LONGTABLE],
       [1, 6, E.CRATE], [11, 4, E.CHEST], [3, 4, E.RUG, true], [9, 4, E.STOOL]],
@@ -309,10 +308,10 @@ ROOM_SPAWN.melyseg1 = { x: DEPTH.maps.melyseg1.spawn[0], y: DEPTH.maps.melyseg1.
 export const MOBS = {
   ...DEPTH.mobs,
   // 12-06: Gyakorlótér a főtértől délre (az elkerített kertben) — nem támadnak maguktól (passive), a vereség nem büntet (practice)
-  town: [
-    { id: "arena1", kind: "gyakorlo1", x: 27, y: 29, pack: ["gyakorlo1"], passive: true, practice: true, respawn: 4 },
-    { id: "arena2", kind: "gyakorlo2", x: 30, y: 29, pack: ["gyakorlo2", "gyakorlo1"], passive: true, practice: true, respawn: 4 },
-    { id: "arena3", kind: "gyakorlo3", x: 29, y: 31, pack: ["gyakorlo3", "gyakorlo2"], passive: true, practice: true, respawn: 4 },
+  gyakorloter: [
+    { id: "arena1", kind: "gyakorlo1", x: 3, y: 4, pack: ["gyakorlo1"], passive: true, practice: true, respawn: 4 },
+    { id: "arena2", kind: "gyakorlo2", x: 9, y: 4, pack: ["gyakorlo2", "gyakorlo1"], passive: true, practice: true, respawn: 4 },
+    { id: "arena3", kind: "gyakorlo3", x: 6, y: 5, pack: ["gyakorlo3", "gyakorlo2"], passive: true, practice: true, respawn: 4 },
   ],
 };
 
