@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208d";
-export * from "./gear-data.js?v=20261208d";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208e";
+export * from "./gear-data.js?v=20261208e";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -511,6 +511,7 @@ STOCK_GROUPS.push(
   [[8, 3, 10], ["ezusterc"]],
   [[0, 0, 0], ["aranyrog", "mithrilerc", "aranyrud", "mithrilrud", "smaragd", "topaz", "lelekkristaly", "selyem"]],
   [[1, 0, 2], Object.keys(GEAR).filter(id => GEAR[id].tier === 1 && GEAR[id].slot !== "eszkoz" && !["kard", "pajzs", "vadaszij", "tolgybot", "gyogykonyv"].includes(id))],
+  [[1, 1, 2], ["tor", "varazspalca", "fuzamulett"]],   // a másodlagos kezdőfegyverek is kaphatók
   [[0, 0, 0], Object.keys(GEAR).filter(id => GEAR[id].tier >= 2 && !["acelkard", "runakard", "acelvert"].includes(id))],
 );
 const STOCK_RULE = Object.fromEntries(STOCK_GROUPS.flatMap(([r, ids]) => ids.map(id => [id, r])));
@@ -558,7 +559,7 @@ export function bestInputQ(recipe, haveFn, mult = 1) {
 for (const [id, g] of Object.entries(GEAR)) {
   if (g.slot === "eszkoz") { if (g.tier > 1) DURABILITY[id] = Math.round((DURABILITY[TOOL_IDS[g.tool][0]] || 40) * [0, 1, 1.6, 2.4][g.tier]); continue; }
   if (g.set !== "combat" || ["gyuru", "fulbevalo", "nyaklanc", "karkoto"].includes(g.slot) || DURABILITY[id]) continue;
-  DURABILITY[id] = Math.round(TIERS[g.tier].dur * (["fegyver", "pancel", "pajzs"].includes(g.slot) ? 1 : 0.8));
+  DURABILITY[id] = Math.round(TIERS[g.tier].dur * (["fegyver", "pancel", "masod"].includes(g.slot) ? 1 : 0.8));
 }
 for (const id of Object.keys(GEAR_ITEMS)) {
   if (ITEMS[id].value) continue;

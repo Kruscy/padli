@@ -19,10 +19,10 @@ export const TIERS = [null,
 
 /* Felszerelési helyek. A gyűrűből két kézre egy-egy jut. */
 export const SLOTS = {
-  fegyver: { name: "Fegyver", icon: "⚔️" }, pajzs: { name: "Pajzs", icon: "🛡️" },
+  fegyver: { name: "Fegyver", icon: "⚔️" }, masod: { name: "Másodlagos fegyver", icon: "🗡️" },   // 12-06: harcos pajzs, vadász tőr, mágus pálca, gyógyító amulett
   sisak: { name: "Fej", icon: "⛑️" }, pancel: { name: "Test", icon: "🥋" }, kesztyu: { name: "Kesztyű", icon: "🧤" }, csizma: { name: "Láb", icon: "🥾" },
   gyuru1: { name: "Gyűrű (bal kéz)", icon: "💍", base: "gyuru" }, gyuru2: { name: "Gyűrű (jobb kéz)", icon: "💍", base: "gyuru" },
-  fulbevalo: { name: "Fülbevaló", icon: "✨" }, nyaklanc: { name: "Nyaklánc", icon: "📿" }, karkoto: { name: "Karkötő", icon: "⭕" },
+  fulbevalo1: { name: "Fülbevaló (bal fül)", icon: "✨", base: "fulbevalo" }, fulbevalo2: { name: "Fülbevaló (jobb fül)", icon: "✨", base: "fulbevalo" }, nyaklanc: { name: "Nyaklánc", icon: "📿" }, karkoto: { name: "Karkötő", icon: "⭕" },
 };
 /* Szakmai eszközök: minden mini-játékhoz a hozzá illő (a „t_” helyekre) */
 export const TOOL_KINDS = {
@@ -41,7 +41,10 @@ export const TOOL_KINDS = {
   csipesz:  { name: "Ékszerészcsipesz", use: "ékszerkészítés" },
 };
 export const COMBAT_SLOTS = Object.keys(SLOTS);
-export const LIFE_SLOTS = ["sisak", "pancel", "kesztyu", "csizma", "gyuru1", "gyuru2", "fulbevalo", "nyaklanc", "karkoto", ...Object.keys(TOOL_KINDS).map(k => "t_" + k)];
+/* a tárgy fajtája szövegesen (a leírásokhoz) */
+export const PIECE_NAMES = { fegyver: "fegyver", masod: "másodlagos fegyver", sisak: "fej", pancel: "test", kesztyu: "kesztyű", csizma: "láb",
+  gyuru: "gyűrű (kezenként egy)", fulbevalo: "fülbevaló (fülenként egy)", nyaklanc: "nyaklánc", karkoto: "karkötő", eszkoz: "eszköz" };
+export const LIFE_SLOTS = ["sisak", "pancel", "kesztyu", "csizma", "gyuru1", "gyuru2", "fulbevalo1", "fulbevalo2", "nyaklanc", "karkoto", ...Object.keys(TOOL_KINDS).map(k => "t_" + k)];
 /* melyik munkahelyen melyik eszköz segít (mini-játék pontokat ad) */
 export const STATION_TOOL = { kovacsmuhely: "kalapacs", bajitalbolt: "ust", konyha: "kes", asztalos: "furesz", ekszeresz: "csipesz" };
 /* eszköz-fokozat hatása: gyűjtésnél +hozam, készítésnél + pont minden mini-játékra, locsolókanna: −% növekedési idő */
@@ -67,7 +70,7 @@ const STAGES = {
 const STATION = { smith: "kovacsmuhely", wood: "asztalos", alch: "bajitalbolt", jewel: "ekszeresz", farm: "tanya" };
 const RARE = new Set(["lelekkristaly", "ametiszt", "rubin", "smaragd", "topaz", "erositoko"]);
 /* darabonkénti anyagszorzó: a test (páncél, talár) a legnagyobb */
-const PIECE = { fegyver: 1, pajzs: 1, pancel: 1, sisak: 0.6, kesztyu: 0.5, csizma: 0.5, gyuru: 1, fulbevalo: 0.8, nyaklanc: 1, karkoto: 1, eszkoz: 1 };
+const PIECE = { fegyver: 1, masod: 1, pancel: 1, sisak: 0.6, kesztyu: 0.5, csizma: 0.5, gyuru: 1, fulbevalo: 0.8, nyaklanc: 1, karkoto: 1, eszkoz: 1 };
 const scaleIn = (inp, f) => Object.fromEntries(Object.entries(inp).map(([k, n]) => [k, RARE.has(k) ? n : Math.max(1, Math.round(n * f))]));
 
 /* egy család: négy fokozat egy helyre. items: [[id, név, ikon, szűrő] ×4] — null: már létező tárgy (csak a GEAR-adat kell) */
@@ -93,8 +96,8 @@ family({ skill: "wood", slot: "fegyver", cls: ["vadasz"],
   st: { atk: [30, 52, 88, 135], crit: [0.03, 0.05, 0.07, 0.10] },
   mat: [{ deszka: 3, bor: 1, csalan: 3 }, { deszka: 4, bor: 2, acelrud: 1, csalan: 3 }, { deszka: 4, selyem: 2, ezustrud: 2, lelekkristaly: 1 }, { deszka: 4, selyem: 3, mithrilrud: 2, topaz: 1, lelekkristaly: 2 }] });
 family({ skill: "wood", slot: "fegyver", cls: ["magus"],
-  items: [["tolgybot", "Tölgybot", "staff.png"], ["kristalybot", "Kristálybot", "wand.png"],
-          ["holdbot", "Holdbot", "wand.png", "hue-rotate(160deg) saturate(2) brightness(1.2)"], ["csillagbot", "Csillagbot", "wand.png", "hue-rotate(-150deg) saturate(3) brightness(1.3)"]],
+  items: [["tolgybot", "Tölgybot", "staff.png"], ["kristalybot", "Kristálybot", "staff.png", "hue-rotate(250deg) saturate(2.5) brightness(1.3)"],
+          ["holdbot", "Holdbot", "staff.png", "saturate(0) brightness(1.8)"], ["csillagbot", "Csillagbot", "staff.png", "sepia(1) saturate(6) hue-rotate(5deg) brightness(1.4)"]],
   st: { mag: [35, 60, 100, 150], mp: [0, 5, 10, 15] },
   mat: [{ deszka: 2, fa: 2, levendulaparlat: 1 }, { deszka: 3, levendulaparlat: 2, ametiszt: 1 }, { deszka: 3, ezustrud: 2, smaragd: 1, lelekkristaly: 1 }, { deszka: 3, mithrilrud: 2, topaz: 1, lelekkristaly: 2 }] });
 family({ skill: "alch", slot: "fegyver", cls: ["gyogyito"],
@@ -104,11 +107,28 @@ family({ skill: "alch", slot: "fegyver", cls: ["gyogyito"],
   mat: [{ vaszon: 2, deszka: 1, szaritott_kamilla: 3 }, { vaszon: 3, levendulaparlat: 2, ametiszt: 1 }, { selyem: 2, aranyrud: 1, smaragd: 1, lelekkristaly: 1 }, { selyem: 3, aranyrud: 2, topaz: 1, lelekkristaly: 2 }] });
 
 /* ── Pajzs (harcos, gyógyító) ── */
-family({ skill: "smith", slot: "pajzs", cls: ["harcos", "gyogyito"], keep: ["pajzs"],
+family({ skill: "smith", slot: "masod", cls: ["harcos"], keep: ["pajzs"],
   items: [["pajzs"], ["acelpajzs", "Acélpajzs", "shield.png", "saturate(0) brightness(1.3) contrast(1.15)"],
           ["runapajzs", "Rúnapajzs", "shield.png", "hue-rotate(200deg) saturate(3)"], ["sarkanypajzs", "Sárkánypajzs", "shield.png", "hue-rotate(-30deg) saturate(3) brightness(.9)"]],
   st: { def: [20, 32, 48, 68] },
   mat: [null, { acelrud: 4, deszka: 2, rezrud: 1 }, { acelrud: 4, ezustrud: 2, erositoko: 2, lelekkristaly: 1 }, { mithrilrud: 3, erositoko: 2, rubin: 1, lelekkristaly: 2 }] });
+
+/* ── Másodlagos fegyverek: vadász tőr (Kovács), mágus pálca (Asztalos), gyógyító amulett (Ékszerész) ── */
+family({ skill: "smith", slot: "masod", cls: ["vadasz"],
+  items: [["tor", "Tőr", "kunai.png"], ["aceltor", "Acéltőr", "kunai.png", "saturate(0) brightness(1.4) contrast(1.2)"],
+          ["arnytor", "Árnytőr", "kunai.png", "hue-rotate(250deg) saturate(2.5) brightness(.9)"], ["fonixtor", "Főnixtőr", "kunai.png", "sepia(1) saturate(6) hue-rotate(-20deg) brightness(1.2)"]],
+  st: { atk: [8, 14, 22, 32], crit: [0.02, 0.03, 0.04, 0.06], spd: [1, 1, 2, 2] },
+  mat: [{ vasrud: 2, bor: 1 }, { acelrud: 2, bor: 1 }, { acelrud: 2, ezustrud: 1, lelekkristaly: 1 }, { mithrilrud: 2, topaz: 1, lelekkristaly: 1 }] });
+family({ skill: "wood", slot: "masod", cls: ["magus"],
+  items: [["varazspalca", "Varázspálca", "wand.png"], ["kristalypalca", "Kristálypálca", "wand.png", "hue-rotate(250deg) saturate(2)"],
+          ["holdpalca", "Holdpálca", "wand.png", "hue-rotate(160deg) saturate(2) brightness(1.2)"], ["csillagpalca", "Csillagpálca", "wand.png", "hue-rotate(-150deg) saturate(3) brightness(1.3)"]],
+  st: { mag: [10, 17, 27, 40], mp: [5, 8, 12, 18] },
+  mat: [{ deszka: 1, fa: 1, levendulaparlat: 1 }, { deszka: 2, ametiszt: 1 }, { deszka: 2, ezustrud: 1, smaragd: 1, lelekkristaly: 1 }, { deszka: 2, mithrilrud: 1, topaz: 1, lelekkristaly: 1 }] });
+family({ skill: "jewel", slot: "masod", cls: ["gyogyito"],
+  items: [["fuzamulett", "Fűzfa amulett", "j-pendantblue.png", "hue-rotate(-100deg) saturate(1.5)"], ["fenyamulett", "A Fény amulettje", "j-pendantblue.png", "sepia(1) saturate(4) hue-rotate(10deg) brightness(1.3)"],
+          ["szentamulett", "Szent amulett", "j-pendantblue.png", "saturate(0) brightness(1.9)"], ["eletfaamulett", "Életfa-amulett", "j-pendantblue.png", "hue-rotate(-60deg) saturate(3) brightness(1.2)"]],
+  st: { mag: [8, 14, 22, 32], hp: [3, 5, 8, 12], mp: [4, 7, 10, 15] },
+  mat: [{ rezrud: 1, szaritott_kamilla: 2 }, { ezustrud: 1, ametiszt: 1 }, { aranyrud: 1, smaragd: 1, lelekkristaly: 1 }, { mithrilrud: 1, topaz: 1, lelekkristaly: 1 }] });
 
 /* ── Páncélok: nehéz (harcos), bőr (vadász), szövet (mágus, gyógyító) — fej, test, kesztyű, láb ── */
 const HEAVY_MAT = [{ vasrud: 5, bor: 1 }, { acelrud: 5, bor: 2 }, { acelrud: 6, ezustrud: 2, erositoko: 2, lelekkristaly: 1 }, { mithrilrud: 4, acelrud: 3, erositoko: 2, lelekkristaly: 2 }];
@@ -284,7 +304,7 @@ export function gearCat(item) {
   const g = GEAR[item]; if (!g) return null;
   if (g.slot === "eszkoz") return "eszkoz";
   if (g.set === "life") return "szakmai";
-  if (g.slot === "fegyver") return "fegyver";
+  if (g.slot === "fegyver" || g.slot === "masod") return "fegyver";
   if (["gyuru", "fulbevalo", "nyaklanc", "karkoto"].includes(g.slot)) return "ekszer";
   return "pancel";
 }

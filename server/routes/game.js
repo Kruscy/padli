@@ -720,7 +720,7 @@ async function profileView(c, pl) {
   pl.equip = await pruneEquip(c, pl.user_id, pl.equip || {});
   const fs = fullStats(pl), st = fs.st;   // 12-06: a felszereléssel és az ételekkel együtt
   const wpn = fs.combat.fegyver, weapon = wpn ? { ...wpn, pct: fs.gear.atk || 0 } : null;
-  const armor = fs.combat.pancel || fs.combat.pajzs ? { ...(fs.combat.pancel || fs.combat.pajzs), pct: fs.gear.def || 0 } : null;
+  const armor = fs.combat.pancel || fs.combat.masod ? { ...(fs.combat.pancel || fs.combat.masod), pct: fs.gear.def || 0 } : null;
   const { rows: items } = await c.query(`SELECT item, q, qty FROM game_items WHERE user_id = $1 AND qty > 0`, [pl.user_id]);
   const { rows: wearRows } = await c.query(`SELECT item, q, wear FROM game_gear WHERE user_id = $1`, [pl.user_id]);
   const { rows: [art] } = pl.avatar_art_id ? await c.query(`SELECT file FROM game_art WHERE id = $1`, [pl.avatar_art_id]) : { rows: [] };
@@ -773,7 +773,7 @@ router.get("/player/:id", handle(async (req, uid) => {
   if (!pl) throw err(404, "Még nincs karaktere.");
   const L = combatLevel(pl.combat_xp), cls = pl.class || "harcos";
   const { rows: [art] } = pl.avatar_art_id ? await pool.query(`SELECT file FROM game_art WHERE id = $1`, [pl.avatar_art_id]) : { rows: [] };
-  const eqv = validCombat(pl, L, cls), weapon = eqv.fegyver || null, armor = eqv.pancel || eqv.pajzs || null;   // 12-06: amit visel
+  const eqv = validCombat(pl, L, cls), weapon = eqv.fegyver || null, armor = eqv.pancel || eqv.masod || null;   // 12-06: amit visel
   const skills = Object.fromEntries(Object.entries(XPCOL).map(([k, col]) => [k, levelOf(pl[col] || 0)]));
   return { player: { id, name: pl.username, level: L, cls, race: pl.race, el: RACE_ELEMENT[pl.race || "ember"], art: art?.file || null,
     weapon, armor, equip: eqv, skills, since: pl.created_at } };

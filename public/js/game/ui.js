@@ -2,13 +2,13 @@
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
-  GEAR, SLOTS, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff } from "./craft-data.js?v=20261208d";
-import { runStages } from "./minigames.js?v=20261208d";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208d";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208d";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208d";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208d";
+  GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff } from "./craft-data.js?v=20261208e";
+import { runStages } from "./minigames.js?v=20261208e";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208e";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208e";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208e";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208e";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -93,7 +93,7 @@ export function itemInfo(id) {
   const out = [], b = BATTLE_ITEMS[id];
   const g = GEAR[id];   // 12-06: felszerelés — hely, kaszt, fokozat, értékek
   if (g && g.slot !== "eszkoz") {
-    const where = g.slot === "gyuru" ? "gyűrű (kezenként egy)" : SLOTS[g.slot].name.toLowerCase();
+    const where = PIECE_NAMES[g.slot] || g.slot;
     out.push(`${g.set === "combat" ? "⚔️ Harci" : "🛠️ Szakmai"} felszerelés — ${where}, ${TIERS[g.tier].name} fokozat${g.cls ? ` · csak ${g.cls.map(k => CLASS_HU[k]).join(" / ")}` : ""}${g.set === "combat" && TIERS[g.tier].wl > 1 ? ` · ${TIERS[g.tier].wl}. harci szinttől` : ""}.`);
     out.push(`📈 ${gearText(id, 1)} (★★: ${gearText(id, 2)} · ★★★: ${gearText(id, 3)}). A Profil → Felszerelés fülön veheted fel; felvéve nem adható el.`);
   }
@@ -1190,23 +1190,31 @@ function renderProfile(P, pick) {
   if (tab === "felszereles") {
     const set = pfMode.set, eq = P.equip?.[set] || {}, slots = set === "combat" ? COMBAT_SLOTS : LIFE_SLOTS;
     const wearOf = (item, q) => P.wear?.find(w => w.item === item && w.q === q)?.wear || 0;
-    const cell = slot => {
+    // 12-06: a Black Desert-féle elrendezés — középen a portré, körülötte körben a helyek, a szélük a csillag színe; alatta az értékek
+    const QC = ["#6b7280", "#22c55e", "#3b82f6", "#a855f7", "#f59e0b", "#f97316", "#ef4444"];
+    const ring = set === "combat" ? ["pancel", "kesztyu", "gyuru2", "fulbevalo2", "nyaklanc", "masod", "fegyver", "karkoto", "csizma", "fulbevalo1", "gyuru1", "sisak"]
+      : ["pancel", "kesztyu", "gyuru2", "fulbevalo2", "nyaklanc", "karkoto", "csizma", "fulbevalo1", "gyuru1", "sisak"];
+    const slotHtml = (slot, style = "") => {
       const e = eq[slot], isTool = slot.startsWith("t_"), sd = isTool ? { name: TOOL_KINDS[slot.slice(2)].name, icon: "🛠️" } : SLOTS[slot];
       const dur = e && DURABILITY[e.item] ? ` · ${maxDur(e.item, e.q) - wearOf(e.item, e.q)}/${maxDur(e.item, e.q)}` : "";
-      return `<button type="button" class="pf-slot ${e ? "has" : ""} ${pick === slot ? "on" : ""}" data-slot="${slot}" title="${esc(sd.name)}">
-        <span class="pf-sico">${e ? icon(e.item, 28) : `<span class="pf-empty">${sd.icon}</span>`}</span>
-        <span class="pf-stxt"><small>${esc(sd.name)}</small>${e ? `<b>${iname(e.item, e.q)} ${stars(e.q)}</b><small>${isTool ? `${TIERS[GEAR[e.item].tier].name} fokozat${dur}` : esc(gearText(e.item, e.q)) + dur}</small>` : `<small class="gmuted">üres</small>`}</span></button>`;
+      const tip = `${sd.name}${e ? `: ${ITEMS[e.item].name} ${e.q > 3 ? `★★★+${e.q - 3}` : "★".repeat(e.q)} — ${isTool ? `${TIERS[GEAR[e.item].tier].name} fokozat` : gearText(e.item, e.q)}${dur}` : " — üres"}`;
+      return `<button type="button" class="pf-rs ${e ? "" : "empty"} ${pick === slot ? "on" : ""}" data-slot="${slot}" title="${esc(tip)}" style="${style}${e ? `border-color:${QC[Math.min(6, e.q)]};` : ""}">
+        ${e ? icon(e.item, 34) + `<span class="pf-q">${e.q > 3 ? `+${e.q - 3}` : "★".repeat(e.q)}</span>` : `<span class="pf-e">${sd.icon}</span>`}${isTool ? `<span class="pf-tl">${esc(sd.name)}</span>` : ""}</button>`;
     };
+    const step = 360 / ring.length;
     html += `<div class="gtabs gsub"><button type="button" data-set="combat" class="${set === "combat" ? "on" : ""}">⚔️ Harci szett</button>
       <button type="button" data-set="life" class="${set === "life" ? "on" : ""}">🛠️ Szakmai szett</button></div>`;
+    html += `<div class="pf-eq"><div class="pf-ring"><div class="pf-core">${P.art ? `<img src="${A}${P.art}" alt="">` : `<span>🧍</span>`}</div>${ring.map((slot, k) => { const a = (step / 2 + k * step) * Math.PI / 180;
+        return slotHtml(slot, `left:${(50 + 41 * Math.sin(a)).toFixed(2)}%;top:${(50 - 41 * Math.cos(a)).toFixed(2)}%;`); }).join("")}</div>
+      ${set === "life" ? `<div class="pf-tools-h">🛠️ Eszközök — minden mini-játékhoz a hozzá illő</div><div class="pf-tools">${slots.filter(x => x.startsWith("t_")).map(x => slotHtml(x)).join("")}</div>` : ""}
+      <p class="pf-hint">Koppints egy helyre: megmutatom, mi van rajtad, és mit vehetsz fel oda.</p></div>`;
     if (set === "combat") html += `<div class="pf-stats pf-sum">
         <div>⚔️ Támadás <b>${st.atk}</b>${plus("atk")}</div><div>🔮 Varázserő <b>${st.mag}</b>${plus("mag")}</div>
         <div>🛡️ Védekezés <b>${st.def}</b>${plus("def")}</div><div>💨 Gyorsaság <b>${st.spd}</b>${plus("spd")}</div>
         <div>🎯 Kritikus <b>${Math.round(st.crit * 100)}%</b>${plus("crit")}</div><div>❤️ <b>${st.hp}</b>${plus("hp")} · 💧 <b>${st.mp}</b>${plus("mp")}</div></div>
-      <p class="gmuted">Harcban csak a felvett darabok számítanak. A fegyver és a páncél a kasztodhoz kell illjen (${esc(CLASS_HU[P.cls] || P.cls)}); a II. fokozat 8., a III. 13., a IV. 18. harci szinttől viselhető. Gyűrűből kezenként egy.</p>`;
+      <p class="gmuted">Harcban csak a felvett darabok számítanak. A fegyver és a páncél a kasztodhoz kell illjen (${esc(CLASS_HU[P.cls] || P.cls)}); a II. fokozat 8., a III. 13., a IV. 18. harci szinttől viselhető. Gyűrűből kezenként, fülbevalóból fülenként egy. Másodlagos fegyver: harcos pajzs, vadász tőr, mágus pálca, gyógyító amulett.</p>`;
     else html += `<p class="gmuted">A munkában a felvett szakmai szett és az eszközök számítanak (nem elég, ha a táskádban vannak): minden mini-játékhoz a hozzá illő eszközt vedd fel.
         <br>Most: <b>${esc(lifeText(P.life || {}))}</b>${P.energy ? ` · ⚡ ${P.energy.now}/${P.energy.max} (percenként ${P.energy.rate})` : ""}</p>`;
-    html += `<div class="pf-slots">${slots.map(cell).join("")}</div>`;
     if (pick) {
       const res = reservedOf(P.equip || {}), cur = eq[pick];
       const opts = (P.bag || []).filter(r => fitsSlot(set, pick, r.item, null)).map(r => {
@@ -1218,6 +1226,7 @@ function renderProfile(P, pick) {
       });
       const sd = pick.startsWith("t_") ? TOOL_KINDS[pick.slice(2)] : SLOTS[pick];
       html += `<div class="pf-pick"><h4>${esc(sd.name)}${pick.startsWith("t_") ? ` <small class="gmuted">— ${esc(sd.use)}</small>` : ""}</h4>
+        ${cur ? `<div class="grow">${icon(cur.item)}<div class="gname">Rajtad: ${iname(cur.item, cur.q)} ${stars(cur.q)}<small>${GEAR[cur.item].tool ? `${TIERS[GEAR[cur.item].tier].name} fokozat` : esc(gearText(cur.item, cur.q))}</small></div></div>` : ""}
         ${opts.length ? opts.join("") : `<p class="gmuted">Nincs a táskádban ide illő darab. ${pick.startsWith("t_") ? "Eszközt a Kovácsnál (a kosarat az Asztalosnál) készíthetsz vagy vehetsz." : "Kovácsnál, Asztalosnál, Bájitalosnál, Ékszerésznél és Gyuri gazdánál készíthetsz, vagy adj le kérést a boltban."}</p>`}
         ${cur ? `<button type="button" class="gsecondary" data-uneq="1">Leveszem</button>` : ""}</div>`;
     }
@@ -1467,7 +1476,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208d").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208d").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261208e").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261208e").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });

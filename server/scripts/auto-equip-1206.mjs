@@ -33,7 +33,7 @@ for (const p of players) {
   const gear = items.filter(r => GEAR[r.item] && r.qty > 0);
   const score = r => { const s = gearStats(r.item, r.q); return (s.atk || 0) + (s.mag || 0) + (s.def || 0) + (s.hp || 0) + GEAR[r.item].tier * 0.1 + r.q * 0.01; };
   const eq = { combat: {}, life: {} };
-  for (const slot of ["fegyver", "pajzs", "pancel", "sisak", "kesztyu", "csizma"]) {
+  for (const slot of ["fegyver", "masod", "pancel", "sisak", "kesztyu", "csizma"]) {
     const best = gear.filter(r => fitsSlot("combat", slot, r.item, cls) && wearLevel(r.item) <= L).sort((a, b) => score(b) - score(a))[0];
     if (best) eq.combat[slot] = { item: best.item, q: best.q };
   }

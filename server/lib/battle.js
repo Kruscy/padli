@@ -101,7 +101,7 @@ async function loadFighter(uid, name) {
   const { st, L: lvl, cls, combat } = fullStats(pl), v = vitalsOf(pl);
   const luck = !!(pl.buffs?.luck?.until && new Date(pl.buffs.luck.until) > new Date());   // Szerencsefőzet: +10% kritikus, dupla zsákmány-esély
   // a harcban kopó darabok (az ékszer nem kopik)
-  const worn = ["fegyver", "pajzs", "sisak", "pancel", "kesztyu", "csizma"].map(k => combat[k]).filter(Boolean);
+  const worn = ["fegyver", "masod", "sisak", "pancel", "kesztyu", "csizma"].map(k => combat[k]).filter(Boolean);
   return { side: "party", uid, name, cls, race, lvl, el: RACE_ELEMENT[race], art: pl.art, sprite: pl.sprite_file,
     maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, v.hp), mp: v.mp, atk: st.atk, mag: st.mag, def: st.def, spd: st.spd, crit: st.crit + (luck ? 0.1 : 0), luck,
     weapon: combat.fegyver || null, armor: combat.pancel || combat.pajzs || null, worn, status: {}, skills: skillsFor(cls, lvl), ranks: pl.skill_ranks || {}, xpNow: pl.combat_xp };
