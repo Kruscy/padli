@@ -11,7 +11,7 @@ import { requireLogin } from "../middleware/auth.js";
 import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, playerObj, allPlayers, sendToUser, partyMembers } from "../lib/game-town.js";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
-import "../lib/battle.js";
+import { bossGate } from "../lib/battle.js";
 import { addWear } from "../lib/game-gear.js";
 import { GAME_GUIDE } from "../lib/game-guide.js";
 import { NPC_INFO } from "../../public/js/game/journal-data.js";
@@ -1637,7 +1637,11 @@ const setQuest = (c, uid, q, stage, data = {}) => c.query(`INSERT INTO game_ques
   ON CONFLICT (user_id, quest) DO UPDATE SET stage = $3, data = game_quests.data || $4, updated_at = now()`, [uid, q, stage, data]);
 roomHooks.canEnter = async (target, uid) => {
   const base = String(target).split(":")[0];
-  if (base === "melyseg1") {   // 12-06: az őrök megállítják, aki fegyver, páncél vagy társ nélkül menne le (ha meghallgatta őket és vállalja, 2 óráig mehet)
+  // 12-06 (b): lefelé a következő kazamataszintre csak a főellenségen át (ha él)
+  const dn = /^melyseg(\d+)$/.exec(base), cur = wherePlayer(uid)?.map, cm = /^melyseg(\d+)$/.exec(cur || "");
+  if (dn && cm && +dn[1] === +cm[1] + 1) { const g = bossGate(uid, cur); if (g) return g; }
+  if (dn && cm && +dn[1] === +cm[1] - 1) { const p = playerObj(uid); if (p) p.upPass = base; }   // alulról jön fel: a lépcső körzetéből visszafordulhat
+  if (base === "melyseg1" && cur === "town") {   // 12-06: az őrök megállítják (csak a városból lefelé indulót; alulról feljövőt nem), aki fegyver, páncél vagy társ nélkül menne le (ha meghallgatta őket és vállalja, 2 óráig mehet)
     const p = playerObj(uid);
     if (p?.guardOk && Date.now() - p.guardOk < 2 * 3600e3) return null;
     const { rows: [pl] } = await pool.query(`SELECT * FROM game_players WHERE user_id = $1`, [uid]);

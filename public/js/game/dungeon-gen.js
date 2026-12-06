@@ -20,7 +20,7 @@ const POOLS = [
   [["kuklopsz", "kuklopsz"], ["csontvaz", "csontvaz", "kisertet"], ["kuklopsz", "lang", "lang"]],
   [["kuklopsz", "kuklopsz", "kisertet"], ["csontvaz", "csontvaz", "csontvaz"], ["kuklopsz", "kisertet", "kisertet"]],
 ];
-/* 12-06: minden szinten főellenség (2×2 mezős), a terme közepe felé, a lépcső-fülke előtt; aki belép a termébe, arra rátámad */
+/* 12-06: minden szinten főellenség (2×2 mezős), a terme közepe felé, a lépcső-fülke előtt; 4 mezőről támad, és elállja a lefelé vezető lépcsőt (battle.js bossGate) */
 const BOSSES = { 1: ["gombakiraly", "gomba", "slime"], 2: ["oriasslime", "slime", "slime"], 3: ["langur", "lang", "kisertet"], 4: ["oriasbeka", "kigyo"],
   5: ["csonthadur", "csontvaz", "kisertet"], 6: ["tengu", "denever", "denever"], 7: ["demonkuklopsz", "kuklopsz", "kisertet"], 8: ["oriasszellem", "kisertet", "kisertet"] };
 /* 12-06: a szintek ereje. A 2. szintre átlagosan 10. szint körül érnek le a kalandozók (harcnapló), addigra a régi szörnyek
@@ -140,8 +140,8 @@ export function genFloor(n) {
       mobs.push({ id: `m${n}_${mobs.length}`, kind: pack[0], x, y, pack, scale, respawn: 300, ...pw }); occupied.add(`${x},${y}`); break;
     }
   }
-  // a lépcső-fülke előtt a főellenség áll (2×2 mező: x..x+1, y..y+1), a terembe lépőre rátámad
-  const bossPack = BOSSES[n], bx = boss.x + boss.w - 2, by = boss.cy - 1;
+  // a lépcső-fülke előtt a főellenség áll (2×2 mező: x..x+1, y..y+1), 4 mezőről támad, a lépcsőt elállja
+  const bossPack = BOSSES[n], bx = boss.x + boss.w - 5, by = boss.cy - 1;   // 12-06 (b): 3 mezővel beljebb (a lépcsőnél felbukkanót ne támadja rögtön)
   mobs.push({ id: `m${n}_boss`, kind: bossPack[0], x: bx, y: by, pack: bossPack, boss: true, big: true, block: true, respawn: 900, scale: 1, escortScale: scale,   // a kísérők a szint erején
               room: { x: boss.x, y: boss.y, w: boss.w, h: boss.h }, ...pw, ...(n > 1 ? { rec: fp.rec + 2 } : {}) });
   for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) occupied.add(`${bx + dx},${by + dy}`);

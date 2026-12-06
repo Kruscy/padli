@@ -1,9 +1,9 @@
 /* ── PadliQuest Wiki (12-06): minden tárgy és recept — hol készül, miből, hol szerezhető, mihez kell, receptfa ──
    Belépés nélkül is olvasható; a játék saját adatfájljaiból dolgozik (craft-data.js, combat-data.js, dungeon-gen.js). */
 import { ITEMS, RECIPES, SHOPS, SKILLS, GEAR, TIERS, PIECE_NAMES, CLASS_HU, gearStats, STAT_NAMES, TOOL_KINDS, TOOL_FX, STATION_TOOL, MATERIAL_SOURCE, DUNGEON_DROPS,
-  CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261208x";
-import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261208x";
-import { NODES } from "./game/dungeon-gen.js?v=20261208x";
+  CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261208z";
+import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261208z";
+import { NODES } from "./game/dungeon-gen.js?v=20261208z";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

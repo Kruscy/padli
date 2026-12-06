@@ -54,7 +54,13 @@ const AGGRO = 2, SNEAK_HP = 0.15;
 const dist = (a, b) => b.big ? Math.min(...cellsOf(b).map(([x, y]) => Math.abs(a.x - x) + Math.abs(a.y - y))) : Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 /* 12-06: a főellenség a termébe lépőre támad (nem csak 2 mezőről) */
 const inRoom = (p, r) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
-const near = (p, m) => dist(p, m) <= AGGRO || (m.room && inRoom(p, m.room));
+/* 12-06 (b): a főellenség nem a terembe lépéskor támad (még nem is látszott), hanem ha már látod — 4 mezőn belül; elosonni mellette
+   viszont nem lehet: a lefelé vezető lépcsőnél elállja az utat (bossGate) */
+const BOSS_AGGRO = 4, STAIR_ZONE = 3;
+const near = (p, m) => dist(p, m) <= (m.big ? BOSS_AGGRO : AGGRO);
+/* a lefelé vezető lépcső helye szintenként; a körülötte lévő 3 mezős körzetben a főellenség nem támad (aki alulról feljön, visszafordulhat) */
+const DOWN = Object.fromEntries(Object.keys(MOBS).filter(k => MAPS[k]?.grid).map(k => { const g = MAPS[k].grid; for (let y = 0; y < g.length; y++) { const x = g[y].indexOf("D"); if (x >= 0) return [k, [x, y]]; } return [k, null]; }));
+const inStairZone = p => { const d = DOWN[p.map]; return !!d && Math.abs(p.x - d[0]) + Math.abs(p.y - d[1]) <= STAIR_ZONE; };
 roomHooks.onMove = async p => {
   const list = MOBS[p.map]; if (!list) return;
   const now = Date.now();
@@ -64,9 +70,11 @@ roomHooks.onMove = async p => {
     if (!b || p.inBattle === bid || b.party.some(f => f.uid === p.id && !f.comp && !f.fled)) { p.nearBusy.delete(bid); continue; }
     if (!near(p, mob)) { p.nearBusy.delete(bid); await sneakPast(p, b); }
   }
+  if (p.upPass === p.map && !inStairZone(p)) p.upPass = null;   // kilépett a lépcső körzetéből: lefelé már csak a főellenségen át
   if (p.inBattle || (p.calmUntil || 0) > now) return;
   for (const m of list) {
     if (m.passive || !near(p, m)) continue;   // 12-06: a gyakorlóárnyak nem támadnak maguktól
+    if (m.big && inStairZone(p)) continue;    // 12-06 (b): a lépcső körzetében a főellenség még nem támad
     const st = mobState.get(m.id);
     if (st?.deadUntil > now) continue;
     if (st?.battle) {
@@ -74,7 +82,7 @@ roomHooks.onMove = async p => {
       if (!p.nearBusy?.has(st.battle)) { const b = battles.get(st.battle); if (b && !b.solo) sendToUser(p.id, { t: "g:b_invite", id: b.id, by: b.party.find(f => !f.comp)?.name || "Valaki", foes: alive(b.enemies).map(e => e.name).join(", ") }); }
       (p.nearBusy ||= new Map()).set(st.battle, m); continue;
     }
-    sendToUser(p.id, { t: "g:toast", text: m.boss ? `👹 ${ENEMIES[m.kind]?.name || "A főellenség"} észrevett, ahogy beléptél a termébe — rád támad!` : `${ENEMIES[m.kind]?.name || "Egy szörny"} észrevett, és rád támad!` });
+    sendToUser(p.id, { t: "g:toast", text: m.boss ? `👹 ${ENEMIES[m.kind]?.name || "A főellenség"} észrevett — rád támad!` : `${ENEMIES[m.kind]?.name || "Egy szörny"} észrevett, és rád támad!` });
     return start(p, m.id);
   }
 };
@@ -216,14 +224,14 @@ async function discoverMobs(uid, b) {
   } catch {}
 }
 /* ── harc indítása / csatlakozás ── */
-async function start(p, mobId) {
+async function start(p, mobId, force = false) {
   if (QUEST_MOBS[mobId]) return startQuest(p, QUEST_MOBS[mobId]);
   const mob = (MOBS[p.map] || []).find(m => m.id === mobId);
   if (!mob) return sendToUser(p.id, { t: "g:toast", text: "Itt nincs ilyen szörny." });
   const st = mobState.get(mob.id);
   if (st?.deadUntil > Date.now()) return sendToUser(p.id, { t: "g:toast", text: "Ezt már legyőzték, később visszajön." });
   if (st?.battle) return join(p, st.battle);   // 12-06: ha már harcolnak vele, beszállsz
-  if (!near(p, mob)) return sendToUser(p.id, { t: "g:toast", text: "Menj közelebb." });
+  if (!force && !near(p, mob)) return sendToUser(p.id, { t: "g:toast", text: "Menj közelebb." });
   if (p.inBattle) return;
   const me = await loadFighter(p.id, p.name);
   const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: !!mob.boss, round: 1, phase: "choose",
@@ -884,3 +892,17 @@ roomHooks.onBattle = async (p, m) => {
   }
 };
 export const battleStats = () => ({ battles: battles.size });
+/* 12-06 (b): a szint főellensége elállja a lefelé vezető lépcsőt — ha él, rád támad (vagy ha épp harcolnak vele, nem engedi le) */
+export function bossGate(uid, mapId) {
+  const boss = (MOBS[mapId] || []).find(m => m.big);
+  if (!boss) return null;
+  const st = mobState.get(boss.id);
+  if (st?.deadUntil > Date.now()) return null;   // nemrég legyőzték: szabad az út
+  const p = playerObj(uid);
+  if (!p || p.inBattle) return "Harc közben nem.";
+  if (p.upPass === mapId) return null;   // most jött fel alulról, és nem lépett ki a lépcső körzetéből: visszafordulhat
+  const name = ENEMIES[boss.kind]?.name || "A főellenség";
+  if (st?.battle) return `👹 ${name} épp harcol a lépcső előtt — szállj be (kattints rá), vagy várd meg a harc végét!`;
+  start(p, boss.id, true).catch(e => console.error("[harc] lépcső-őr:", e));
+  return `👹 ${name} elállja a lépcsőt — előbb vele kell megküzdened!`;
+}
