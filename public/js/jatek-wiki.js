@@ -1,9 +1,10 @@
 /* ── PadliQuest Wiki (12-06): minden tárgy és recept — hol készül, miből, hol szerezhető, mihez kell, receptfa ──
    Belépés nélkül is olvasható; a játék saját adatfájljaiból dolgozik (craft-data.js, combat-data.js, dungeon-gen.js). */
 import { ITEMS, RECIPES, SHOPS, SKILLS, GEAR, TIERS, PIECE_NAMES, CLASS_HU, gearStats, STAT_NAMES, TOOL_KINDS, TOOL_FX, STATION_TOOL, MATERIAL_SOURCE, DUNGEON_DROPS,
-  CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261209b";
-import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261209b";
-import { NODES } from "./game/dungeon-gen.js?v=20261209b";
+  CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261209c";
+import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261209c";
+import { NODES } from "./game/dungeon-gen.js?v=20261209c";
+import { CHANGELOG, GAME_VERSION } from "./game/changelog-data.js?v=20261209c";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -119,5 +120,20 @@ function go(id) {   // 12-06: a leírás rögtön a szemed elé ugrik (gépen é
 $("wkQ").addEventListener("input", e => { q = e.target.value; renderList(); });
 $("wkCats").addEventListener("click", e => { const b = e.target.closest("button[data-c]"); if (b) { ccat = b.dataset.c; renderCats(); renderList(); } });
 document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g && ITEMS[g.dataset.go]) { e.preventDefault(); go(g.dataset.go); } });
+/* 12-06: Frissítések fül — verziók újdonságokkal, egyensúly-változásokkal, javításokkal */
+const huDate = d => new Date(d + "T12:00:00").toLocaleDateString("hu-HU", { year: "numeric", month: "long", day: "numeric" });
+function renderLog() {
+  const sec = (t, list) => list?.length ? `<h3>${t}</h3><ul>${list.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  $("wkLog").innerHTML = CHANGELOG.map((c, i) => `<article class="wk-ver ${i ? "" : "latest"}" id="v${c.v}"><h2><span class="wk-v">v${esc(c.v)}</span> ${esc(c.title)} <small>${huDate(c.date)}${i ? "" : " · legújabb"}</small></h2>
+    ${sec("✨ Újdonságok", c.new)}${sec("⚖️ Egyensúly", c.balance)}${sec("🐞 Javítások", c.fix)}</article>`).join("");
+}
+function tab(t) {
+  const log = t === "frissitesek";
+  $("wkLog").hidden = !log; $("wkItems").hidden = log;
+  $("wkTabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  if (log) { renderLog(); history.replaceState(null, "", "#frissitesek"); } else if (location.hash === "#frissitesek") history.replaceState(null, "", location.pathname);
+}
+$("wkTabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) tab(b.dataset.tab); });
+$("wkVer").innerHTML = `<b>Jelenlegi verzió: v${esc(GAME_VERSION)}</b> · `;
 renderCats(); renderList();
-const h = decodeURIComponent(location.hash.slice(1)); if (ITEMS[h]) go(h);
+const h = decodeURIComponent(location.hash.slice(1)); if (h === "frissitesek" || /^v\d/.test(h)) tab("frissitesek"); else if (ITEMS[h]) go(h);
