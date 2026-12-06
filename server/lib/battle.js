@@ -94,12 +94,14 @@ async function loadFighter(uid, name) {
     if (WEAPONS[r.item] && WEAPONS[r.item] * qualityMult(r.q) > wpow) { wpow = WEAPONS[r.item] * qualityMult(r.q); weapon = { item: r.item, q: r.q }; }
     if (ARMOR[r.item] && ARMOR[r.item] * qualityMult(r.q) > apow) { apow = ARMOR[r.item] * qualityMult(r.q); armor = { item: r.item, q: r.q }; }
   }
+  // 12-06: harci étel-erősítés (Vadásztál, Hősök lakomája): egy óráig +% támadás és védelem
+  const cb = pl.buffs?.combat, fb = cb?.until && new Date(cb.until) > new Date() ? 1 + (cb.pct || 0) / 100 : 1;
   // életerő: a harcok között megmarad, percenként 3%-ot töltődik
   const mins = pl.hp_at ? (Date.now() - new Date(pl.hp_at)) / 60e3 : 999;
   const hp = pl.hp == null ? st.hp : Math.min(st.hp, Math.round(pl.hp + st.hp * 0.03 * mins));
   const mp = pl.mp == null ? st.mp : Math.min(st.mp, Math.round(pl.mp + st.mp * 0.03 * mins));
   return { side: "party", uid, name, cls, race, lvl, el: RACE_ELEMENT[race], art: pl.art, sprite: pl.sprite_file,
-    maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, hp), mp, atk: Math.round(st.atk * (1 + wpow / 100)), mag: st.mag, def: Math.round(st.def * (1 + apow / 100)), spd: st.spd, crit: st.crit,   // 12-05: a fegyver/páncél %-ot ad
+    maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, hp), mp, atk: Math.round(st.atk * (1 + wpow / 100) * fb), mag: st.mag, def: Math.round(st.def * (1 + apow / 100) * fb), spd: st.spd, crit: st.crit,   // 12-05: a fegyver/páncél %-ot ad; 12-06: harci étel-erősítés
     weapon, armor, status: {}, skills: skillsFor(cls, lvl), ranks: pl.skill_ranks || {}, xpNow: pl.combat_xp };
 }
 /* a játékos felbérelt társai: a játékos harci szintjén, saját életerővel (game_mercs) */

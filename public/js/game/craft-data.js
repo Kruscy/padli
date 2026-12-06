@@ -204,6 +204,32 @@ Object.assign(RECIPES, {
 /* 12-05: sok lett az alapanyag → minden recept ~30%-kal több hozzávalót kér (1-ből 1 marad, 2 → 3, 3 → 4, 4 → 5, 8 → 10…) */
 for (const r of Object.values(RECIPES)) for (const k of Object.keys(r.in)) r.in[k] = Math.max(r.in[k], Math.round(r.in[k] * 1.3));
 
+/* ── 12-06: egyórás erősítő ételek, három lépcsőben (alap étel → összerakott tál → lakoma) ──
+   buff.kind: "combat" (támadás és védelem +%) vagy "life" (szakmai tapasztalat +%, és pts: + pont minden mini-játékra).
+   A csillag erősíti: csillagonként +15%. Egyszerre egy harci és egy szakmai erősítés lehet rajtad (az újabb felülírja). */
+export const BUFF_MINUTES = 60;
+Object.assign(ITEMS, {
+  husgombocs:   { name: "Húsgombóc",          icon: "bowl.png", filter: "sepia(1) saturate(1.4) brightness(.95)", value: 16, food: 30 },
+  mezeskalacs:  { name: "Mézeskalács",        icon: "bread.png", filter: "sepia(1) saturate(2.2) hue-rotate(-15deg) brightness(.9)", value: 12, food: 25 },
+  vadasztal:    { name: "Vadásztál",          icon: "pan.png", filter: "sepia(.7) saturate(1.8) hue-rotate(-10deg)", value: 110, food: 60, buff: { kind: "combat", pct: 10 } },
+  uzsonnakosar: { name: "Uzsonnakosár",       icon: "bag.png", filter: "sepia(1) saturate(2) hue-rotate(-15deg)", value: 105, food: 60, buff: { kind: "life", pct: 15, pts: 0 } },
+  hoslakoma:    { name: "Hősök lakomája",     icon: "meat.png", filter: "saturate(1.8) hue-rotate(-12deg) brightness(1.05)", value: 320, food: 90, buff: { kind: "combat", pct: 20 } },
+  mesterlakoma: { name: "Mesterek lakomája",  icon: "pie.png", filter: "hue-rotate(190deg) saturate(1.8)", value: 300, food: 90, buff: { kind: "life", pct: 30, pts: 5 } },
+});
+Object.assign(RECIPES, {
+  // 1. lépcső: alap ételek pár hozzávalóból (a gulyás, a kenyér, a lecsó, az almás pite és a palacsinta is ilyen)
+  husgombocs:   { station: "konyha", in: { hus: 3, hagyma: 1, tojas: 1, liszt: 1 }, out: 2, stages: ["chop", "mix", "cook"], mix: { hus: 3, liszt: 1, tojas: 1 }, lvl: 3, xp: 12 },
+  mezeskalacs:  { station: "konyha", in: { liszt: 3, mez: 2, tojas: 1 }, out: 2, stages: ["knead", "bake"], lvl: 2, xp: 9 },
+  // 2. lépcső: az alap ételekből összerakott tál — kisebb erősítés
+  vadasztal:    { station: "konyha", in: { gulyas: 1, husgombocs: 2, kenyer: 1, lecso: 1 }, out: 1, stages: ["chop", "cook", "mix"], mix: { gulyas: 1, husgombocs: 2, lecso: 1 }, lvl: 5, xp: 28 },
+  uzsonnakosar: { station: "konyha", in: { almaspite: 1, mezeskalacs: 2, palacsinta: 2 }, out: 1, stages: ["mix", "bake", "mix"], mix: { almaspite: 1, mezeskalacs: 2, palacsinta: 2 }, lvl: 5, xp: 28 },
+  // 3. lépcső: a lakoma — erős, egyórás erősítés
+  hoslakoma:    { station: "konyha", in: { vadasztal: 2, gulyas: 1, erosito: 1, mez: 2 }, out: 1, stages: ["chop", "cook", "bake", "mix"], mix: { vadasztal: 2, gulyas: 1, mez: 2 }, lvl: 7, xp: 55 },
+  mesterlakoma: { station: "konyha", in: { uzsonnakosar: 2, gombaporkolt: 1, tisztanlatas: 1, tej: 2 }, out: 1, stages: ["mix", "cook", "bake", "mix"], mix: { uzsonnakosar: 2, gombaporkolt: 1, tej: 2 }, lvl: 7, xp: 55 },
+});
+export const buffOf = (item, q) => { const b = ITEMS[item]?.buff; if (!b) return null; const m = 1 + 0.15 * Math.max(0, (q || 1) - 1);
+  return { kind: b.kind, pct: Math.round(b.pct * m), pts: b.pts ? Math.round(b.pts * m) : 0 }; };
+
 /* Szakmák: melyik munkahely melyik szakma (tapasztalat, szint, segéd) */
 export const SKILLS = {
   smith: { name: "Kovácsolás", icon: "⚒️", station: "kovacsmuhely" },
@@ -271,12 +297,12 @@ export const sellPrice = (item, q) => Math.max(1, Math.floor(ITEMS[item].value *
 export const GIVERS = {
   pek:           { name: "Pék néni",      sprite: "OldWoman",  wants: ["vodor", "szog", "kes", "energiaital", "gyogyital", "kenyer", "zsamoly"] },
   fogados:       { name: "Fogadós",       sprite: "Monk",      wants: ["ust", "kes", "vodor", "gyogyital", "energiaital", "gulyas", "lecso", "szek", "asztal", "hosszuasztal"] },
-  konyvtaros:    { name: "Könyvtáros",    sprite: "Master",    wants: ["kulcs", "szog", "tisztanlatas", "locsolo", "konyvespolc", "polc", "almaspite"] },
+  konyvtaros:    { name: "Könyvtáros",    sprite: "Master",    wants: ["kulcs", "szog", "tisztanlatas", "locsolo", "konyvespolc", "polc", "almaspite", "mesterlakoma"] },
   forditomester: { name: "Fordítómester", sprite: "OldMan2",   wants: ["manaital", "kulcs", "tisztanlatas", "kes", "palacsinta", "szek"] },
   gazda:         { name: "Gyuri gazda",   sprite: "Villager",  wants: ["patko", "kapa", "vodor", "sarlo", "aso", "locsolo", "lada", "rantotta", "kenyer"] },
-  orseg:         { name: "Bence, a városőr", sprite: "Villager3", wants: ["kard", "pajzs", "gyogyital", "manaital", "erosito", "gulyas", "kenyer", "eros_gyogyital", "vasvert", "acelkard"] },
+  orseg:         { name: "Bence, a városőr", sprite: "Villager3", wants: ["kard", "pajzs", "gyogyital", "manaital", "erosito", "gulyas", "kenyer", "eros_gyogyital", "vasvert", "acelkard", "vadasztal", "hoslakoma"] },
   banyasz:       { name: "Misi, a bányász", sprite: "Villager5", wants: ["csakany", "kalapacs", "gyogyital", "energiaital", "erosito", "gulyas", "kenyer", "lada"] },
-  kertesz:       { name: "Rozi, a kertész", sprite: "Woman",   wants: ["locsolo", "kapa", "sarlo", "szaritott_kamilla", "erosito", "viragtarto", "almaspite"] },
+  kertesz:       { name: "Rozi, a kertész", sprite: "Woman",   wants: ["locsolo", "kapa", "sarlo", "szaritott_kamilla", "erosito", "viragtarto", "almaspite", "uzsonnakosar", "mezeskalacs"] },
   favago:        { name: "Laci, a favágó", sprite: "Boy",      wants: ["balta", "kes", "erosito", "energiaital", "lecso", "zsamoly", "gombaporkolt"] },
   kalandor:      { name: "Vándor kalandor", sprite: "Princess", wants: ["kard", "pajzs", "szerencse", "tisztanlatas", "gyogyital", "manaital", "almaspite", "lada", "gombaporkolt", "eros_gyogyital", "eros_manaital", "nagy_gyogyital", "acelkard", "acelvert"] },
 };
@@ -449,3 +475,27 @@ export const commissionNeed = B => B + Math.ceil(B * COMMISSION_TAX);
 
 /* Visszatérés-tekercs: a Könyvtáros írja meg (alapanyag + díj); a kazamatából egy pillanat alatt a bejárat elé visz */
 export const SCROLL_RECIPE = { item: "visszateres", in: { levendulaparlat: 1, szaritott_kamilla: 1 }, fee: 20 };
+
+/* ── 12-06: az alapanyagoknak is van csillaga ──
+   Csillagos (hasQ): ami gyűjtött, termesztett vagy készült. A szög és az üvegcse (kellék), a drágakövek,
+   az Erősítőkő és a tekercsek „semlegesek”: nem korlátozzák a készítést. A kész tárgy legfeljebb olyan csillagos lehet, mint a
+   leggyengébb csillagos hozzávalója; magas szakmai szinten (8.-tól) 1% eséllyel egy csillaggal jobb sikerül a vártnál. */
+const NEUTRAL_Q = new Set(["szog", "uvegcse", "erositoko", "gazdaero", "visszateres", "rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor"]);
+export const hasQ = it => !!ITEMS[it] && !ITEMS[it].trophy && !NEUTRAL_Q.has(it) && (!!RECIPES[it] || GATHERED.has(it) || !!CROPS[it] || !!FARM_SPOTS[it]);
+/* gyűjtésnél (város, kazamata, bérföld): a szinttel nő a jobb csillag esélye */
+export function gatherQ(L, rnd = Math.random()) {
+  const p3 = Math.min(0.25, 0.02 * L), p2 = Math.min(0.5, 0.12 + 0.04 * L);
+  return rnd < p3 ? 3 : rnd < p3 + p2 ? 2 : 1;
+}
+/* a tanyai mini-játékoknál a pontszám adja (85+ ★★★, 60+ ★★) */
+export const workQ = score => score >= 85 ? 3 : score >= 60 ? 2 : 1;
+export const LUCKY_LVL = 8, LUCKY_CHANCE = 0.01;
+/* boltban a jobb csillagos darab drágább */
+export const qPriceMult = q => q > 1 ? 1 + 0.35 * (q - 1) : 1;
+export const buyPriceQ = (shopId, item, q) => Math.max(1, Math.round(buyPrice(shopId, item) * qPriceMult(q)));
+/* a recepthez melyik csillagig van elég anyag: have(item, minQ) → darab */
+export function bestInputQ(recipe, haveFn, mult = 1) {
+  const r = RECIPES[recipe]; if (!r) return 0;
+  for (let q = 3; q >= 1; q--) if (Object.entries(r.in).every(([it, n]) => haveFn(it, hasQ(it) ? q : 0) >= n * mult)) return q;
+  return 0;
+}

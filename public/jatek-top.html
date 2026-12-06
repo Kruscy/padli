@@ -28,9 +28,11 @@
     .qt-rank { font-size: 1.4rem; font-weight: 800; min-width: 42px; text-align: center; }
     .qt-art { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; object-position: top; background: #1d1d2e; flex: none; }
     .qt-name { flex: 1; min-width: 0; }
-    .qt-name b { display: block; font-size: 1.05rem; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qt-name b { display: block; font-size: 1.05rem; color: #fff; overflow-wrap: anywhere; line-height: 1.25; }
     .qt-name small { color: var(--muted); }
-    .qt-val { font-weight: 800; font-size: 1.15rem; text-align: right; white-space: nowrap; }
+    .qt-val { font-weight: 800; font-size: 1.15rem; text-align: right; flex: none; max-width: 45%; }
+    .qt-val small { white-space: normal; }
+    @media (max-width: 560px) { .qt-row { flex-wrap: wrap; } .qt-name { flex: 1 1 calc(100% - 130px); } .qt-val { max-width: none; width: 100%; text-align: left; padding-left: 112px; font-size: 1rem; } }
     .qt-val small { display: block; font-weight: 500; font-size: .8rem; color: var(--muted); }
     .qt-empty { text-align: center; color: var(--muted); padding: 40px 0; }
     .qt-foot { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 18px; }
