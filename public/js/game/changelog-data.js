@@ -8,6 +8,8 @@ export const CHANGELOG = [
       "Bedolgozás az Asztalosnál: a mester hátravisz a műhelybe — a megrendelés sorrendjében kell szaladgálni a faraktár, a fűrészgép és a munkaasztalok között; a fűrésznél a zöld sávban engedd el.",
       "A bedolgozással elkészített darabok fele a mester polcára kerül; nincs napi korlát.",
       "Új Top 10 lista: 🧑‍🔧 Legtöbbet bedolgozó (műszakok száma műhelyenként és az elkészült darabok).",
+      "Bedolgozás a Kovácsnál: kohó (sárgán izzva vedd ki), üllő (üss a középső sávban, mielőtt kihűl), edzés (a zöldben engedd el).",
+      "Bedolgozás a Bájitalosnál: a recept lépései egymás után — őrlés, szárítás, lepárlás, keverés, mindegyik más feladattal.",
       "Saját műhelysarok bérelhető (Kovács, Bájitalos, Asztalos, Ékszerész, Szabó): +5 pont minden mini-játékra, a kicsi segéd 30%-kal gyorsabb, és kétszeres helyett csak másfélszeres anyagot használ. Napidíj 25–60 bronz a szinttől függően.",
     ],
     balance: [

@@ -3,8 +3,8 @@
    Ékszerész: precíz kőfoglalás — forgó foglalaton a köveket pontosan a csipesz alá kell illeszteni (nagyítóval lassítható).
    Asztalos:  hátsó műhely — futkosás a faraktár, a fűrészgép és a munkaasztalok között a megadott sorrendben.
    A kész darabok fele a mester polcára kerül (onnan bárki megveheti); a tapasztalat és a bér a tiéd. */
-import { toast, closePanel, loadState } from "./ui.js?v=20261209i";
-import { ITEMS } from "./craft-data.js?v=20261209i";
+import { toast, closePanel, loadState } from "./ui.js?v=20261209j";
+import { ITEMS } from "./craft-data.js?v=20261209j";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -23,7 +23,9 @@ function itemImg(id) {
   if (imgCache.has(id)) return imgCache.get(id);
   const im = new Image(); im.src = `/assets/game/items/${ITEMS[id]?.icon}`; imgCache.set(id, im); return im;
 }
-const TITLES = { szabo: "🧵 Bedolgozás a Szabónál", ekszeresz: "💎 Bedolgozás az Ékszerésznél", asztalos: "🪚 Bedolgozás az Asztalosnál" };
+const TITLES = { szabo: "🧵 Bedolgozás a Szabónál", ekszeresz: "💎 Bedolgozás az Ékszerésznél", asztalos: "🪚 Bedolgozás az Asztalosnál",
+  kovacsmuhely: "⚒️ Bedolgozás a Kovácsnál", bajitalbolt: "⚗️ Bedolgozás a Bájitalosnál" };
+const GAMES = { szabo: () => tailor, ekszeresz: () => jeweler, asztalos: () => carpenter, kovacsmuhely: () => smith, bajitalbolt: () => alchemist };
 
 export async function startShift(station) {
   let st;
@@ -33,7 +35,7 @@ export async function startShift(station) {
   $("gpClose").hidden = true; $("gPanel").hidden = false;
   let res;
   try {
-    res = station === "szabo" ? await tailor(st) : station === "ekszeresz" ? await jeweler(st) : await carpenter(st);
+    res = await GAMES[station]()(st);
   } catch (e) { console.error(e); res = { made: [] }; }
   $("gpBody").onpointerdown = null; $("gpBody").onclick = null;
   $("gpClose").hidden = false;
@@ -355,5 +357,178 @@ async function carpenter(st) {
     }
   }, draw, 33);
   removeEventListener("keydown", kd); removeEventListener("keyup", ku);
+  return { made: S.made };
+}
+
+/* ═══════════════ KOVÁCS — kohó, üllő, edzés ═══════════════
+   Válassz megrendelést, és tedd a vasat a kohóba. Akkor vedd ki, amikor SÁRGÁN izzik (sötéten kemény, fehéren túlhevül, aztán megég).
+   Az üllőn üss, amikor a jelző a középső sávban jár — de siess, a vas hűl! Ha a darabot edzeni kell, tartsd lenyomva a vízben, és a zöldben engedd el. */
+const STEP_ICON = { heat: "🔥", hammer: "🔨", quench: "💧", grind: "🪨", dry: "☀️", distill: "⚗️", mix: "🥄" };
+async function smith(st) {
+  const prods = st.products, L = st.level;
+  const heatT = id => 4.5 + Math.min(4, (st.recipeLvl[id] || 1) * 0.18);
+  const S = { orders: [], sel: 0, slots: [null, null], anvil: null, made: [], lost: 0, next: 0.5, msg: "", msgT: 0 };
+  const mkOrder = () => { const item = pick(prods), stg = st.stages[item] || ["heat", "hammer"]; return { item, stg, hits: Math.max(2, stg.filter(x => x === "hammer").length * 2), quench: stg.includes("quench"), age: 0, max: 40, busy: false }; };
+  const say = (m, t = 1.3) => { S.msg = m; S.msgT = t; };
+  const heatState = d => d < 0.7 ? ["nyers", "sötét"] : d < 0.88 ? ["sápadt", "vörös"] : d <= 1.15 ? ["arany", "sárga ✨"] : d <= 1.35 ? ["barna", "fehér!"] : ["égett", "megégett"];
+  $("gpBody").innerHTML = `<div class="bk-top"><span id="wsTime">⏱️ ${st.duration}</span><span id="wsStat"></span></div>
+    <h4>Megrendelések — válassz egyet, aztán koppints egy üres kohóhelyre</h4><div class="ws-orders" id="wsOrd"></div>
+    <h4>Kohó — sárgán izzva vedd ki!</h4><div class="bk-oven" id="wsForge"></div>
+    <h4>Üllő</h4><div id="wsAnvil" class="ws-anvil"></div>
+    <p id="wsMsg" style="text-align:center;font-weight:700;min-height:22px;color:#fde68a"></p>`;
+  const draw = t => {
+    $("wsTime").textContent = `⏱️ ${Math.max(0, Math.ceil(st.duration - t))}`;
+    $("wsStat").textContent = `⚒️ ${S.made.length} kész · 😞 ${S.lost}`;
+    $("wsMsg").textContent = S.msgT > 0 ? S.msg : "";
+    $("wsOrd").innerHTML = S.orders.map((o, i) => `<div class="ws-ord ${i === S.sel ? "on" : ""}" data-ord="${i}">${ico(o.item, 26)} <b>${esc(ITEMS[o.item].name)}</b>
+      <span>${o.stg.map(x => `<em class="now">${STEP_ICON[x] || "•"}</em>`).join("")}</span>${o.busy ? " <small>⏳ készül</small>" : ""}<i style="width:${o.busy ? 100 : Math.max(0, 100 - o.age / o.max * 100)}%"></i></div>`).join("") || '<p class="gmuted">Most épp nincs megrendelés…</p>';
+    $("wsForge").innerHTML = S.slots.map((s, i) => {
+      if (!s) return `<button type="button" class="bk-slot empty" data-slot="${i}">➕<small>vas be</small></button>`;
+      const d = s.t / s.need, [cls, lab] = heatState(d);
+      return `<button type="button" class="bk-slot ${cls}" data-slot="${i}"><span>${ico(s.o.item, 30)}</span><i style="width:${Math.min(100, d / 1.35 * 100)}%"></i><b class="gold" style="left:${0.88 / 1.35 * 100}%;width:${(1.15 - 0.88) / 1.35 * 100}%"></b><small>${lab}</small></button>`;
+    }).join("");
+    const a = S.anvil;
+    $("wsAnvil").innerHTML = !a ? '<p class="gmuted">Üres — vegyél ki egy izzó vasat a kohóból.</p>'
+      : `<div class="ws-anv-row">${ico(a.o.item, 34)} <b>${esc(ITEMS[a.o.item].name)}</b> <small>${a.phase === "hammer" ? `ütés ${a.hits}/${a.o.hits}` : "edzés"} ${a.flaws ? "⚠️".repeat(Math.ceil(a.flaws)) : ""}</small></div>
+        ${a.phase === "hammer" ? `<div class="ws-meter" title="a vas hője"><i class="heat" style="width:${a.temp * 100}%"></i></div>
+          <div class="ws-meter big"><b class="zone" style="left:38%;width:24%"></b><b class="zone2" style="left:45%;width:10%"></b><i class="ptr" style="left:${a.pos * 100}%"></i></div>
+          <div class="gbtns"><button type="button" id="wsHit" class="ws-big">🔨 Üss!</button></div>`
+        : `<div class="ws-meter big"><b class="zone" style="left:55%;width:25%"></b><i class="ptr" style="left:${a.q * 100}%"></i></div>
+          <div class="gbtns"><button type="button" id="wsQ" class="ws-big">💧 Edzés (tartsd lenyomva)</button></div>`}`;
+  };
+  const finish = a => {
+    const q = Math.max(1, Math.min(3, Math.round(3 - a.flaws)));
+    S.made.push({ item: a.o.item, q }); S.orders.splice(S.orders.indexOf(a.o), 1); S.sel = 0; S.anvil = null;
+    say(`Kész: ${ITEMS[a.o.item].name} ${stars(q)} 🎉`, 1.6);
+  };
+  const hit = () => {
+    const a = S.anvil; if (!a || a.phase !== "hammer") return;
+    const p = a.pos, d = Math.abs(p - 0.5);
+    if (d <= 0.05) say("💥 Telitalálat!", 0.7); else if (d <= 0.12) say("🔨 Jó ütés", 0.7); else { a.flaws += 0.5; say("😬 Mellé!", 0.8); }
+    a.hits++;
+    if (a.hits >= a.o.hits) { if (a.o.quench) { a.phase = "quench"; a.q = 0; a.holding = false; } else finish(a); }
+  };
+  $("gpBody").onpointerdown = e => {
+    const b = e.target.closest("button, .ws-ord"); if (!b) return; e.preventDefault();
+    if (b.dataset.ord != null) { S.sel = +b.dataset.ord; return; }
+    if (b.id === "wsHit") return hit();
+    if (b.id === "wsQ") { if (S.anvil?.phase === "quench") { S.anvil.holding = true; S.anvil.q = 0; } return; }
+    if (b.dataset.slot != null) {
+      const i = +b.dataset.slot, s = S.slots[i];
+      if (!s) {
+        const o = S.orders[S.sel] && !S.orders[S.sel].busy ? S.orders[S.sel] : S.orders.find(x => !x.busy);
+        if (!o) return say("Nincs szabad megrendelés.");
+        o.busy = true; S.slots[i] = { o, t: 0, need: heatT(o.item) }; return;
+      }
+      if (S.anvil) return say("Foglalt az üllő — közben izzik tovább!");
+      const d = s.t / s.need, flaws = d < 0.7 ? 1.5 : d < 0.88 ? 0.5 : d <= 1.15 ? 0 : d <= 1.35 ? 1 : 2;
+      if (d < 0.7) say("Még nem izzik — nehéz lesz kovácsolni…", 1);
+      S.anvil = { o: s.o, flaws, hits: 0, temp: 1, pos: 0, dir: 1, phase: "hammer" }; S.slots[i] = null;
+    }
+  };
+  const up = () => {
+    const a = S.anvil; if (!a || a.phase !== "quench" || !a.holding) return;
+    a.holding = false;
+    if (a.q >= 0.55 && a.q <= 0.8) say("💧 Szép edzés!", 0.8); else { a.flaws += 1; say(a.q < 0.55 ? "💧 Túl rövid…" : "💧 Túl sokáig volt bent…", 0.9); }
+    finish(a);
+  };
+  $("gpBody").onpointerup = up; $("gpBody").onpointercancel = up;
+  const kd = e => { if (e.code === "Space") { e.preventDefault(); if (e.repeat) return; if (S.anvil?.phase === "hammer") hit(); else if (S.anvil?.phase === "quench") { S.anvil.holding = true; S.anvil.q = 0; } } };
+  const ku = e => { if (e.code === "Space") up(); };
+  addEventListener("keydown", kd); addEventListener("keyup", ku);
+  await runLoop(st.duration, dt => {
+    if (S.msgT > 0) S.msgT -= dt;
+    for (const s of S.slots) if (s) s.t += dt;
+    for (const o of S.orders) if (!o.busy) o.age += dt;
+    const gone = S.orders.filter(o => !o.busy && o.age > o.max);
+    if (gone.length) { S.lost += gone.length; S.orders = S.orders.filter(o => !gone.includes(o)); S.sel = 0; }
+    S.next -= dt;
+    if (S.next <= 0 && S.orders.length < 3) { S.orders.push(mkOrder()); S.next = 9 + Math.random() * 5; }
+    const a = S.anvil;
+    if (a?.phase === "hammer") {
+      a.pos += a.dir * dt * (1.1 + Math.min(0.8, L * 0.03)); if (a.pos >= 1) { a.pos = 1; a.dir = -1; } if (a.pos <= 0) { a.pos = 0; a.dir = 1; }
+      a.temp -= dt / 7;
+      if (a.temp <= 0) { a.flaws += 1; a.temp = 1; say("❄️ Kihűlt — újra kellett melegíteni (gyengébb lesz)", 1.2); }
+    } else if (a?.phase === "quench" && a.holding) { a.q += dt / 1.6; if (a.q >= 1.15) up(); }
+  }, draw, 33);
+  removeEventListener("keydown", kd); removeEventListener("keyup", ku); $("gpBody").onpointerup = null; $("gpBody").onpointercancel = null;
+  return { made: S.made };
+}
+
+/* ═══════════════ BÁJITALOS — a recept lépései egymás után ═══════════════
+   🪨 Őrlés: koppints gyorsan a mozsárra (10 koppintás). ☀️ Szárítás: a zöld sávban vedd le a tálcáról.
+   ⚗️ Lepárlás: a 🔥-t nyomva tartva melegszik, elengedve hűl — tartsd a hőt a zöld sávban, amíg megtelik a lombik.
+   🥄 Keverés: kövesd a nyilakat sorrendben (a nyílgombokkal is megy). Minden hiba egy kicsit gyengíti az italt. */
+async function alchemist(st) {
+  const prods = st.products, L = st.level;
+  const S = { orders: [], cur: null, made: [], lost: 0, next: 0.3, msg: "", msgT: 0, keyHeat: false };
+  const say = (m, t = 1.2) => { S.msg = m; S.msgT = t; };
+  const ARW = ["⬅️", "⬆️", "➡️", "⬇️"], KEYS = { ArrowLeft: 0, KeyA: 0, ArrowUp: 1, KeyW: 1, ArrowRight: 2, KeyD: 2, ArrowDown: 3, KeyS: 3 };
+  const newStep = kind => ({ kind, t: 0, n: 0, v: 0.2, ok: 0, seq: kind === "mix" ? Array.from({ length: 4 + Math.min(2, Math.floor(L / 6)) }, () => Math.floor(Math.random() * 4)) : null, done: false });
+  const start = () => { if (S.cur || !S.orders.length) return; const o = S.orders.shift(); S.cur = { o, i: 0, flaws: 0, step: newStep(o.stg[0]) }; };
+  $("gpBody").innerHTML = `<div class="bk-top"><span id="wsTime">⏱️ ${st.duration}</span><span id="wsStat"></span></div>
+    <h4>Megrendelések</h4><div class="ws-orders" id="wsOrd"></div>
+    <div id="wsWork" class="ws-anvil"></div>
+    <p id="wsMsg" style="text-align:center;font-weight:700;min-height:22px;color:#fde68a"></p>`;
+  const stepDone = (flaw, m) => {
+    const c = S.cur; c.flaws += flaw; if (m) say(m, 0.9);
+    c.i++;
+    if (c.i >= c.o.stg.length) {
+      const q = Math.max(1, Math.min(3, Math.round(3 - c.flaws)));
+      S.made.push({ item: c.o.item, q }); say(`Kész: ${ITEMS[c.o.item].name} ${stars(q)} 🎉`, 1.5); S.cur = null; start();
+    } else c.step = newStep(c.o.stg[c.i]);
+  };
+  const act = k => {   // gombnyomás a munkaterületen
+    const c = S.cur; if (!c) return; const s = c.step;
+    if (s.kind === "grind" && k === "grind") { s.n++; if (s.n >= 10) stepDone(0, "🪨 Szép finomra őrölted!"); }
+    if (s.kind === "dry" && k === "dry") { const d = s.t / 3; stepDone(d >= 0.8 && d <= 1.05 ? 0 : d < 0.8 ? 0.7 : 0.8, d >= 0.8 && d <= 1.05 ? "☀️ Épp jókor!" : d < 0.8 ? "☀️ Még nedves volt…" : "☀️ Kicsit kiszáradt…"); }
+    if (s.kind === "mix" && k.startsWith("m")) { const a = +k.slice(1); if (a === s.seq[s.n]) { s.n++; if (s.n >= s.seq.length) stepDone(0, "🥄 Tökéletesen elkeverve!"); } else { c.flaws += 0.3; say("🥄 Rossz irány!", 0.6); } }
+  };
+  const draw = t => {
+    $("wsTime").textContent = `⏱️ ${Math.max(0, Math.ceil(st.duration - t))}`;
+    $("wsStat").textContent = `🧪 ${S.made.length} kész · 😞 ${S.lost}`;
+    $("wsMsg").textContent = S.msgT > 0 ? S.msg : "";
+    $("wsOrd").innerHTML = [S.cur?.o, ...S.orders].filter(Boolean).map((o, i) => `<div class="ws-ord ${i === 0 && S.cur ? "on" : ""}">${ico(o.item, 26)} <b>${esc(ITEMS[o.item].name)}</b>
+      <span>${o.stg.map((x, j) => `<em class="${S.cur?.o === o ? (j < S.cur.i ? "done" : j === S.cur.i ? "now" : "") : ""}">${STEP_ICON[x]}</em>`).join("→")}</span>
+      <i style="width:${S.cur?.o === o ? 100 : Math.max(0, 100 - o.age / o.max * 100)}%"></i></div>`).join("") || '<p class="gmuted">Most épp nincs megrendelés…</p>';
+    const c = S.cur;
+    if (!c) { $("wsWork").innerHTML = '<p class="gmuted">Várod a következő megrendelést…</p>'; return; }
+    const s = c.step;
+    let h = `<div class="ws-anv-row">${ico(c.o.item, 34)} <b>${esc(ITEMS[c.o.item].name)}</b> <small>${c.i + 1}/${c.o.stg.length}. lépés ${c.flaws ? "⚠️".repeat(Math.ceil(c.flaws)) : ""}</small></div>`;
+    if (s.kind === "grind") h += `<p>🪨 <b>Őrlés:</b> koppints gyorsan a mozsárra! (${s.n}/10)</p><div class="ws-meter big"><i class="heat" style="width:${Math.max(0, 100 - s.t / 4.5 * 100)}%"></i></div><div class="gbtns"><button type="button" class="ws-big" data-a="grind">🪨 Őröl!</button></div>`;
+    if (s.kind === "dry") h += `<p>☀️ <b>Szárítás:</b> a zöld sávban vedd le a tálcáról!</p><div class="ws-meter big"><b class="zone" style="left:${0.8 / 1.4 * 100}%;width:${0.25 / 1.4 * 100}%"></b><i class="ptr" style="left:${Math.min(100, s.t / 3 / 1.4 * 100)}%"></i></div><div class="gbtns"><button type="button" class="ws-big" data-a="dry">🧺 Leveszem</button></div>`;
+    if (s.kind === "distill") h += `<p>⚗️ <b>Lepárlás:</b> tartsd a hőt a zöld sávban (🔥 nyomva tartva melegszik, vagy szóköz)! Lombik: ${Math.round(s.ok / 2.5 * 100)}%</p>
+      <div class="ws-meter big"><b class="zone" style="left:55%;width:20%"></b><i class="ptr" style="left:${s.v * 100}%"></i></div><div class="ws-meter"><i class="fill" style="width:${Math.min(100, s.ok / 2.5 * 100)}%"></i></div>
+      <div class="gbtns"><button type="button" class="ws-big" data-a="heat" style="touch-action:none">🔥 Melegítés</button></div>`;
+    if (s.kind === "mix") h += `<p>🥄 <b>Keverés:</b> ${s.seq.map((a, j) => `<span style="font-size:22px;opacity:${j < s.n ? 0.25 : 1}">${ARW[a]}</span>`).join(" ")}</p>
+      <div class="gbtns">${ARW.map((a, j) => `<button type="button" class="ws-big" data-a="m${j}">${a}</button>`).join("")}</div>`;
+    $("wsWork").innerHTML = h;
+  };
+  $("gpBody").onpointerdown = e => { const b = e.target.closest("button[data-a]"); if (!b) return; e.preventDefault(); if (b.dataset.a === "heat") S.heat = true; else act(b.dataset.a); };
+  const up = () => { S.heat = false; };
+  $("gpBody").onpointerup = up; $("gpBody").onpointercancel = up;
+  const kd = e => { if (e.code === "Space") { e.preventDefault(); S.keyHeat = true; const k = S.cur?.step.kind; if (!e.repeat && (k === "grind" || k === "dry")) act(k); }
+    if (KEYS[e.code] != null && S.cur?.step.kind === "mix") { e.preventDefault(); if (!e.repeat) act("m" + KEYS[e.code]); } };
+  const ku = e => { if (e.code === "Space") S.keyHeat = false; };
+  addEventListener("keydown", kd); addEventListener("keyup", ku);
+  await runLoop(st.duration, dt => {
+    if (S.msgT > 0) S.msgT -= dt;
+    for (const o of S.orders) o.age += dt;
+    const gone = S.orders.filter(o => o.age > o.max); if (gone.length) { S.lost += gone.length; S.orders = S.orders.filter(o => !gone.includes(o)); }
+    S.next -= dt;
+    if (S.next <= 0 && S.orders.length < 3) { const item = pick(prods); S.orders.push({ item, stg: st.stages[item] || ["mix"], age: 0, max: 35 }); S.next = 8 + Math.random() * 4; }
+    start();
+    const c = S.cur; if (!c) return; const s = c.step; s.t += dt;
+    if (s.kind === "grind" && s.t > 4.5) stepDone(1, "🪨 Durva maradt…");
+    if (s.kind === "dry" && s.t / 3 > 1.4) stepDone(1.5, "☀️ Odaégett a tálcán!");
+    if (s.kind === "distill") {
+      s.v = Math.max(0, Math.min(1, s.v + ((S.heat || S.keyHeat) ? 0.55 : -0.4) * dt));
+      if (s.v >= 0.55 && s.v <= 0.75) s.ok += dt; else if (s.v > 0.9) s.bad = (s.bad || 0) + dt;
+      if (s.ok >= 2.5) stepDone(Math.min(1, (s.bad || 0) / 2), s.bad ? "⚗️ Kicsit felforrt…" : "⚗️ Tiszta párlat!");
+      else if (s.t > 9) stepDone(1, "⚗️ Nem lett elég párlat…");
+    }
+    if (s.kind === "mix" && s.t > 6) stepDone(0.8, "🥄 Nem keverted el időben…");
+  }, draw, 50);
+  removeEventListener("keydown", kd); removeEventListener("keyup", ku); $("gpBody").onpointerup = null; $("gpBody").onpointercancel = null;
   return { made: S.made };
 }

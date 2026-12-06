@@ -71,7 +71,7 @@ router.get("/top", async (req, res) => {
         const lv = Object.fromEntries(sk.map(k => [k, levelOf(r[XPCOL[k]] || 0)]));
         return { name: r.username, art: r.art, cls: r.class, race: r.race, coins: r.coins, level: combatLevel(r.combat_xp), combat_xp: r.combat_xp,
                  skills: lv, skillSum: sk.reduce((a, k) => a + lv[k], 0), skillXp: sk.reduce((a, k) => a + (r[XPCOL[k]] || 0), 0), xp: Object.fromEntries(sk.map(k => [k, r[XPCOL[k]] || 0])),
-                 appr: Object.fromEntries(["szabo", "ekszeresz", "asztalos"].map(st => [st, r.appr_stats?.[st]?.shifts || 0])),
+                 appr: Object.fromEntries(["szabo", "ekszeresz", "asztalos", "kovacsmuhely", "bajitalbolt"].map(st => [st, r.appr_stats?.[st]?.shifts || 0])),
                  apprShifts: Object.values(r.appr_stats || {}).reduce((a, v) => a + (v?.shifts || 0), 0), apprItems: Object.values(r.appr_stats || {}).reduce((a, v) => a + (v?.items || 0), 0) };
       });
       const top = (key, val, tie) => [...all].sort((a, b) => val(b) - val(a) || (tie ? tie(b) - tie(a) : 0)).filter(x => val(x) > 0).slice(0, 10)
@@ -1162,7 +1162,7 @@ router.post("/bounties/claim", handle((req, uid) => { at(uid, "cehhaz"); return 
 /* Készítés: start → (mini-játékok a böngészőben) → finish */
 /* 12-06: segédmunka a mesternél (Ékszerész, Asztalos, Szabó) — a mester adja az anyagot, te dolgozol; tapasztalatot és egy kis bért kapsz,
    a kész áru a mester polcára kerül. Naponta legfeljebb APPR_DAILY munka (összesen). */
-const APPR_STATIONS = new Set(["ekszeresz", "asztalos", "szabo"]), APPR_DAILY = Infinity;   // 12-06 (i): nincs napi korlát (a mai számot csak kiírjuk)
+const APPR_STATIONS = new Set(["ekszeresz", "asztalos", "szabo", "kovacsmuhely", "bajitalbolt"]), APPR_DAILY = Infinity;   // 12-06 (i): nincs napi korlát (a mai számot csak kiírjuk)
 /* 12-06 (h): műhelyenként külön számolja (pl.appr = { day, by: { szabo: n, … } }); station nélkül mindhárom */
 const apprDone = (pl, day, st) => pl.appr?.day === day && pl.appr.by ? pl.appr.by[st] || 0 : 0;
 const apprNext = (pl, day, st) => ({ day, by: { ...(pl.appr?.day === day && pl.appr.by ? pl.appr.by : {}), [st]: apprDone(pl, day, st) + 1 } });
@@ -1177,6 +1177,8 @@ const APPR_SHIFT = {
   szabo:     { dur: 90,  expect: 14, maxPer: 6 },    // ennyi darab egy jó műszakban; legalább ennyi mp kell egy darabhoz (gépenként)
   ekszeresz: { dur: 75,  expect: 6,  maxPer: 5 },
   asztalos:  { dur: 100, expect: 5,  maxPer: 9 },
+  kovacsmuhely: { dur: 90, expect: 6, maxPer: 5 },   // 12-06 (j): kohó → üllő → edzés
+  bajitalbolt:  { dur: 90, expect: 7, maxPer: 4 },   // 12-06 (j): őrlés, szárítás, lepárlás, keverés a recept szerint
 };
 const apprShifts = new Map();   // uid → { token, station, start, products, level }
 /* 12-06 (g): saját műhelysarok bérlése (napidíj a szakma szintjével nő, 25–60 bronz) */
@@ -1198,7 +1200,7 @@ router.post("/workshop/rent", handle((req, uid) => {
 router.post("/appr/start", handle((req, uid) => {
   const station = String(req.body.station || ""), cfg = APPR_SHIFT[station];
   if (!cfg) throw err(400, "Itt nem lehet bedolgozni.");
-  atStation(uid, station);
+  if (at(uid).map !== stationMap(station, uid)) throw err(409, "A mester műhelyében lehet bedolgozni.");   /* a kazamatai tábortűznél nem */
   return tx(uid, async (c, pl) => {
     const { rows: [dd] } = await c.query(`SELECT current_date::text AS d`);
     const today = apprDone(pl, dd.d, station) + 1;   // 12-06 (i): hányadik mai műszak itt (nincs korlát)
@@ -1207,7 +1209,7 @@ router.post("/appr/start", handle((req, uid) => {
     if (!ids.length) throw err(400, "Még semmit nem tudsz itt elkészíteni.");
     const token = crypto.randomBytes(12).toString("hex");
     apprShifts.set(uid, { token, station, start: Date.now(), products: ids, level: L });
-    return { token, duration: cfg.dur, level: L, products: ids, recipeLvl: Object.fromEntries(ids.map(id => [id, RECIPES[id].lvl])), today };
+    return { token, duration: cfg.dur, level: L, products: ids, recipeLvl: Object.fromEntries(ids.map(id => [id, RECIPES[id].lvl])), stages: Object.fromEntries(ids.map(id => [id, RECIPES[id].stages])), today };
   });
 }));
 router.post("/appr/finish", handle((req, uid) => {
@@ -1216,7 +1218,7 @@ router.post("/appr/finish", handle((req, uid) => {
   apprShifts.delete(uid);
   const cfg = APPR_SHIFT[sh.station];
   if (Date.now() - sh.start < (cfg.dur - 4) * 1000) throw err(400, "A műszak túl hamar véget ért.");
-  atStation(uid, sh.station);
+  if (at(uid).map !== stationMap(sh.station, uid)) throw err(409, "A mester műhelyében lehet bedolgozni.");
   const slots = sh.station === "szabo" ? Math.min(4, 2 + Math.floor(sh.level / 4)) : 1;
   const cap = Math.ceil(cfg.dur / cfg.maxPer * slots) + 1;
   const made = (Array.isArray(req.body.made) ? req.body.made : []).slice(0, cap)

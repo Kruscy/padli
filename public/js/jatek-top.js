@@ -16,7 +16,7 @@
     if (!data) return;
     const list = tab.startsWith("sk:") ? data.skills[tab.slice(3)] : data[tab] || [];
     const val = x => tab === "rich" ? `${esc(money(x.value))}` : tab === "level" ? `${x.value}. szint` : tab === "skilled" ? `${x.value} szint<small>${Object.entries(SK).map(([k, [i]]) => `${i}${x.skills[k]}`).join(" ")}</small>`
-      : tab === "appr" ? `${x.value} műszak<small>🧵${x.appr?.szabo || 0} 💎${x.appr?.ekszeresz || 0} 🪚${x.appr?.asztalos || 0} · ${x.apprItems || 0} darab</small>` : `${x.value}. szint`;
+      : tab === "appr" ? `${x.value} műszak<small>⚒️${x.appr?.kovacsmuhely || 0} ⚗️${x.appr?.bajitalbolt || 0} 🧵${x.appr?.szabo || 0} 💎${x.appr?.ekszeresz || 0} 🪚${x.appr?.asztalos || 0} · ${x.apprItems || 0} darab</small>` : `${x.value}. szint`;
     document.getElementById("qtList").innerHTML = list.length ? list.map((x, i) => `<div class="qt-row r${i + 1}">
         <span class="qt-rank">${medal(i)}</span>
         ${x.art ? `<img class="qt-art" src="/assets/game/${esc(x.art)}" alt="" loading="lazy">` : `<span class="qt-art"></span>`}

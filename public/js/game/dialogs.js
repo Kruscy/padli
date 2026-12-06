@@ -219,6 +219,7 @@ export const DIALOGS = {
       a: { text: "*kling-klang* ...Hé! Vigyázz, forró a vas!", next: "b" },
       b: { text: "Kovácsműhely. Itt készülnek a vödrök, a patkók, a szerszámok, meg minden, ami kemény. Na, mi lesz?", choices: [
         { label: "⚒️ Kovácsolok", action: "craft:kovacsmuhely" },
+        { label: "🔥 Bedolgozom a kohónál és az üllőnél (XP)", action: "appr:kovacsmuhely" },
         { label: "🛒 Vásárolok / eladok", action: "shop:kovacsmuhely" },
         { label: "🔧 Javítás és fejlesztés", action: "forge" },
         { label: "Hogyan kell?", next: "munka" },
@@ -342,6 +343,7 @@ export const DIALOGS = {
       a: { text: "Óóó, egy vásárló! Vagy... egy tanonc? Mindkettőnek örülök. Vigyázz, a lila üveg harap.", mood: "vidam", next: "b" },
       b: { text: "Mit szeretnél?", choices: [
         { label: "⚗️ Főzök", action: "craft:bajitalbolt" },
+        { label: "🧪 Bedolgozom a főzőasztalnál (XP)", action: "appr:bajitalbolt" },
         { label: "🛒 Vásárolok / eladok", action: "shop:bajitalbolt" },
         { label: "Hogyan kell?", next: "munka" },
         { label: "Csak nézelődöm.", next: "pa" },
