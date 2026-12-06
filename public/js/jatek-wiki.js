@@ -4,7 +4,7 @@ import { ITEMS, RECIPES, SHOPS, SKILLS, GEAR, TIERS, PIECE_NAMES, CLASS_HU, gear
   CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261209d";
 import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261209d";
 import { NODES } from "./game/dungeon-gen.js?v=20261209d";
-import { CHANGELOG, GAME_VERSION } from "./game/changelog-data.js?v=20261209d";
+import { CHANGELOG, GAME_VERSION } from "./game/changelog-data.js?v=20261209e";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
