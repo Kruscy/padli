@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208i";
-export * from "./gear-data.js?v=20261208i";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208k";
+export * from "./gear-data.js?v=20261208k";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -267,6 +267,15 @@ Object.assign(RECIPES.nagy_gyogyital.in, { kisertetfeny: 1 });
 Object.assign(RECIPES.eletelixir.in, { kisertetfeny: 2, csontvelo: 1 });
 Object.assign(RECIPES.manaelixir.in, { kisertetfeny: 2 });
 Object.assign(RECIPES.eros_manaital.in, { langmag: 1 });
+/* 12-06 (e): a túltermelt alapanyagokból sokkal több kell (a játékosoknál 3000 kamilla, 1300 csipkebogyó, 1200 levendula volt) */
+Object.assign(RECIPES.szaritott_kamilla.in, { kamilla: 10 });
+Object.assign(RECIPES.orolt_csipke.in, { csipkebogyo: 9 });
+Object.assign(RECIPES.levendulaparlat.in, { levendula: 8 });
+Object.assign(RECIPES.viragtarto.in, { kamilla: 8 });
+Object.assign(RECIPES.liszt.in, { buza: 8 });
+Object.assign(RECIPES.hus.in, { buza: 10 });
+Object.assign(RECIPES.szaritott_csalan.in, { csalan: 6 });
+Object.assign(RECIPES.vaszon.in, { csalan: 6 });
 ITEMS.mesterlakoma.buff.eregen = 50;
 export const buffOf = (item, q) => { const b = ITEMS[item]?.buff; if (!b) return null; const m = 1 + 0.15 * Math.max(0, (q || 1) - 1);
   return { kind: b.kind, pct: Math.round(b.pct * m), pts: b.pts ? Math.round(b.pts * m) : 0,
@@ -345,6 +354,8 @@ export const SHOPS = {
 };
 /* Tárgy-kategória (szakma): recept szerint; a nyersanyagokat a boltjuk szerint */
 const RAW_CAT = { vaserc: "smith", rezerc: "smith", szen: "smith", fa: "wood", ezusterc: "jewel", aranyrog: "jewel", mithrilerc: "smith",
+  buza: "farm", cukorrepa: "farm", homok: "farm",   // 12-06 (e): eddig a Kovács vette át (a Piacra valók)
+  kigyohus: "cook", deneverszarny: "cook", langmag: "cook", csontvelo: "cook", oriascomb: "cook", kisertetfeny: "alch",
   levendula: "alch", csalan: "alch", mez: "alch", forrasviz: "alch", uvegcse: "alch", kamilla: "alch", csipkebogyo: "alch" };
 export const catOf = item => ITEMS[item]?.trophy ? "trophy" : ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "smaragd", "topaz", "lelekkristaly", "selyem"].includes(item) ? "rare"
   : RECIPES[item] ? STATION_SKILL[RECIPES[item].station] : (RAW_CAT[item] || (SHOPS.piac.buy.includes(item) ? "cook" : "smith"));
@@ -355,6 +366,14 @@ export const QUEST_FENEVAD = {
   hunt: ["sneak", "trap", "strike", "strike"], win: 55, reward: 250,
 };
 export const buyPrice = (shopId, item) => Math.max(1, Math.round(ITEMS[item].value * (ITEMS[item].gather || RECIPES[item] ? SHOPS[shopId].markup : 1)));
+/* 12-06 (e): telített bolt — a szokásos készletig teljes áron vesz, fölötte egyre kevesebbet fizet (a határnál 20%), a határtól nem veszi át.
+   (A boltok bármennyit átvettek: a bérföldről 500 kamilla és csipkebogyó állt a Bájitalbolt polcán.) */
+export const stockCap = item => { const w = Math.max(5, STOCK_WANT(item)); return Math.max(40, 4 * w); };
+export function sellFactor(item, stock) {
+  const w = Math.max(5, STOCK_WANT(item)), cap = stockCap(item);
+  if (stock >= cap) return 0;
+  return stock <= w ? 1 : Math.max(0.2, 1 - 0.8 * (stock - w) / (cap - w));
+}
 export const sellPrice = (item, q) => Math.max(1, Math.floor(ITEMS[item].value * (q ? 0.5 + 0.13 * q : 0.5)));
 
 /* Megbízók a Céhházban: kinek mi kell */
@@ -465,8 +484,8 @@ export const ENERGY_GIVE = { per: 40, pay: 20, item: "gazdaero" };
 /* ── Bérföld (Gazdálkodás): Gyuri gazdától bérelhető ágyások — mindenki a saját vetését látja ugyanazokon a mezőkön ──
    grow: perc, yield: termés/ágyás, lvl: Gazdálkodás-szint, seed: vetőmag ára (bronz). */
 export const CROPS = {
-  buza:        { grow: 12, yield: 4, lvl: 1 },
-  kamilla:     { grow: 10, yield: 4, lvl: 1 },
+  buza:        { grow: 16, yield: 4, lvl: 1 },   // 12-06 (e): 12 volt — túltermelés
+  kamilla:     { grow: 20, yield: 4, lvl: 1 },   // 12-06 (e): 10 volt — több ezer állt a táskákban
   krumpli:     { grow: 15, yield: 4, lvl: 1 },
   hagyma:      { grow: 15, yield: 3, lvl: 1 },
   cukorrepa:   { grow: 20, yield: 3, lvl: 2 },
@@ -484,12 +503,13 @@ for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) FARM_BEDS.push({ x: 8 + 
 export const FARM_RENT = 15;          // bronz / nap
 export const FARM_WORKER_WAGE = 20;   // béres: bronz / nap (3. szinttől)
 export const FARM_WORKER_LVL = 3;
+export const WORKER_DAILY = 8;        // 12-06 (e): a béres naponta ágyásonként legfeljebb ennyiszer arat (éjjel-nappal ezreket termelt)
 export const FARM_TOWER = { lvl: 5, fee: 300, in: { deszka: 6, vasrud: 4 } };   // víztorony: −25% növekedési idő
 export const farmBeds = L => Math.min(FARM_BEDS.length, 4 + 2 * (L - 1));
 /* növekedési idő percben: locsolókanna a táskában −20%, víztorony −25% */
 export const cropMinutes = (crop, { can = false, tower = false } = {}) => CROPS[crop].grow * (1 - (can === true ? 0.2 : (+can || 0))) * (tower ? 0.75 : 1);   // 12-06: can = a kanna fokozata szerinti csökkentés
 /* termés: alap + szintenként (3-asával) +1, kapa a táskában +1 */
-export const cropYield = (crop, L, hoe = false) => CROPS[crop].yield + Math.floor((L - 1) / 3) + (hoe === true ? 1 : (hoe | 0));
+export const cropYield = (crop, L, hoe = false) => CROPS[crop].yield + Math.floor((L - 1) / 5) + (hoe === true ? 1 : (hoe | 0));
 
 /* ── Lakhatás: saját ház ára, fogadói szoba egy éjszakára ── */
 export const HOME_PRICE = 250;

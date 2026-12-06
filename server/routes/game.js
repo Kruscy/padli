@@ -26,6 +26,7 @@ import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPr
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor, WORKS, workYield, energyMax, ENERGY_PER_MIN, ENERGY_GIVE,
   DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, hasQ, gatherQ, workQ, LUCKY_LVL, LUCKY_CHANCE, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCK, luckMinutes,
+  sellFactor, stockCap, WORKER_DAILY,
   GEAR, fitsSlot, wearLevel, COMBAT_SLOTS, LIFE_SLOTS, STATION_TOOL, xpFalloff, SNACK_MINUTES, snackOf, SNACK_TEXT, CLASS_HU, TIERS } from "../../public/js/game/craft-data.js";
 import { activeBuffs, fullStats, vitalsOf, lifeBonus, energyOf, toolFx, equipOf, reservedCount, pruneEquip, validCombat } from "../lib/game-stats.js";
 
@@ -252,18 +253,28 @@ router.post("/buy", handle((req, uid) => {
 
 router.post("/sell", handle((req, uid) => {
   const { item } = req.body, q = Math.min(MAX_Q, Math.max(0, parseInt(req.body.q) || 0));
-  const qty = Math.min(500, Math.max(1, parseInt(req.body.qty) || 1));
-  const sid = shopHere(uid);
+  let qty = Math.min(500, Math.max(1, parseInt(req.body.qty) || 1));
+  const asked = qty, sid = shopHere(uid);
   if (!shopTakes(sid, item)) throw err(400, "Ezt itt nem veszik meg.");
   return tx(uid, async (c, pl) => {
+    // 12-06 (e): telített bolt — sok készletnél kevesebbet fizet, a határtól nem veszi át
+    let factor = 1;
+    if (STOCKED.includes(sid)) {
+      await npcDaily(c);
+      const { rows: [st] } = await c.query(`SELECT COALESCE(sum(qty), 0)::int n FROM game_npc_stock WHERE shop = $1 AND item = $2`, [sid, item]);
+      factor = sellFactor(item, st.n);
+      const room = stockCap(item) - st.n;
+      if (factor <= 0 || room <= 0) throw err(400, `${SHOP_NAME_HU[sid] || "A bolt"}: ebből már tele a polc (${st.n} db) — most nem veszi át. Próbáld később, vagy add el egy kalandozónak a Kérések falán.`);
+      qty = Math.min(qty, room);
+    }
     if (await freeQty(c, uid, item, q) < qty) throw err(400, GEAR[item] ? "Nincs ennyi — a felszerelt darabot nem adhatod el." : "Nincs ennyi.");
     await c.query(`UPDATE game_items SET qty = qty - $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q, qty]);
     await c.query(`DELETE FROM game_items WHERE user_id = $1 AND qty = 0`, [uid]);
-    const gain = sellPrice(item, q) * qty;
+    const gain = Math.max(1, Math.round(sellPrice(item, q) * factor)) * qty;
     if (STOCKED.includes(sid)) { await npcDaily(c); await stockAdd(c, sid, item, qty, q); await contrib(c, sid, uid, qty, gain); }   // 12-06: ami eladsz, az a polcukra kerül, a csillagával
     await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, gain]);
     pl.coins += gain;
-    return { ...(await state(c, pl)), msg: `+${moneyText(gain)}` };
+    return { ...(await state(c, pl)), msg: `+${moneyText(gain)} (${qty} db${qty < asked ? ` — többet nem vesz át, tele a polc` : ""}${factor < 1 ? `, sok van belőle: ${Math.round(factor * 100)}% áron` : ""})` };
   });
 }));
 
@@ -1896,17 +1907,22 @@ async function farmTick(c, pl) {
   const { rows: beds } = await c.query(`SELECT * FROM game_farm_beds WHERE user_id = $1`, [pl.user_id]);
   if (!beds.length) return;
   const gear = await farmGear(c, pl.user_id), got = {};
-  for (const b of beds) for (let k = 0; k < 50; k++) {
+  // 12-06 (e): a béres naponta ágyásonként legfeljebb WORKER_DAILY-szor arat
+  const { rows: [d] } = await c.query(`SELECT worker_day = current_date AS today FROM game_farms WHERE user_id = $1`, [pl.user_id]);
+  const budget = WORKER_DAILY * beds.length, done0 = d?.today ? f.worker_done || 0 : 0;
+  let done = done0;
+  outer: for (const b of beds) for (let k = 0; k < 50; k++) {
     const ripe = +new Date(b.planted_at) + b.grow_min * 60e3;
     if (ripe > until) break;
+    if (done >= budget) break outer;
+    done++;
     const r = await harvestBed(c, pl, { ...f, replant: true }, b, ripe, gear, true);
     got[b.crop] = (got[b.crop] || 0) + r.n;
     if (!r.replanted) break;
   }
-  if (Object.keys(got).length) {
-    farmLog(f, `A béres learatott: ${Object.entries(got).map(([k, v]) => `${ITEMS[k].name} ×${v}`).join(", ")}`);
-    await c.query(`UPDATE game_farms SET log = $2 WHERE user_id = $1`, [pl.user_id, JSON.stringify(f.log)]);
-  }
+  if (Object.keys(got).length) farmLog(f, `A béres learatott: ${Object.entries(got).map(([k, v]) => `${ITEMS[k].name} ×${v}`).join(", ")}`);
+  if (done >= budget && done0 < budget) farmLog(f, `A béres mára végzett (ágyásonként ${WORKER_DAILY} aratás) — holnap folytatja; addig kézzel te is arathatsz.`);
+  if (done !== done0 || Object.keys(got).length) await c.query(`UPDATE game_farms SET log = $2, worker_day = current_date, worker_done = $3 WHERE user_id = $1`, [pl.user_id, JSON.stringify(f.log), done]);
 }
 /* a víztorony néha elromlik (óránként 8% eséllyel, amíg a bérlet él); javításig nem gyorsít */
 const TOWER_REPAIR = { fee: 60, in: { vasrud: 2, deszka: 2 } };

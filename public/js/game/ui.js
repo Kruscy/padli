@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff } from "./craft-data.js?v=20261208i";
-import { runStages } from "./minigames.js?v=20261208i";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208i";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208i";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208i";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208i";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY } from "./craft-data.js?v=20261208k";
+import { runStages } from "./minigames.js?v=20261208k";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208k";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208k";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208k";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208k";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -204,7 +204,7 @@ export async function openBag(sel = null) {
     info = `<div class="ginfo ${tierCls(r.q)}">${icon(r.item, 40)}<div><b>${iname(r.item, r.q)}</b> ${stars(r.q)} <small>× ${r.qty}${r.q ? ` · ${TIER_NAME[r.q]} fokozat` : ""}</small>${dur}${itemInfo(r.item).map(t => `<small>${esc(t)}</small>`).join("")}${howToGet(r.item).map(t => `<small>${t}</small>`).join("")}
       ${btns.length ? `<div class="gbtns" style="justify-content:flex-start">${btns.join("")}</div>` : ""}</div></div>`;
   }
-  const body = panel(`<img class="gi" src="${A}items/handbag.png" alt="" style="width:26px;height:26px"> Táska`, `${vit}${Object.entries(SKILLS).map(([k, sk]) => skillBar(`${sk.icon} ${sk.name}`, S.skills?.[k] || { xp: 0, lvl: 1 })).join("")}
+  const body = panel(`<img class="gi" src="${A}items/handbag.png" alt="" style="width:26px;height:26px"> Táska`, `${vit}
     <p class="gmuted">${money(S.coins)} · Teljesített megbízások: ${S.ordersDone}${fed ? ` · 😋 Jóllakott még ${fed} percig (+20% tapasztalat)` : ""}</p>${buffLine()}
     ${info}${S.items.length ? items : '<p class="gmuted">Üres a táskád.</p>'}`);
   body.onclick = async e => {
@@ -253,7 +253,7 @@ export async function openShop(shopId) {
   tabs.innerHTML = `<button type="button" data-t="buy" class="on">Vásárlás</button><button type="button" data-t="sell">Eladás</button>${WORKSHOPS[shopId] ? `<button type="button" data-t="work">🛠️ Bérmunka</button>` : ""}${STOCKED.includes(shopId) ? `<button type="button" data-t="contrib">🤝 Beszállítók</button>` : ""}`;
   const list = document.createElement("div");
   body.append(tabs, list);
-  let stock = null, byq = {}, cat = "", cur = "buy";
+  let stock = null, byq = {}, cat = "", cur = "buy", unitPrice = sellPrice;
   const loadStock = async () => { if (STOCKED.includes(shopId)) { const j = await fetch(`/api/game/npcstock?shop=${shopId}`).then(x => x.json()).catch(() => ({})); stock = j.stock || null; byq = j.byq || {}; } };
   const show = async t => {
     if (t !== cur) cat = ""; cur = t;
@@ -292,11 +292,17 @@ export async function openShop(shopId) {
     } else {
       const takes = it => SHOPS[shopId].takes.includes(catOf(it));
       const res = reservedOf(S.equip || {});   // 12-06: a felszerelt darab nem eladó
-      const rows = S.items.map(r => ({ ...r, qty: r.qty - (res.get(`${r.item}|${r.q}`) || 0) })).filter(r => r.qty > 0 && takes(r.item));
-      list.innerHTML = catView(rows.map(r => ({ id: r.item, html: `<div class="grow gclick" data-info="${r.item}">${icon(r.item)}<div class="gname">${iname(r.item, r.q)} ${stars(r.q)} <span class="gmore">ⓘ</span><small>Nálad: ${r.qty}</small></div>
-        <span class="gprice">${money(sellPrice(r.item, r.q))}/db</span>
-        ${r.qty > 1 ? `<input type="number" class="gnum" min="1" max="${r.qty}" value="${r.qty}" data-sq="${r.item}|${r.q}" title="Hány darabot adsz el?">` : ""}
-        <button type="button" data-sellx="${r.item}|${r.q}|${r.qty}">Eladom${r.qty > 1 ? ` <small data-sum="${r.item}|${r.q}">(${moneyText(sellPrice(r.item, r.q) * r.qty)})</small>` : ""}</button></div>` })), cat)
+      // 12-06 (e): telített bolt — a polcon lévő készlettől függ, mennyit fizet, és meddig veszi át
+      if (STOCKED.includes(shopId)) await loadStock();
+      const stk = it => STOCKED.includes(shopId) ? (stock?.[it] || 0) : 0, fac = it => STOCKED.includes(shopId) ? sellFactor(it, stk(it)) : 1;
+      const unit = (it, q) => Math.max(1, Math.round(sellPrice(it, q) * fac(it)));
+      const rows = S.items.map(r => ({ ...r, qty: r.qty - (res.get(`${r.item}|${r.q}`) || 0) })).filter(r => r.qty > 0 && takes(r.item))
+        .map(r => ({ ...r, room: STOCKED.includes(shopId) ? Math.max(0, stockCap(r.item) - stk(r.item)) : r.qty })).map(r => ({ ...r, max: Math.min(r.qty, r.room) }));
+      unitPrice = unit;
+      list.innerHTML = `<p class="gmuted">Amiből már sok van a polcon, azért kevesebbet fizetnek; ha tele a polc, nem veszik át.</p>` + catView(rows.map(r => ({ id: r.item, html: `<div class="grow gclick ${r.max ? "" : "locked"}" data-info="${r.item}">${icon(r.item)}<div class="gname">${iname(r.item, r.q)} ${stars(r.q)} <span class="gmore">ⓘ</span><small>Nálad: ${r.qty}${STOCKED.includes(shopId) ? ` · polcon: ${stk(r.item)}${fac(r.item) < 1 && fac(r.item) > 0 ? ` · túl sok van belőle: ${Math.round(fac(r.item) * 100)}% ár` : ""}` : ""}</small></div>
+        ${r.max ? `<span class="gprice">${money(unit(r.item, r.q))}/db</span>
+        ${r.max > 1 ? `<input type="number" class="gnum" min="1" max="${r.max}" value="${r.max}" data-sq="${r.item}|${r.q}" title="Hány darabot adsz el?">` : ""}
+        <button type="button" data-sellx="${r.item}|${r.q}|${r.max}">Eladom${r.max > 1 ? ` <small data-sum="${r.item}|${r.q}">(${moneyText(unit(r.item, r.q) * r.max)})</small>` : ""}</button>` : `<span class="gprice">tele a polc</span>`}</div>` })), cat)
         || '<p class="gmuted">Nincs nálad olyan, amit itt megvennének (a felszerelt darabot nem adhatod el).</p>';
     }
   };
@@ -305,7 +311,7 @@ export async function openShop(shopId) {
   list.addEventListener("input", e => {
     const inp = e.target.closest?.("input[data-sq]"); if (!inp) return;
     const [item, q] = inp.dataset.sq.split("|"), n = Math.max(1, Math.min(+inp.max, Math.floor(+inp.value) || 1));
-    const sum = list.querySelector(`[data-sum="${item}|${q}"]`); if (sum) sum.textContent = `(${moneyText(sellPrice(item, +q) * n)})`;
+    const sum = list.querySelector(`[data-sum="${item}|${q}"]`); if (sum) sum.textContent = `(${moneyText(unitPrice(item, +q) * n)})`;
   });
   list.addEventListener("click", async e => {
     const b = e.target.closest("button");
@@ -1183,6 +1189,7 @@ const lifeText = b => [b.xp ? `+${b.xp}% szakmai tapasztalat` : "", b.pts ? `+${
 const pfMode = { tab: "felszereles", set: "combat" };
 export async function openProfile(tab = pfMode.tab, opts = {}) {
   let r;
+  if (!S) await loadState();
   try { r = await fetch("/api/game/profile").then(x => x.ok ? x.json() : Promise.reject()); } catch { return toast("A profil most nem elérhető.", true); }
   pfMode.tab = tab;
   if (opts.set) pfMode.set = opts.set;
@@ -1199,7 +1206,8 @@ function renderProfile(P, pick) {
     <div class="gxp"><span style="width:${Math.min(100, (P.xp - xpLo) / (xpHi - xpLo) * 100)}%"></span></div><small>Harci tapasztalat: ${P.xp - xpLo} / ${xpHi - xpLo}</small></div></div>
     <div class="gtabs"><button type="button" data-tab="felszereles" class="${tab === "felszereles" ? "on" : ""}">🧥 Felszerelés</button>
     <button type="button" data-tab="jellem" class="${tab === "jellem" ? "on" : ""}">💪 Tulajdonságok${P.free.stat > 0 ? ` (${P.free.stat})` : ""}</button>
-    <button type="button" data-tab="kepesseg" class="${tab === "kepesseg" ? "on" : ""}">✨ Képességek${P.free.skill > 0 ? ` (${P.free.skill})` : ""}</button></div>`;
+    <button type="button" data-tab="kepesseg" class="${tab === "kepesseg" ? "on" : ""}">✨ Képességek${P.free.skill > 0 ? ` (${P.free.skill})` : ""}</button>
+    <button type="button" data-tab="szakmak" class="${tab === "szakmak" ? "on" : ""}">🛠️ Szakmák</button></div>`;
   let html = head;
   const plus = k => { const d = st[k] - P.base[k]; return d ? ` <small class="gok">(${d > 0 ? "+" : ""}${k === "crit" ? Math.round(d * 100) + "%" : d})</small>` : ""; };
   if (tab === "felszereles") {
@@ -1245,6 +1253,9 @@ function renderProfile(P, pick) {
         ${opts.length ? opts.join("") : `<p class="gmuted">Nincs a táskádban ide illő darab. ${pick.startsWith("t_") ? "Eszközt a Kovácsnál (a kosarat az Asztalosnál) készíthetsz vagy vehetsz." : "Kovácsnál, Asztalosnál, Bájitalosnál, Ékszerésznél és Gyuri gazdánál készíthetsz, vagy adj le kérést a boltban."}</p>`}
         ${cur ? `<button type="button" class="gsecondary" data-uneq="1">Leveszem</button>` : ""}</div>`;
     }
+  } else if (tab === "szakmak") {   // 12-06: a szakmai szintek a táskából ide kerültek
+    html += `<p class="gmuted">A szakmák szintje a készítéssel, gyűjtéssel nő. Szakmai bónuszod most: <b>${esc(lifeText(P.life || {}))}</b>${P.energy ? ` · ⚡ ${P.energy.now}/${P.energy.max}` : ""}</p>` +
+      Object.entries(SKILLS).map(([k, sk]) => skillBar(`${sk.icon} ${sk.name}`, S?.skills?.[k] || { xp: 0, lvl: 1 })).join("");
   } else if (tab === "jellem") {
     html += `<p class="gmuted">Szabad pont: <b>${P.free.stat}</b> — szintlépésenként 3 jár. A zárójelben a felszerelés és az étel hatása.
         A kritikus esély 25% fölött csak félig számít (legfeljebb 45%)${P.critRaw > 0.25 ? ` — nálad a nyers érték ${Math.round(P.critRaw * 100)}%` : ""}.</p>
@@ -1494,7 +1505,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208i").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208i").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261208k").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261208k").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });

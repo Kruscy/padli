@@ -25,7 +25,7 @@ export const GAME_GUIDE = `
 - A főúton tovább keletre, az erdőn át: Gyuri gazda tanyája.
 - A városban a virágokról kamillát, a bokrokról csipkebogyót szedhetsz (koppints rájuk; 15 perc múlva nőnek újra).
 
-## Szakmák (mindegyiknek saját szintje van, a táskában látszik)
+## Szakmák (mindegyiknek saját szintje van: Profil → 🛠️ Szakmák fül)
 - ⚒️ Kovácsolás (Kovácsműhely), ⚗️ Alkímia (Bájitalbolt), 🍳 Főzés (a saját lakásod tűzhelye, vagy a kazamata tábortüze), 🪚 Asztalosság (Asztalosműhely), 💎 Ékszerészet (Ékszerész, a Céhház mellett), 🌾 Gazdálkodás (Gyuri tanyája).
 - Készítéskor mini-játékok jönnek (hevítés, kalapálás, keverés, fűrészelés…); minél jobban megy, annál több csillag: ★ zöld (jó), ★★ kék (ritka), ★★★ lila (epikus), fejlesztve ★★★+1…+3 narancs (legendás).
 - Ha nincs anyagod, a Kovács, a Bájitalos és az Asztalos bérmunkában elkészíti díjért (★1).
@@ -101,6 +101,8 @@ export const GAME_GUIDE = `
 - A 💬 gombbal nyílik: két fül, „Beszélgetés” (alap) és „Rendszer” (érkezések, a játék üzenetei, hírek); visszagörgethető.
 
 ## Városi boltok és a céh
+- A bolt csak egy határig vesz át ugyanabból: a szokásos készletig teljes áron, fölötte egyre kevesebbet fizet, ha tele a polc, nem veszi át (ilyenkor a Kérések falán érdemes eladni egy kalandozónak).
+- A bérföldön a kamilla 20, a búza 16 perc alatt nő; a béres naponta ágyásonként legfeljebb 8-szor arat. A szárított kamillához 10 kamilla, az őrölt csipkebogyóhoz 9 csipkebogyó, a levendulapárlathoz 8 levendula, a liszthez 8 búza kell.
 - Az áru kategóriánként látszik (fegyverek, páncélok, ékszerek, italok, ételek, alapanyagok…), fent szűrőgombokkal.
 - A boltok a készletükből árulnak; amit eladsz nekik, az feltölti a készletüket. Ha valamiből kevés van, a Céhházban „bolti kérés” lesz rá, amiért jól fizetnek.
 - A boltokban a „🤝 Beszállítók” fül mutatja, kik hozták az árut az elmúlt héten.
