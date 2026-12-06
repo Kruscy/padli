@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208v";
-export * from "./gear-data.js?v=20261208v";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208w";
+export * from "./gear-data.js?v=20261208w";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -414,7 +414,16 @@ export const STAGE_NAMES = { heat: "Hevítés", hammer: "Kalapálás", quench: "
    - A műhelyfőnökök (Kovács, Bájitalos, Asztalos) naponta minden receptjükből 1-et elkészítenek a város anyagkészletéből,
      és pénzért bérmunkát vállalnak: a nálad lévő anyagból elkészítik, amit kérsz, az anyag 15%-át adóként megtartják.
    - Amit a kalandozók a kazamatában/erdőben gyűjtenek, azt nem hozza senki más; a többi (liszt, üvegcse…) naponta érkezik. */
-export const STOCKED = ["kovacsmuhely", "bajitalbolt", "piac", "asztalos", "ekszeresz", "szabo"];
+/* 12-06: a Pék néni boltja — amit a sütésben segítő kalandozók sütnek és nem fogy el, az a polcára kerül */
+Object.assign(ITEMS, {
+  kifli:  { name: "Kifli",  icon: "bread.png", filter: "sepia(.6) saturate(1.6) hue-rotate(-10deg) brightness(1.05)", value: 5, food: 15 },
+  perec:  { name: "Perec",  icon: "bread.png", filter: "sepia(1) saturate(2) brightness(.8)", value: 6, food: 15 },
+  kalacs: { name: "Kalács", icon: "bread.png", filter: "sepia(.4) saturate(1.3) brightness(1.15)", value: 12, food: 30 },
+  retes:  { name: "Rétes",  icon: "pie.png", filter: "hue-rotate(-20deg) saturate(1.4)", value: 16, food: 40 },
+});
+SHOPS.pekseg = { npc: "pek", buy: ["kenyer", "kifli", "perec", "kalacs", "retes"], markup: 1.3, takes: [] };
+export const BAKERY_GOODS = ["kenyer", "kifli", "perec", "kalacs", "retes"];
+export const STOCKED = ["kovacsmuhely", "bajitalbolt", "piac", "asztalos", "ekszeresz", "szabo", "pekseg"];
 export const WORKSHOPS = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", asztalos: "Asztalos", ekszeresz: "Ékszerész", szabo: "Szabó" };
 export const COMMISSION_TAX = 0.15;
 export const GATHERED = new Set(["vaserc", "rezerc", "szen", "fa", "gomba", "csalan", "levendula", "ametiszt", "kamilla", "csipkebogyo",
@@ -442,10 +451,10 @@ export const WORKS = {
   homok: { stage: "dig", tool: "aso", energy: 5 },        buza: { stage: "reap", tool: "sarlo", energy: 6 },
   csalan: { stage: "reap", tool: "sarlo", energy: 5 },    levendula: { stage: "reap", tool: "sarlo" },
   hagyma: { stage: "pick", tool: "kosar", energy: 5 },    paprika: { stage: "pick", tool: "kosar", energy: 5 },
-  paradicsom: { stage: "pick", tool: "kosar", energy: 5 }, alma: { stage: "pick", tool: "kosar", energy: 5 },
+  paradicsom: { stage: "pick", tool: "kosar", energy: 5 }, alma: { stage: "pick", tool: "kosar", energy: 5, mult: 2 },   // 12-06: alma, tojás, tej dupla (lassan gyűlt)
   kamilla: { stage: "pick", tool: "kosar" },              csipkebogyo: { stage: "pick", tool: "kosar" },
-  gomba: { stage: "pick", tool: "kes" },                  tojas: { stage: "eggs", tool: "kosar", energy: 4 },
-  tej: { stage: "milk", tool: "vodor", energy: 6 },       forrasviz: { stage: "draw", tool: "vodor", energy: 4 },
+  gomba: { stage: "pick", tool: "kes" },                  tojas: { stage: "eggs", tool: "kosar", energy: 4, mult: 2 },
+  tej: { stage: "milk", tool: "vodor", energy: 6, mult: 2 },       forrasviz: { stage: "draw", tool: "vodor", energy: 4 },
   mez: { stage: "smoke", tool: "kes", energy: 8 },        fa: { stage: "chopwood", tool: "balta", energy: 8 },
   vaserc: { stage: "mine", tool: "csakany" }, rezerc: { stage: "mine", tool: "csakany" }, szen: { stage: "mine", tool: "csakany" },
   ametiszt: { stage: "mine", tool: "csakany" },
@@ -563,7 +572,7 @@ STOCK_GROUPS.push(
   [[0, 0, 0], Object.keys(GEAR).filter(id => GEAR[id].tier >= 2 && !["acelkard", "runakard", "acelvert"].includes(id))],
 );
 const STOCK_RULE = Object.fromEntries(STOCK_GROUPS.flatMap(([r, ids]) => ids.map(id => [id, r])));
-const stockRule = item => DUNGEON_DROPS[item] ? [0, 0, 0] : STOCK_RULE[item] || (isMade(item) ? [3, 1, 4] : [12, 4, 15]);
+const stockRule = item => DUNGEON_DROPS[item] ? [0, 0, 0] : ["kifli", "perec", "kalacs", "retes"].includes(item) ? [3, 0, 0] : STOCK_RULE[item] || (isMade(item) ? [3, 1, 4] : [12, 4, 15]);
 export const STOCK_BASE = item => stockRule(item)[0];     // kezdőkészlet
 export const STOCK_LOW  = item => stockRule(item)[1];     // ez alatt kér a céhtől
 export const STOCK_WANT = item => stockRule(item)[2];     // eddig kér

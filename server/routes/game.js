@@ -26,7 +26,7 @@ import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPr
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor, WORKS, workYield, energyMax, ENERGY_PER_MIN, ENERGY_GIVE,
   DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, hasQ, gatherQ, workQ, LUCKY_LVL, LUCKY_CHANCE, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCK, luckMinutes,
-  sellFactor, stockCap, WORKER_DAILY,
+  sellFactor, stockCap, WORKER_DAILY, BAKERY_GOODS,
   GEAR, fitsSlot, wearLevel, COMBAT_SLOTS, LIFE_SLOTS, STATION_TOOL, xpFalloff, SNACK_MINUTES, snackOf, SNACK_TEXT, CLASS_HU, TIERS } from "../../public/js/game/craft-data.js";
 import { activeBuffs, fullStats, vitalsOf, lifeBonus, energyOf, toolFx, equipOf, reservedCount, pruneEquip, validCombat } from "../lib/game-stats.js";
 
@@ -203,7 +203,7 @@ async function state(c, pl) {
     WHERE user_id = $1 AND (status = 'run' OR updated_at > now() - interval '24 hours') ORDER BY (status = 'run') DESC, id DESC LIMIT 12`, [pl.user_id]);
   pl.equip = await pruneEquip(c, pl.user_id, pl.equip || {});   // 12-06: felszerelés (ami eltört/elfogyott, lekerül)
   return { coins: pl.coins, quests, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until, buffs: activeBuffs(pl),
-           equip: pl.equip, lifeBonus: lifeBonus(pl), cls: pl.class || "harcos", combatLevel: combatLevel(pl.combat_xp),
+           equip: pl.equip, lifeBonus: lifeBonus(pl), cls: pl.class || "harcos", combatLevel: combatLevel(pl.combat_xp), apprLeft: await apprLeft(c, pl),
            home, shop: shop || null, helper: helper || null, homeBought: !!pl.home_bought, energy: energyNow(pl), gear, innKeyUntil: pl.inn_key_until, vit: vitals(pl),
            farm: await farmView(c, pl), jobs,
            items, orders, ordersDone: done, gathered: cool.map(r => r.spot) };
@@ -293,6 +293,7 @@ async function npcDaily(c) {
   await c.query(`UPDATE game_npc_meta SET last_day = current_date WHERE shop = 'town'`);
   // beszállítók: ami nem gyűjthető és nem készül (liszt, üvegcse…), naponta +5, legfeljebb 15
   for (const sh of STOCKED) for (const it of shopItems(sh)) {
+    if (sh === "pekseg") continue;   // 12-06: a Pék néni polcát a sütésben segítők töltik
     if (!RECIPES[it] && !GATHERED.has(it))
       await c.query(`UPDATE game_npc_stock SET qty = LEAST(GREATEST(qty, 15), qty + 5) WHERE shop = $1 AND item = $2 AND q <= 1`, [sh, it]);
     else if (FARMED.has(it))   // tanyai áru: a beszállító csak kis tartalékot hoz (+2/nap, legfeljebb 6), a többit a kalandozók termelik
@@ -591,7 +592,7 @@ function gatherDeep(uid, w, x, y) {
     if (!r.rowCount) throw err(400, "Ezt nemrég kitermelted, még nem nőtt / gyűlt újra.");
     const L = lvl(pl, def.skill);
     let item = def.item, n = 1 + Math.floor(L / 3) + crypto.randomInt(2);
-    if (def.rare) { if (crypto.randomInt(100) < 25 + L * 2) n = 1; else { item = "csalan"; n = 1 + crypto.randomInt(2); } }
+    if (def.rare) { if (crypto.randomInt(100) < 40 + L * 3) n = 1; else { item = "csalan"; n = 1 + crypto.randomInt(2); } }   // 12-06: 25 + 2/szint volt
     const gq = gatherQ(L + (lucky(pl) ? LUCK.gatherLvl : 0) + lifeBonus(pl).luck);
     await addItem(c, uid, item, gq, n);
     const xpCol = XPCOL[def.skill];
@@ -683,7 +684,7 @@ router.post("/discover", handle(async (req, uid) => {
 /* ── Padli a szökőkútnál: bármit kérdezhetsz a játékról (a kalauz + a te állapotod alapján válaszol, Geminivel) ── */
 const PADLI_NPC = MAPS.town.npcs.find(n => n.id === "padli");
 const STATION_NAME = { kovacsmuhely: "Kovácsműhely", bajitalbolt: "Bájitalbolt", konyha: "a lakásod tűzhelye / tábortűz", asztalos: "Asztalosműhely", tanya: "Gyuri munkapadja a tanyán", ekszeresz: "Ékszerész műhely", szabo: "Szabóműhely" };
-const SHOP_NAME_HU = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", piac: "Piaci árus", asztalos: "Asztalos", titkosbolt: "Titkos bolt (Árnyárus)", ekszeresz: "Ékszerész", szabo: "Szabó" };
+const SHOP_NAME_HU = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", piac: "Piaci árus", asztalos: "Asztalos", titkosbolt: "Titkos bolt (Árnyárus)", ekszeresz: "Ékszerész", szabo: "Szabó", pekseg: "Pék néni" };
 /* a receptek és a boltok kínálata a játék adataiból (mindig naprakész) */
 const RECIPE_LIST = () => "## Receptek (hol, hányas szinttől, mi kell hozzá)\n" + Object.entries(RECIPES).map(([id, r]) =>
   `- ${ITEMS[id].name}${r.out > 1 ? ` (×${r.out})` : ""}: ${STATION_NAME[r.station] || r.station}, ${r.lvl}. szint — ${Object.entries(r.in).map(([k, n]) => `${n} ${ITEMS[k].name}`).join(", ")}`).join("\n")
@@ -1026,12 +1027,28 @@ router.post("/bounties/claim", handle((req, uid) => { at(uid, "cehhaz"); return 
 }); }));
 
 /* Készítés: start → (mini-játékok a böngészőben) → finish */
+/* 12-06: segédmunka a mesternél (Ékszerész, Asztalos, Szabó) — a mester adja az anyagot, te dolgozol; tapasztalatot és egy kis bért kapsz,
+   a kész áru a mester polcára kerül. Naponta legfeljebb APPR_DAILY munka (összesen). */
+const APPR_STATIONS = new Set(["ekszeresz", "asztalos", "szabo"]), APPR_DAILY = 8;
+async function apprLeft(c, pl) {
+  const { rows: [d] } = await c.query(`SELECT current_date::text AS d`);
+  return APPR_DAILY - (pl.appr?.day === d.d ? pl.appr.n || 0 : 0);
+}
 router.post("/craft/start", handle((req, uid) => {
   const id = req.body.recipe, r = RECIPES[id];
   if (!r) throw err(400, "Ismeretlen recept.");
   atStation(uid, r.station);
+  const appr = !!req.body.appr;
+  if (appr && !APPR_STATIONS.has(r.station)) throw err(400, "Itt nem lehet segédként dolgozni.");
   return tx(uid, async (c, pl) => {
     if (lvl(pl, skillOf(id)) < r.lvl) throw err(400, `Ehhez ${r.lvl}. szint kell.`);
+    if (appr) {
+      if (await apprLeft(c, pl) <= 0) throw err(400, `Mára elég volt a segédmunkából (naponta ${APPR_DAILY}). Holnap újra várnak!`);
+      for (const [t, v] of crafts) if (v.uid === uid || Date.now() - v.start > 15 * 60e3) crafts.delete(t);
+      const token = crypto.randomBytes(12).toString("hex");
+      crafts.set(token, { uid, recipe: id, start: Date.now(), appr: true });
+      return { token, stages: r.stages, appr: true };
+    }
     // 12-06: melyik csillagú alapanyagból (alapból a legjobból, amiből mind megvan)
     const cnt = {};
     for (const it of Object.keys(r.in)) for (let q = 0; q <= 3; q++) cnt[`${it}|${q}`] = await countItem(c, uid, it, q);
@@ -1055,6 +1072,20 @@ router.post("/craft/finish", handle((req, uid) => {
   const scores = (Array.isArray(req.body.scores) ? req.body.scores : []).slice(0, r.stages.length).map(v => Math.max(0, Math.min(100, Number(v) || 0)));
   if (scores.length !== r.stages.length) throw err(400, "Hiányos eredmény.");
   if (Date.now() - job.start < r.stages.length * 2500) throw err(400, "Túl gyors volt, próbáld újra.");
+  if (job.appr) return tx(uid, async (c, pl) => {   // 12-06: segédmunka — a mester anyagából, a mester polcára
+    const lb = lifeBonus(pl), tf = STATION_TOOL[r.station] ? toolFx(pl, STATION_TOOL[r.station]) : null, bonus = lb.pts + (tf?.pts || 0);
+    const q = Math.min(3, qualityOf(bonus ? scores.map(v => Math.min(100, v + bonus)) : scores));
+    const skill = skillOf(job.recipe), col = XPCOL[skill], fall = xpFalloff(lvl(pl, skill), r.lvl);
+    const xp = q ? Math.max(1, Math.round(r.xp * 0.6 * (1 + lb.xp / 100) * fall)) : 1;
+    const pay = q ? Math.max(1, Math.round(ITEMS[job.recipe].value * r.out * 0.1)) : 0;
+    const { rows: [d] } = await c.query(`SELECT current_date::text AS d`);
+    const appr = { day: d.d, n: (pl.appr?.day === d.d ? pl.appr.n || 0 : 0) + 1 };
+    await c.query(`UPDATE game_players SET ${col} = ${col} + $2, coins = coins + $3, appr = $4 WHERE user_id = $1`, [uid, xp, pay, appr]);
+    pl[col] += xp; pl.coins += pay; pl.appr = appr;
+    if (q) { await npcDaily(c); await stockAdd(c, r.station, job.recipe, r.out, q); }
+    const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+    return { ...(await state(c, pl)), result: { item: job.recipe, q, qty: q ? r.out : 0, xp, avg, appr: true, pay, left: APPR_DAILY - appr.n, fall: fall < 1 ? Math.round(fall * 100) : null } };
+  });
   return tx(uid, async (c, pl) => {
     // 12-06: szakmai szett + étel + a munkahelyhez illő felszerelt eszköz (kalapács, üst, kés, fűrész, csipesz) pontot ad minden mini-játékra
     const lb = lifeBonus(pl), tf = STATION_TOOL[r.station] ? toolFx(pl, STATION_TOOL[r.station]) : null, bonus = lb.pts + (tf?.pts || 0);
@@ -1629,6 +1660,20 @@ router.post("/guard/kit", handle((req, uid) => { atGuards(uid); return tx(uid, a
   pl.guard_kit = true; pl.equip = eq;
   return { ...(await state(c, pl)), msg: `🗡️ Az őrök a kezedbe nyomták: ${got.join(" és ")} (★, már rajtad is van). Vigyázz magadra odalent!` };
 }); }));
+/* 12-06: csillagjavítás — 3 db ★ → 1 db ★★, 3 db ★★ → 1 db ★★★ (felszerelésből 2 db is elég); a felvett darab nem számít */
+router.post("/refine", handle((req, uid) => {
+  const item = String(req.body.item || ""), q = parseInt(req.body.q) || 0;
+  if (!ITEMS[item] || !hasQ(item)) throw err(400, "Ennek nincs csillaga.");
+  if (q < 1 || q > 2) throw err(400, "Csak ★-ból ★★-ot, és ★★-ból ★★★-ot lehet javítani.");
+  const need = GEAR[item] ? 2 : 3;
+  return tx(uid, async (c, pl) => {
+    if (await freeQty(c, uid, item, q) < need) throw err(400, `Ehhez ${need} db ${"★".repeat(q)} ${ITEMS[item].name} kell (a felvett darab nem számít).`);
+    await c.query(`UPDATE game_items SET qty = qty - $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q, need]);
+    await c.query(`DELETE FROM game_items WHERE user_id = $1 AND qty <= 0`, [uid]);
+    await addItem(c, uid, item, q + 1, 1);
+    return { ...(await state(c, pl)), msg: `⬆️ ${need} db ${"★".repeat(q)} ${ITEMS[item].name} → 1 db ${"★".repeat(q + 1)}` };
+  });
+}));
 /* 12-06: Gyakorlótér — a mester ingyen meggyógyít (téged és a társaidat) */
 const ARENA_MASTER = MAPS.gyakorloter.npcs[0];
 router.post("/arena/heal", handle((req, uid) => {
@@ -1817,9 +1862,13 @@ router.post("/bakery/finish", handle((req, uid) => {
   return tx(uid, async (c, pl) => {
     await c.query(`UPDATE game_players SET coins = coins + $2, cook_xp = cook_xp + $3, bakery_level = bakery_level + $4 WHERE user_id = $1`,
       [uid, reward, served, levelUp ? 1 : 0]);
+    // 12-06: ami a polcon maradt (megsütötted, de nem vitték el), az a Pék néni boltjába kerül — onnan bárki megveheti
+    let left = cap; const put = [];
+    for (const id of BAKERY_GOODS) { const k = Math.min(left, Math.max(0, parseInt(req.body.shelf?.[id]) || 0)); if (!k) continue; left -= k; put.push([id, k]); }
+    if (put.length) { await npcDaily(c); for (const [id, k] of put) await stockAdd(c, "pekseg", id, k, 1); }
     pl.coins += reward;
     return { ...(await state(c, pl)), result: { reward, served, perfect, burnt, lost, levelUp, level: sh.level + (levelUp ? 1 : 0) },
-             msg: `A Pék néni megsimogatja a fejed: +${moneyText(reward)}${levelUp ? " — és nagyobb kemencét kapsz!" : ""}` };
+             msg: `A Pék néni megsimogatja a fejed: +${moneyText(reward)}${levelUp ? " — és nagyobb kemencét kapsz!" : ""}${put.length ? ` A megmaradt pékáru (${put.map(([id, k]) => `${k} ${ITEMS[id].name.toLowerCase()}`).join(", ")}) a polcára került.` : ""}` };
   });
 }));
 

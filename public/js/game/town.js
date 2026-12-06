@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208v";
-import { DIALOGS } from "./dialogs.js?v=20261208v";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208v";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208v";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208v";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208v";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208v";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208v";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208w";
+import { DIALOGS } from "./dialogs.js?v=20261208w";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208w";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208w";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208w";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208w";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208w";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208w";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {

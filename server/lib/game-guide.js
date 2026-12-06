@@ -94,6 +94,15 @@ export const GAME_GUIDE = `
 - A kérés kikerül a Céhház falára („📌 Kalandorok kérései”, a menüből is megnézhető). Aki elhozza, a Céhházban adja át, a jutalom az övé; a tárgyat a kis futár kiviszi a kérőnek, amint az a városban van (ha a kazamatában van vagy nincs fent, megvárja). 7 nap után lejár, a maradék pénz visszajár. Egyszerre 6 kérésed lehet.
 - Új kérésnél Panni, a céh hírvivője végigszalad a városon és Gyuri tanyáján, és kiabál.
 
+## Csillagjavítás, segédmunka, Pék néni, wiki
+- Csillagjavítás (a táskában a tárgynál, bárhol): 3 db ★ → 1 db ★★, 3 db ★★ → 1 db ★★★; felszerelésből 2 db is elég. A felvett darab nem számít.
+- A kazamatai szörnyek zsákmánya legalább ★★, és mélyebben egyre nagyobb eséllyel ★★★.
+- Segédmunka (Ékszerész, Asztalos, Szabó: „🧑‍🔧 Segítek a mesternek”): a mester adja az anyagot, te dolgozol (a szokásos tapasztalat 60%-a + egy kis bér), a kész áru a mester polcára kerül. Naponta 8 ilyen munka.
+- A Pék néninél vásárolni is lehet (kenyér, kifli, perec, kalács, rétes): amit a sütésben segítők megsütnek és nem fogy el, az a polcára kerül.
+- A készítés-ablakban a receptre koppintva látszik a tárgy leírása.
+- PadliQuest Wiki: az oldal menüjében a Top 10 alatt (/jatek-wiki.html) — minden tárgy és recept, hol készül, hol szerezhető, mihez kell, és receptfa (mi kell mihez, egészen a nyersanyagig).
+- Ritka anyagok: az ametiszt már a 2. kazamataszinttől bányászható (Kristálycsokor), a Kísértettől is gyakrabban esik; az Erősítőkő a 2. szinttől esik; a 3. szinttől ritkán Lélekkristály, az 5.-től rubin is akad a sima szörnyektől. A tojás, tej, alma gyűjtése dupla hozamú.
+
 ## Gyakorlótér
 - A Mélykazamata bejárata mellett, a Gyakorlótér kunyhójában. Gábor, a gyakorlómester bent elmagyarázza a harcot, és ingyen meggyógyít (téged és a társaidat).
 - Három Gyakorlóárny (I. kezdőknek, II. kb. 3., III. kb. 5. szinthez): nem támadnak maguktól, rájuk kell kattintani. Ha kikapsz, nem veszítesz semmit (se pénzt, se tartósságot), teljes életerővel állsz fel. Pénzt és zsákmányt nem adnak; a tapasztalat 5. szintig teljes, utána egyre kevesebb.

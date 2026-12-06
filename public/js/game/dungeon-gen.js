@@ -48,7 +48,7 @@ export const NODES = {
   z: { name: "Zöld kristály", item: "smaragd", skill: "jewel", rare: true },
   y: { name: "Napkő",        item: "topaz", skill: "jewel", rare: true },
 };
-const NODE_POOL = n => ["o", "o", "s", "g", "g", "c", "f", ...(n >= 2 ? ["r", "v", "e"] : []), ...(n >= 3 ? ["z"] : []), ...(n >= 4 ? ["r", "s", "k", "a", "e"] : []),
+const NODE_POOL = n => ["o", "o", "s", "g", "g", "c", "f", ...(n >= 2 ? ["r", "v", "e", "k"] : [])   /* 12-06: ametiszt már a 2. szinttől */, ...(n >= 3 ? ["z"] : []), ...(n >= 4 ? ["r", "s", "k", "a", "e"] : []),
   ...(n >= 5 ? ["y", "a"] : []), ...(n >= 6 ? ["k", "o", "m", "m"] : [])];
 
 export function genFloor(n) {

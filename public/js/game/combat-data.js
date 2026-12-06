@@ -133,7 +133,7 @@ export const ENEMIES = {
   denever:  { name: "Denevér",        sheet: "denever.png",  el: "szel",   lvl: 2, hp: 24,  atk: 9,  mag: 3,  def: 2,  spd: 10, xp: 10,  gold: 5,  drops: {} },
   kigyo:    { name: "Kígyó",          sheet: "kigyo.png",    el: "fold",   lvl: 2, hp: 34,  atk: 9,  mag: 4,  def: 4,  spd: 7,  xp: 12,  gold: 6,  drops: {}, status: { id: "mergezett", turns: 3, chance: 0.35 } },
   lang:     { name: "Lánglidérc",     sheet: "lang.png",     el: "tuz",    lvl: 3, hp: 36,  atk: 6,  mag: 11, def: 3,  spd: 8,  xp: 15,  gold: 8,  drops: { szen: 0.5 }, magic: true, status: { id: "eges", turns: 2, chance: 0.3 } },
-  kisertet: { name: "Kísértet",       sheet: "kisertet.png", el: "arnyek", lvl: 3, hp: 40,  atk: 5,  mag: 12, def: 5,  spd: 7,  xp: 16,  gold: 9,  drops: { ametiszt: 0.03 }, magic: true },
+  kisertet: { name: "Kísértet",       sheet: "kisertet.png", el: "arnyek", lvl: 3, hp: 40,  atk: 5,  mag: 12, def: 5,  spd: 7,  xp: 16,  gold: 9,  drops: { ametiszt: 0.08 }, magic: true },   // 12-06: 3% volt
   csontvaz: { name: "Csontváz",       sheet: "csontvaz.png", el: "arnyek", lvl: 4, hp: 52,  atk: 13, mag: 4,  def: 7,  spd: 6,  xp: 20,  gold: 11, drops: { vaserc: 0.5 } },
   kuklopsz: { name: "Küklopsz",       sheet: "kuklopsz.png", el: "fold",   lvl: 5, hp: 70,  atk: 15, mag: 6,  def: 8,  spd: 5,  xp: 26,  gold: 14, drops: { rezerc: 0.5 } },
   oriasslime:   { name: "Óriásslime",   boss: { file: "boss-oriasslime.png", frames: 5, size: 62, h: 52 }, el: "viz", lvl: 3, hp: 220, atk: 13, mag: 12, def: 6, spd: 4, xp: 90, gold: 60,

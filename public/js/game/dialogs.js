@@ -171,6 +171,7 @@ export const DIALOGS = {
       a: { text: "Jaj, kedveském, de jó, hogy jössz! Friss kenyér illata van, érzed?", next: "b" },
       b: { text: "Hajnal óta talpon vagyok, segítenél egy kicsit?", choices: [
         { label: "🥖 Segítek a sütésben!", action: "bakery:start" },
+        { label: "🛒 Vennék valamit", action: "shop:pekseg" },
         { label: "Hogyan menjen?", next: "munka" },
         { label: "Csak szétnéztem.", next: "pa" },
       ] },
@@ -274,6 +275,7 @@ export const DIALOGS = {
       a: { text: "Fűrészpor mindenhol, bocs a rendetlenségért. Mi járatban?", next: "b" },
       b: { text: "Bútort csinálnál, vagy vennél valamit?", choices: [
         { label: "🪚 Dolgozom", action: "craft:asztalos" },
+        { label: "🧑‍🔧 Segítek a mesternek (XP)", action: "appr:asztalos" },
         { label: "🛒 Vásárolok / eladok", action: "shop:asztalos" },
         { label: "Hogyan kell?", next: "munka" },
         { label: "Csak néztem.", next: "pa" },
@@ -289,6 +291,7 @@ export const DIALOGS = {
       a: { text: "Gyere csak beljebb, csak vigyázz, mindenhol tű és cérna! Teréz vagyok, a szabó.", next: "b" },
       b: { text: "Bőrvértet, talárt, munkaruhát varrnál? Vagy vennél valamit?", choices: [
         { label: "🧵 Dolgozom", action: "craft:szabo" },
+        { label: "🧑‍🔧 Segítek a mesternek (XP)", action: "appr:szabo" },
         { label: "🛒 Vásárolok / eladok", action: "shop:szabo" },
         { label: "Mit készítesz?", next: "mit" },
         { label: "Csak nézelődöm.", next: "pa" },
@@ -304,6 +307,7 @@ export const DIALOGS = {
       a: { text: "Üdv a műhelyemben! Vigyázz, a pulton gyémántpor van. Ékszerész Edit vagyok.", next: "b" },
       b: { text: "Gyűrűt, fülbevalót, nyakláncot vagy karkötőt készítenél? Vagy vennél valamit?", choices: [
         { label: "💎 Dolgozom", action: "craft:ekszeresz" },
+        { label: "🧑‍🔧 Segítek a mesternek (XP)", action: "appr:ekszeresz" },
         { label: "🛒 Vásárolok / eladok", action: "shop:ekszeresz" },
         { label: "Mire jók az ékszerek?", next: "mire" },
         { label: "Honnan szerzek anyagot?", next: "anyag" },

@@ -2,7 +2,7 @@
    Kemence (3–5 hely): kiválasztott tésztát betolni, aranybarnán kivenni (korán nyers, későn odaég).
    Pult: a vevők sorban kérnek; ha megvan a polcon, koppints rájuk. A türelmük fogy; ha elfogy, elmennek.
    A szint (bakery_level) szerint nő a kemence, és új pékáruk jönnek. */
-import { toast, closePanel, loadState } from "./ui.js?v=20261208v";
+import { toast, closePanel, loadState } from "./ui.js?v=20261208w";
 
 const $ = id => document.getElementById(id);
 const PRODUCTS = [
@@ -105,7 +105,7 @@ export async function startBakery() {
   $("gpBody").onpointerdown = null;
   $("gpClose").hidden = false;
   try {
-    const j = await api("bakery/finish", { token: st.token, served: S.served, perfect: S.perfect, burnt: S.burnt, wasted: S.wasted, lost: S.lost });
+    const j = await api("bakery/finish", { token: st.token, served: S.served, perfect: S.perfect, burnt: S.burnt, wasted: S.wasted, lost: S.lost, shelf: S.shelf });
     const r = j.result;
     $("gpTitle").textContent = "🥖 Vége a műszaknak!";
     $("gpBody").innerHTML = `<div class="gresult"><h3>${r.levelUp ? "🎉 Szintlépés! Nagyobb kemence vár!" : "Szép munka!"}</h3>

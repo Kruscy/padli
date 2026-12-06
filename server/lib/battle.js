@@ -757,6 +757,12 @@ function enemyAct(b, e, who, events) {
   if (t.hp <= 0) events.push({ kind: "ko", target: fid(t), text: `${t.name} elájult!` });
 }
 
+/* 12-06: a kazamatai zsákmány legalább ★★, mélyebben egyre nagyobb eséllyel ★★★ (2. szint 23%, 8. szint 47%; szerencsével +10%) */
+function dropQ(b, it, r) {
+  const depth = +(/^melyseg(\d+)$/.exec(b.map)?.[1] || 0);
+  if (!depth) return r.q?.[it] || 1;
+  return Math.max(2, Math.min(3, r.q?.[it] || 0), Math.random() < 0.15 + 0.04 * depth + (r.lucky ? 0.1 : 0) ? 3 : 2);
+}
 /* ── vége: jutalom, életerő mentése, a szörny újraéledése ── */
 async function finish(b, result, events) {
   b.phase = "over"; clearTimeout(b.timer);
@@ -771,10 +777,13 @@ async function finish(b, result, events) {
     // 12-06: Gyakorlótér — pénz és zsákmány nincs, a tapasztalat 5. szintig teljes, utána szintenként −30% (legalább 10%)
     if (mob.practice) for (const f of winners) Object.assign(rewards[f.uid], { gold: 0, xp: Math.max(1, Math.round(each.xp * (f.lvl <= 5 ? 1 : Math.max(0.1, 1 - 0.3 * (f.lvl - 5))))) });
     const lk = winners.filter(w => w.luck);   // Szerencsefőzet: dupla esély, és a szerencsésé lesz
+    for (const w of lk) rewards[w.uid].lucky = true;
     for (const e of b.enemies) for (const [it, ch] of Object.entries(ENEMIES[e.kind].drops || {})) if (Math.random() < (lk.length ? Math.min(0.95, ch * 2) : ch)) rewards[pick(lk.length ? lk : winners).uid].items.push(it);
     // a Mélykazamata mélyén (4. szinttől) Erősítőkő is akadhat
     const depth = +(/^melyseg(\d+)$/.exec(b.map)?.[1] || 0);
-    if (depth >= 4 && winners.length && Math.random() < 0.12 + 0.03 * (depth - 4)) rewards[pick(winners).uid].items.push("erositoko");
+    if (depth >= 2 && winners.length && Math.random() < 0.08 + 0.03 * (depth - 2)) rewards[pick(winners).uid].items.push("erositoko");   // 12-06: a 2. szinttől (4.-től volt)
+    if (depth >= 3 && winners.length && Math.random() < 0.03) rewards[pick(winners).uid].items.push("lelekkristaly");   // 12-06: ritkán a sima szörnyektől is
+    if (depth >= 5 && winners.length && Math.random() < 0.02) rewards[pick(winners).uid].items.push("rubin");
     // 12-06: a felszereléshez — bőr (2. szinttől), Holdselyem (3. szinttől); Lélekkristály a főellenségektől és a vadászatok szörnyeitől (mindenkinek)
     if (depth >= 2 && winners.length && Math.random() < 0.25) rewards[pick(winners).uid].items.push("bor");
     if (depth >= 3 && winners.length && Math.random() < 0.12 + 0.02 * (depth - 3)) rewards[pick(winners).uid].items.push("selyem");
@@ -821,7 +830,7 @@ async function finish(b, result, events) {
       await c.query(`UPDATE game_players SET hp = $2, mp = $3, hp_at = now(), combat_xp = combat_xp + $4, coins = coins + $5 - $6 WHERE user_id = $1`,
         [f.uid, Math.max(1, hp), f.mp, r?.xp || 0, r?.gold || 0, coinsLost]);
       for (const it of r?.items || []) await c.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1, $2, $3, 1)
-        ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid, it, hasQ(it) ? (r.q?.[it] || 1) : 0]);
+        ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid, it, hasQ(it) ? dropQ(b, it, r) : 0]);
       // a használt fegyver és pajzs kopik (harconként 1); ha eltörik, szólunk
       for (const g of mob.practice ? [] : f.worn || [f.weapon, f.armor]) {   // gyakorláskor nem kopik
         if (!g) continue;
