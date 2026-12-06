@@ -6,7 +6,8 @@ export const CHANGELOG = [
       "Bedolgozás a Szabónál: varróműhely-műszak — vevők a pultnál, varrógépek; ha elszakad a cérna, koppints rá, ha kész a ruha, vedd le gyorsan.",
       "Bedolgozás az Ékszerésznél: precíz kőfoglalás — a forgó foglalatot pontosan a csipesz alá kell illeszteni (≤2° tökéletes), a nagyító lassít, de fogy az ereje.",
       "Bedolgozás az Asztalosnál: a mester hátravisz a műhelybe — a megrendelés sorrendjében kell szaladgálni a faraktár, a fűrészgép és a munkaasztalok között; a fűrésznél a zöld sávban engedd el.",
-      "A bedolgozással elkészített darabok fele a mester polcára kerül; műhelyenként naponta 4 műszak vállalható (a Szabónál, az Ékszerésznél és az Asztalosnál külön számít).",
+      "A bedolgozással elkészített darabok fele a mester polcára kerül; nincs napi korlát.",
+      "Új Top 10 lista: 🧑‍🔧 Legtöbbet bedolgozó (műszakok száma műhelyenként és az elkészült darabok).",
       "Saját műhelysarok bérelhető (Kovács, Bájitalos, Asztalos, Ékszerész, Szabó): +5 pont minden mini-játékra, a kicsi segéd 30%-kal gyorsabb, és kétszeres helyett csak másfélszeres anyagot használ. Napidíj 25–60 bronz a szinttől függően.",
     ],
     balance: [

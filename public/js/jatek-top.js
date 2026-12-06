@@ -6,7 +6,7 @@
   const RACE = { ember: "Ember", tunde: "Tünde", felork: "Félork", rokanep: "Rókanép", demon: "Démon", felsarkany: "Félsárkány" };
   const SK = { smith: ["⚒️", "Kovácsolás"], alch: ["⚗️", "Alkímia"], cook: ["🍳", "Főzés"], wood: ["🪚", "Asztalosság"], farm: ["🌾", "Gazdálkodás"], jewel: ["💎", "Ékszerészet"], tailor: ["🧵", "Szabóság"] };
   const TABS = [
-    ["rich", "💰 Leggazdagabb"], ["level", "⚔️ Legmagasabb szint"], ["skilled", "🎓 Legképzettebb"], ["sep"],
+    ["rich", "💰 Leggazdagabb"], ["level", "⚔️ Legmagasabb szint"], ["skilled", "🎓 Legképzettebb"], ["appr", "🧑‍🔧 Legtöbbet bedolgozó"], ["sep"],
     ...Object.entries(SK).map(([k, [i, n]]) => ["sk:" + k, `${i} ${n}`]),
   ];
   let data = null, tab = location.hash.slice(1) || "rich";
@@ -15,7 +15,8 @@
     document.getElementById("qtTabs").innerHTML = TABS.map(([k, l]) => k === "sep" ? '<span class="sep"></span>' : `<button type="button" data-t="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("");
     if (!data) return;
     const list = tab.startsWith("sk:") ? data.skills[tab.slice(3)] : data[tab] || [];
-    const val = x => tab === "rich" ? `${esc(money(x.value))}` : tab === "level" ? `${x.value}. szint` : tab === "skilled" ? `${x.value} szint<small>${Object.entries(SK).map(([k, [i]]) => `${i}${x.skills[k]}`).join(" ")}</small>` : `${x.value}. szint`;
+    const val = x => tab === "rich" ? `${esc(money(x.value))}` : tab === "level" ? `${x.value}. szint` : tab === "skilled" ? `${x.value} szint<small>${Object.entries(SK).map(([k, [i]]) => `${i}${x.skills[k]}`).join(" ")}</small>`
+      : tab === "appr" ? `${x.value} műszak<small>🧵${x.appr?.szabo || 0} 💎${x.appr?.ekszeresz || 0} 🪚${x.appr?.asztalos || 0} · ${x.apprItems || 0} darab</small>` : `${x.value}. szint`;
     document.getElementById("qtList").innerHTML = list.length ? list.map((x, i) => `<div class="qt-row r${i + 1}">
         <span class="qt-rank">${medal(i)}</span>
         ${x.art ? `<img class="qt-art" src="/assets/game/${esc(x.art)}" alt="" loading="lazy">` : `<span class="qt-art"></span>`}

@@ -64,20 +64,23 @@ let topCache = null, topAt = 0;
 router.get("/top", async (req, res) => {
   try {
     if (!topCache || Date.now() - topAt > 60e3) {
-      const { rows } = await pool.query(`SELECT p.user_id, u.username, p.coins, p.combat_xp, p.smith_xp, p.alch_xp, p.cook_xp, p.wood_xp, p.farm_xp, p.jewel_xp, p.tailor_xp, p.class, p.race, a.file AS art
+      const { rows } = await pool.query(`SELECT p.user_id, u.username, p.coins, p.combat_xp, p.smith_xp, p.alch_xp, p.cook_xp, p.wood_xp, p.farm_xp, p.jewel_xp, p.tailor_xp, p.class, p.race, p.appr_stats, a.file AS art
         FROM game_players p JOIN users u ON u.id = p.user_id LEFT JOIN game_art a ON a.id = p.avatar_art_id`);
       const sk = ["smith", "alch", "cook", "wood", "farm", "jewel", "tailor"];
       const all = rows.map(r => {
         const lv = Object.fromEntries(sk.map(k => [k, levelOf(r[XPCOL[k]] || 0)]));
         return { name: r.username, art: r.art, cls: r.class, race: r.race, coins: r.coins, level: combatLevel(r.combat_xp), combat_xp: r.combat_xp,
-                 skills: lv, skillSum: sk.reduce((a, k) => a + lv[k], 0), skillXp: sk.reduce((a, k) => a + (r[XPCOL[k]] || 0), 0), xp: Object.fromEntries(sk.map(k => [k, r[XPCOL[k]] || 0])) };
+                 skills: lv, skillSum: sk.reduce((a, k) => a + lv[k], 0), skillXp: sk.reduce((a, k) => a + (r[XPCOL[k]] || 0), 0), xp: Object.fromEntries(sk.map(k => [k, r[XPCOL[k]] || 0])),
+                 appr: Object.fromEntries(["szabo", "ekszeresz", "asztalos"].map(st => [st, r.appr_stats?.[st]?.shifts || 0])),
+                 apprShifts: Object.values(r.appr_stats || {}).reduce((a, v) => a + (v?.shifts || 0), 0), apprItems: Object.values(r.appr_stats || {}).reduce((a, v) => a + (v?.items || 0), 0) };
       });
       const top = (key, val, tie) => [...all].sort((a, b) => val(b) - val(a) || (tie ? tie(b) - tie(a) : 0)).filter(x => val(x) > 0).slice(0, 10)
-        .map(x => ({ name: x.name, art: x.art, cls: x.cls, race: x.race, value: val(x), level: x.level, skills: x.skills, skillSum: x.skillSum }));
+        .map(x => ({ name: x.name, art: x.art, cls: x.cls, race: x.race, value: val(x), level: x.level, skills: x.skills, skillSum: x.skillSum, appr: x.appr, apprItems: x.apprItems }));
       topCache = {
         rich: top("rich", x => x.coins),
         level: top("level", x => x.level, x => x.combat_xp),
         skilled: top("skilled", x => x.skillSum, x => x.skillXp),
+        appr: top("appr", x => x.apprShifts, x => x.apprItems),   // 12-06 (i): legtöbbet bedolgozó
         skills: Object.fromEntries(sk.map(k => [k, top(k, x => x.skills[k], x => x.xp[k])])),
         players: all.length, updated: new Date(),
       };
@@ -1159,7 +1162,7 @@ router.post("/bounties/claim", handle((req, uid) => { at(uid, "cehhaz"); return 
 /* Készítés: start → (mini-játékok a böngészőben) → finish */
 /* 12-06: segédmunka a mesternél (Ékszerész, Asztalos, Szabó) — a mester adja az anyagot, te dolgozol; tapasztalatot és egy kis bért kapsz,
    a kész áru a mester polcára kerül. Naponta legfeljebb APPR_DAILY munka (összesen). */
-const APPR_STATIONS = new Set(["ekszeresz", "asztalos", "szabo"]), APPR_DAILY = 4;   // 12-06 (h): műhelyenként naponta 4 bedolgozós műszak
+const APPR_STATIONS = new Set(["ekszeresz", "asztalos", "szabo"]), APPR_DAILY = Infinity;   // 12-06 (i): nincs napi korlát (a mai számot csak kiírjuk)
 /* 12-06 (h): műhelyenként külön számolja (pl.appr = { day, by: { szabo: n, … } }); station nélkül mindhárom */
 const apprDone = (pl, day, st) => pl.appr?.day === day && pl.appr.by ? pl.appr.by[st] || 0 : 0;
 const apprNext = (pl, day, st) => ({ day, by: { ...(pl.appr?.day === day && pl.appr.by ? pl.appr.by : {}), [st]: apprDone(pl, day, st) + 1 } });
@@ -1197,14 +1200,14 @@ router.post("/appr/start", handle((req, uid) => {
   if (!cfg) throw err(400, "Itt nem lehet bedolgozni.");
   atStation(uid, station);
   return tx(uid, async (c, pl) => {
-    const left = await apprLeft(c, pl, station);
-    if (left <= 0) throw err(400, `Ebben a műhelyben mára elég volt a bedolgozásból (műhelyenként naponta ${APPR_DAILY} műszak). Holnap újra várnak — vagy próbáld egy másik mesternél!`);
+    const { rows: [dd] } = await c.query(`SELECT current_date::text AS d`);
+    const today = apprDone(pl, dd.d, station) + 1;   // 12-06 (i): hányadik mai műszak itt (nincs korlát)
     const skill = Object.keys(SKILLS).find(k => SKILLS[k].station === station), L = lvl(pl, skill);
     const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === station && RECIPES[id].lvl <= L).sort((a, b) => RECIPES[b].lvl - RECIPES[a].lvl).slice(0, 4);
     if (!ids.length) throw err(400, "Még semmit nem tudsz itt elkészíteni.");
     const token = crypto.randomBytes(12).toString("hex");
     apprShifts.set(uid, { token, station, start: Date.now(), products: ids, level: L });
-    return { token, duration: cfg.dur, level: L, products: ids, recipeLvl: Object.fromEntries(ids.map(id => [id, RECIPES[id].lvl])), left };
+    return { token, duration: cfg.dur, level: L, products: ids, recipeLvl: Object.fromEntries(ids.map(id => [id, RECIPES[id].lvl])), today };
   });
 }));
 router.post("/appr/finish", handle((req, uid) => {
@@ -1228,12 +1231,15 @@ router.post("/appr/finish", handle((req, uid) => {
     const pay = Math.min(400, Math.round(made.reduce((a, m) => a + ITEMS[m.item].value * (RECIPES[m.item].out || 1) * 0.08 * (1 + 0.25 * (m.q - 1)), 0) + served * 3));
     const { rows: [d] } = await c.query(`SELECT current_date::text AS d`);
     const appr = apprNext(pl, d.d, sh.station);
-    await c.query(`UPDATE game_players SET ${col} = ${col} + $2, coins = coins + $3, appr = $4 WHERE user_id = $1`, [uid, xp, pay, appr]);
-    pl[col] += xp; pl.coins += pay; pl.appr = appr;
+    // 12-06 (i): összesítő a Top 10 „Legtöbbet bedolgozó” listájához (műhelyenként műszak és elkészült darab)
+    const stats = { ...(pl.appr_stats || {}) }, cur = stats[sh.station] || { shifts: 0, items: 0 };
+    stats[sh.station] = { shifts: cur.shifts + 1, items: cur.items + made.length };
+    await c.query(`UPDATE game_players SET ${col} = ${col} + $2, coins = coins + $3, appr = $4, appr_stats = $5 WHERE user_id = $1`, [uid, xp, pay, appr, stats]);
+    pl[col] += xp; pl.coins += pay; pl.appr = appr; pl.appr_stats = stats;
     const shelf = made.filter((_, i) => i % 2 === 1);   // a kész darabok fele (minden második) a mester polcára
     if (shelf.length) { await npcDaily(c); for (const m of shelf) await stockAdd(c, sh.station, m.item, RECIPES[m.item].out || 1, m.q); }
     if (made.length) { await goal(c, pl, "appr", 1); await goal(c, pl, "craft", made.length); }
-    return { ...(await state(c, pl)), result: { made, shelf, xp, pay, payText: moneyText(pay), left: APPR_DAILY - appr.by[sh.station], fall: fall < 1 ? Math.round(fall * 100) : null } };
+    return { ...(await state(c, pl)), result: { made, shelf, xp, pay, payText: moneyText(pay), today: appr.by[sh.station], total: stats[sh.station].shifts, fall: fall < 1 ? Math.round(fall * 100) : null } };
   });
 }));
 router.post("/craft/start", handle((req, uid) => {
