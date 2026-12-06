@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208a";
-import { DIALOGS } from "./dialogs.js?v=20261208a";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208a";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208a";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208a";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208a";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208a";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208a";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208b";
+import { DIALOGS } from "./dialogs.js?v=20261208b";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208b";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208b";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208b";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208b";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208b";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208b";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -313,7 +313,8 @@ function homeTiles() {
 }
 const HELPER_POS = [8, 3];   // a segéd helye a saját boltban
 const helperHere = () => { const h = curId.startsWith("shop:") && gameState()?.helper; return !!h && new Date(h.hired_until) > new Date(); };
-const blocked = (x, y) => cur.blocked(x, y) || (curId.startsWith("home:") && homeTiles().has(`${x},${y}`)) || (x === HELPER_POS[0] && y === HELPER_POS[1] && helperHere()) || (cur.kind === "dungeon" && mobs.some(q => q.x === x && q.y === y));   // élő szörny elállja az utat
+const onMob = (q, x, y) => q.big ? x >= q.x && x <= q.x + 1 && y >= q.y && y <= q.y + 1 : q.x === x && q.y === y;
+const blocked = (x, y) => cur.blocked(x, y) || (curId.startsWith("home:") && homeTiles().has(`${x},${y}`)) || (x === HELPER_POS[0] && y === HELPER_POS[1] && helperHere()) || (cur.kind === "dungeon" && mobs.some(q => onMob(q, x, y)));   // élő szörny elállja az utat (a főellenség 2×2 mezőt)
 const spotAt = (x, y) => (cur.spots || []).find(p => p.x === x && p.y === y);
 function tryStep(dir) {
   const [dx, dy] = DIRS[dir];
@@ -431,7 +432,7 @@ cv.addEventListener("pointerdown", e => {
   const tx = Math.floor((e.clientX * dpr + camX) / (T * scale)), ty = Math.floor((e.clientY * dpr + camY) / (T * scale));
   playerAfter = null;
   // szörny a kazamatában: harc (ha nem állsz mellette, előbb odamegy)
-  const mb = mobs.find(q => q.x === tx && q.y === ty && canSee(q.x, q.y));
+  const mb = mobs.find(q => onMob(q, tx, ty) && canSee(q.x, q.y));
   if (mb && !battleOpen()) {
     if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 2) { ws?.readyState === 1 && ws.send(JSON.stringify({ t: "g:b_start", mob: mb.id })); return; }
     path = findPath(tx, ty); mobAfter = mb; talkAfter = null; portalAfter = null; spotAfter = null; return;
@@ -836,7 +837,7 @@ function render(now) {
   }
   for (const q of mobs) {
     const e = ENEMIES[q.kind]; if (!e || !canSee(q.x, q.y)) continue;
-    list.push({ base: q.y + .01, x: q.x, y: q.y, mob: q, sprite: e.boss ? null : `${A}mobs/${e.sheet}`, dir: "down", name: `${q.boss ? "👹 " : ""}${e.name} (${q.rec || 1}+)${q.busy ? " ⚔️" : ""}`,
+    list.push({ base: q.y + (q.big ? 1 : 0) + .01, x: q.x, y: q.y, mob: q, sprite: e.boss ? null : `${A}mobs/${e.sheet}`, dir: "down", name: `${q.boss ? "👹 " : ""}${e.name} (${q.rec || 1}+)${q.busy ? " ⚔️" : ""}`,
                 npc: { name: e.name }, frame: Math.floor(now / 250) % 4 });
   }
   for (const c of customers) {
@@ -862,12 +863,17 @@ function render(now) {
       continue;
     }
     const X = Math.round(c.x * T * S - camX), Y = Math.round(c.y * T * S - camY);
-    if (c.mob && ENEMIES[c.mob.kind].boss) {        // főellenség: nagyobb, animált csík
-      const bo = ENEMIES[c.mob.kind].boss, key = "u:boss:" + bo.file;
+    const big = c.mob?.big, en = c.mob && ENEMIES[c.mob.kind];
+    if (en?.tint) ctx.filter = en.tint;
+    if (c.mob && en.boss) {        // főellenség: nagyobb, animált csík (12-06: a 2×2 mezős főellenség 3 mező magas)
+      const bo = en.boss, key = "u:boss:" + bo.file;
       if (!(key in IMG)) { IMG[key] = null; loadImg(key, `${A}mobs/${bo.file}`); }
-      if (IMG[key]) ctx.drawImage(IMG[key], (Math.floor(now / 160) % bo.frames) * bo.size, 0, bo.size, bo.size, X - 8 * S, Y - 16 * S, 32 * S, 32 * S);
-    } else drawChar(ctx, X, Y, S, c.sprite, c.dir, c.frame);
-    tags.push({ c, cx: X + T * S / 2, y: Y });
+      if (IMG[key]) big ? ctx.drawImage(IMG[key], (Math.floor(now / 160) % bo.frames) * bo.size, 0, bo.size, bo.size, X - 8 * S, Y - 16 * S, 48 * S, 48 * S)
+                        : ctx.drawImage(IMG[key], (Math.floor(now / 160) % bo.frames) * bo.size, 0, bo.size, bo.size, X - 8 * S, Y - 16 * S, 32 * S, 32 * S);
+    } else if (big) drawChar(ctx, X, Y, 2 * S, c.sprite, c.dir, c.frame);   // nagyított sima figura, 2×2 mezőn
+    else drawChar(ctx, X, Y, S, c.sprite, c.dir, c.frame);
+    ctx.filter = "none";
+    tags.push({ c, cx: X + (big ? T * S : T * S / 2), y: big ? Y - 16 * S : Y });
   }
   if (cur.kind === "dungeon" && vis) {   // köd: amit még nem láttál, fekete; amit már igen, de most nem, sötét
     const TS = T * S;

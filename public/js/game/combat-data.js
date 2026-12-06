@@ -167,8 +167,17 @@ export const ENEMIES = {
                   drops: {}, quest: true, hunt: true, magic: true, abil: "🌪️ Vihar minden 3. körben az egész csapatra · 📯 fél életerőnél szélszellemeket hív" },
   arnyakura:    { name: "Az Árnyak Ura", boss: { file: "boss-oriasszellem.png", frames: 5, size: 50 }, el: "arnyek", lvl: 17, hp: 460, atk: 30, mag: 46, def: 15, spd: 10, xp: 1100, gold: 0,
                   drops: {}, quest: true, hunt: true, magic: true, status: { id: "fagyott", turns: 1, chance: 0.2 }, abil: "🌑 Árnyhullám minden 3. körben · 📯 2/3 és 1/3 életerőnél kísérteteket hív" },
-  demonkuklopsz: { name: "Démon-küklopsz", boss: { file: "boss-demonkuklopsz.png", frames: 5, size: 50 }, el: "arnyek", lvl: 7,
-              hp: 260, atk: 18, mag: 16, def: 10, spd: 6, xp: 120, gold: 80, drops: { rubin: 0.5, aranykehely: 0.15 }, magic: true, status: { id: "sebezheto", turns: 2, chance: 0.3 } },
+  // 12-06: a 7. szint főellensége (eddig nem volt használva)
+  demonkuklopsz: { name: "Démon-küklopsz", boss: { file: "boss-demonkuklopsz.png", frames: 5, size: 50 }, el: "arnyek", lvl: 8,
+              hp: 540, atk: 26, mag: 18, def: 12, spd: 6, xp: 330, gold: 240, drops: { rubin: 0.5, aranykehely: 0.15, erositoko: 0.5 }, magic: true, status: { id: "sebezheto", turns: 2, chance: 0.3 },
+              abil: "🌋 Pokoli dobbantás minden 3. körben az egész csapatra" },
+  // 12-06: főellenség minden szinten — az eddig őrcsapattal védett (páratlan) szinteken is; nagyított sima figura, saját színnel
+  gombakiraly:  { name: "Gombakirály", sheet: "gomba.png", tint: "hue-rotate(250deg) saturate(1.8)", bigSprite: true, el: "fold", lvl: 2, hp: 160, atk: 10, mag: 8, def: 4, spd: 3, xp: 70, gold: 45,
+                  drops: { gomba: 1, gyogyital: 0.4 }, status: { id: "mergezett", turns: 2, chance: 0.3 }, abil: "🍄 Spórafelhő minden 3. körben (méreg az egész csapatra)" },
+  langur:       { name: "Lángúr", sheet: "lang.png", tint: "hue-rotate(-25deg) saturate(2.2) brightness(1.1)", bigSprite: true, el: "tuz", lvl: 4, hp: 280, atk: 12, mag: 17, def: 7, spd: 9, xp: 130, gold: 90,
+                  drops: { szen: 1, erosito: 0.4 }, magic: true, status: { id: "eges", turns: 2, chance: 0.35 }, abil: "🔥 Lángeső minden 3. körben az egész csapatra" },
+  csonthadur:   { name: "Csonthadúr", sheet: "csontvaz.png", tint: "sepia(.6) hue-rotate(-30deg) saturate(2)", bigSprite: true, el: "arnyek", lvl: 6, hp: 400, atk: 21, mag: 8, def: 10, spd: 6, xp: 210, gold: 150,
+                  drops: { vaserc: 1, erositoko: 0.35 }, abil: "🛡️ Pajzsfal fél életerőnél · ⚔️ Halálos csapás minden 4. körben · 📯 csontvázakat hív" },
 };
 
 /* Effekt-csíkok (vízszintes képkockák): fájl, képkocka-szélesség, darab */
@@ -181,7 +190,7 @@ export const FX = {
 export const ELEMENT_FX = { tuz: "fire", jeg: "ice", viz: "water", fold: "rock", villam: "thunder", szel: "cut", feny: "spark", arnyek: "spirit", fizikai: "claw" };
 
 /* ajánlott harci szint egy ellenséghez (a pakk legerősebb tagja + a mélység) */
-export const recommendedLevel = (kind, scale = 1) => Math.max(1, Math.round((ENEMIES[kind]?.lvl || 1) * (0.8 + scale * 0.4)) + (ENEMIES[kind]?.boss || ENEMIES[kind]?.quest ? 1 : 0));
+export const recommendedLevel = (kind, scale = 1) => Math.max(1, Math.round((ENEMIES[kind]?.lvl || 1) * (0.8 + scale * 0.4)) + (ENEMIES[kind]?.boss || ENEMIES[kind]?.bigSprite || ENEMIES[kind]?.quest ? 1 : 0));
 
 /* ── Profil: tulajdonságpontok (szintenként 3) és képességfokozatok (szintenként 1, fokozatonként +15%, legfeljebb 5) ── */
 export const STAT_POINTS_PER_LEVEL = 3, SKILL_POINTS_PER_LEVEL = 1, MAX_SKILL_RANK = 5;
@@ -228,13 +237,13 @@ export const mercPrice = lvl => 20 + 6 * lvl;   // bronz / nap
    és egy nem visszajáró előleg (a céh felszerelésére). A győzelmet a harcmotor jegyzi (game_quests: 1 → 2), a Céhmester fizet (→ 3). */
 export const SPECIAL = [
   { id: "ceh1", boss: "oriasslime", floor: 2, name: "A Nyálkakirály", desc: "A Mélykazamata 2. szintjén egy óriási nyálkalény fojtja el a lefelé vezető utat. Tisztítsd meg a lépcsőt!",
-    req: { level: 6, bounties: 5, orders: 10, fee: 100 }, reward: { coins: 1500, xp: 250, items: { ametiszt: 2 } } },
+    req: { level: 10, bounties: 5, orders: 10, fee: 100 }, reward: { coins: 1500, xp: 250, items: { ametiszt: 2 } } },
   { id: "ceh2", boss: "oriasbeka", floor: 4, name: "A mocsár ura", desc: "A 4. szinten a föld mérgező mocsárrá vált. Az Óriásbéka uralja. Ölj meg, mielőtt feljebb húzódik!",
-    req: { level: 9, bounties: 12, orders: 20, fee: 300, prev: "ceh1" }, reward: { coins: 4000, xp: 500, items: { ametiszt: 4 } } },
+    req: { level: 13, bounties: 12, orders: 20, fee: 300, prev: "ceh1" }, reward: { coins: 4000, xp: 500, items: { ametiszt: 4 } } },
   { id: "ceh3", boss: "tengu", floor: 6, name: "A szélvész-tengu", desc: "A 6. szint vihart kavaró démona már két céhes csapatot szórt szét. Te leszel a harmadik — a sikeres.",
-    req: { level: 12, bounties: 25, orders: 35, fee: 800, prev: "ceh2" }, reward: { coins: 10000, xp: 900, items: { ametiszt: 6 } } },
+    req: { level: 16, bounties: 25, orders: 35, fee: 800, prev: "ceh2" }, reward: { coins: 10000, xp: 900, items: { ametiszt: 6 } } },
   { id: "ceh4", boss: "oriasszellem", floor: 8, name: "A Mélység szelleme", desc: "A legalsó szinten egy ősi szellem várja, hogy valaki elég bátor legyen. A céh legnagyobb megbízása.",
-    req: { level: 15, bounties: 40, orders: 50, fee: 2000, prev: "ceh3" }, reward: { coins: 25000, xp: 1600, items: { ametiszt: 10 } } },
+    req: { level: 19, bounties: 40, orders: 50, fee: 2000, prev: "ceh3" }, reward: { coins: 25000, xp: 1600, items: { ametiszt: 10 } } },
   // ── 2. szintű megbízások (12-05): az első négy után; a célpont egy zsákutcában lapul (a térkép jelöli), csak a megbízásnak látszik
   { id: "ceh5", tier: 2, boss: "pokolkuklopsz", floor: 5, lair: 0, name: "A pokoli küklopsz", desc: "Az 5. szint mélyén egy lángoló szemű küklopsz rengeti meg a falakat. A bányászok már nem mernek lemenni.",
     req: { level: 14, bounties: 50, orders: 60, fee: 3000, prev: "ceh4" }, reward: { coins: 35000, xp: 2200, items: { erositoko: 3, rubin: 2 } } },

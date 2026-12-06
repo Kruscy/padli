@@ -1,7 +1,7 @@
 /* ── Townia harcmotor: körökre osztott csapatharc a szerveren (2026-12-05) ──
    Ötletek: Spell-Swing (szerver-vezérelt körök, elemi erősségek, csapat), RPGAtlas (klasszikus RPG-csata) — saját kód.
-   Menet: szörny mellől „g:b_start” → harc; a közelben állók meghívást kapnak („g:b_join”, az első kör végéig).
-   Minden körben minden élő csapattag választ („g:b_act”; 25 mp után automatikusan védekezik), aztán gyorsaság szerint
+   Menet: szörny mellől „g:b_start” → harc; a közelben állók meghívást kapnak („g:b_join”, 12-06: bármikor be lehet szállni).
+   Minden körben minden élő csapattag választ („g:b_act”; 60 mp után automatikusan védekezik), aztán gyorsaság szerint
    cselekszik mindenki. A böngésző a „g:b_state”-ből (események listája) animál. Győzelem: tapasztalat, pénz, zsákmány. */
 import crypto from "crypto";
 import { pool } from "../db.js";
@@ -11,7 +11,7 @@ import { ITEMS } from "../../public/js/game/craft-data.js";
 import { addWear } from "./game-gear.js";
 import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS, SPECIAL, HUNTS, HUNT_MAP, healOf, manaOf } from "../../public/js/game/combat-data.js";
 
-const ROUND_MS = 25e3, MAX_PARTY = 4;
+const ROUND_MS = 60e3, MAX_PARTY = 4;   // 12-06: 1 perces körök (a társakat is irányítani kell); ha mindenki választott, azonnal megy
 const battles = new Map();            // id → battle
 const mobState = new Map();           // mob id → { deadUntil, battle }
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -37,17 +37,21 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 /* ── szörnyek a térképen ── */
 function mobsOf(mapId) {
   const now = Date.now();
-  return (MOBS[mapId] || []).filter(m => !(mobState.get(m.id)?.deadUntil > now)).map(m => ({ id: m.id, kind: m.kind, x: m.x, y: m.y, boss: !!m.boss, busy: !!mobState.get(m.id)?.battle,
-    rec: Math.max(...m.pack.map(k => recommendedLevel(k, m.scale || 1))) }));
+  return (MOBS[mapId] || []).filter(m => !(mobState.get(m.id)?.deadUntil > now)).map(m => ({ id: m.id, kind: m.kind, x: m.x, y: m.y, boss: !!m.boss, big: !!m.big, busy: !!mobState.get(m.id)?.battle,
+    rec: m.rec || Math.max(...m.pack.map(k => recommendedLevel(k, m.scale || 1))) }));
 }
 /* az élő szörny mezőjére nem lehet lépni (a folyosón így elállja az utat) */
 const mobAt = new Map();   // mapId → Map("x,y" → mob)
-for (const [mapId, list] of Object.entries(MOBS)) mobAt.set(mapId, new Map(list.map(m => [`${m.x},${m.y}`, m])));
+const cellsOf = m => m.big ? [[m.x, m.y], [m.x + 1, m.y], [m.x, m.y + 1], [m.x + 1, m.y + 1]] : [[m.x, m.y]];   // a főellenség 2×2 mezős
+for (const [mapId, list] of Object.entries(MOBS)) mobAt.set(mapId, new Map(list.flatMap(m => cellsOf(m).map(([x, y]) => [`${x},${y}`, m]))));
 roomHooks.mobBlocked = (mapId, x, y) => { const m = mobAt.get(mapId)?.get(`${x},${y}`); return !!m && !(mobState.get(m.id)?.deadUntil > Date.now()); };
 /* Észlelés: 2 mezőn belül a szörny magától rád támad. Ha épp másokkal harcol, és elszaladsz mellette (belépsz a 2 mezős
    körébe, majd csatlakozás nélkül kilépsz), életerőt veszítesz — cserébe a harcolóknál az egyik ellenség kimarad egy körből. */
 const AGGRO = 2, SNEAK_HP = 0.15;
-const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+const dist = (a, b) => b.big ? Math.min(...cellsOf(b).map(([x, y]) => Math.abs(a.x - x) + Math.abs(a.y - y))) : Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+/* 12-06: a főellenség a termébe lépőre támad (nem csak 2 mezőről) */
+const inRoom = (p, r) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+const near = (p, m) => dist(p, m) <= AGGRO || (m.room && inRoom(p, m.room));
 roomHooks.onMove = async p => {
   const list = MOBS[p.map]; if (!list) return;
   const now = Date.now();
@@ -55,15 +59,19 @@ roomHooks.onMove = async p => {
   if (p.nearBusy?.size) for (const [bid, mob] of [...p.nearBusy]) {
     const b = battles.get(bid);
     if (!b || p.inBattle === bid || b.party.some(f => f.uid === p.id && !f.comp && !f.fled)) { p.nearBusy.delete(bid); continue; }
-    if (dist(p, mob) > AGGRO) { p.nearBusy.delete(bid); await sneakPast(p, b); }
+    if (!near(p, mob)) { p.nearBusy.delete(bid); await sneakPast(p, b); }
   }
   if (p.inBattle || (p.calmUntil || 0) > now) return;
   for (const m of list) {
-    if (dist(p, m) > AGGRO) continue;
+    if (!near(p, m)) continue;
     const st = mobState.get(m.id);
     if (st?.deadUntil > now) continue;
-    if (st?.battle) { (p.nearBusy ||= new Map()).set(st.battle, m); continue; }
-    sendToUser(p.id, { t: "g:toast", text: `${ENEMIES[m.kind]?.name || "Egy szörny"} észrevett, és rád támad!` });
+    if (st?.battle) {
+      // 12-06: a folyó harcba bármikor be lehet szállni — aki odaér, meghívást kap
+      if (!p.nearBusy?.has(st.battle)) { const b = battles.get(st.battle); if (b && !b.solo) sendToUser(p.id, { t: "g:b_invite", id: b.id, by: b.party.find(f => !f.comp)?.name || "Valaki", foes: alive(b.enemies).map(e => e.name).join(", ") }); }
+      (p.nearBusy ||= new Map()).set(st.battle, m); continue;
+    }
+    sendToUser(p.id, { t: "g:toast", text: m.boss ? `👹 ${ENEMIES[m.kind]?.name || "A főellenség"} észrevett, ahogy beléptél a termébe — rád támad!` : `${ENEMIES[m.kind]?.name || "Egy szörny"} észrevett, és rád támad!` });
     return start(p, m.id);
   }
 };
@@ -96,12 +104,13 @@ async function loadFighter(uid, name) {
   }
   // 12-06: harci étel-erősítés (Vadásztál, Hősök lakomája): egy óráig +% támadás és védelem
   const cb = pl.buffs?.combat, fb = cb?.until && new Date(cb.until) > new Date() ? 1 + (cb.pct || 0) / 100 : 1;
+  const luck = !!(pl.buffs?.luck?.until && new Date(pl.buffs.luck.until) > new Date());   // Szerencsefőzet: +10% kritikus, dupla zsákmány-esély
   // életerő: a harcok között megmarad, percenként 3%-ot töltődik
   const mins = pl.hp_at ? (Date.now() - new Date(pl.hp_at)) / 60e3 : 999;
   const hp = pl.hp == null ? st.hp : Math.min(st.hp, Math.round(pl.hp + st.hp * 0.03 * mins));
   const mp = pl.mp == null ? st.mp : Math.min(st.mp, Math.round(pl.mp + st.mp * 0.03 * mins));
   return { side: "party", uid, name, cls, race, lvl, el: RACE_ELEMENT[race], art: pl.art, sprite: pl.sprite_file,
-    maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, hp), mp, atk: Math.round(st.atk * (1 + wpow / 100) * fb), mag: st.mag, def: Math.round(st.def * (1 + apow / 100) * fb), spd: st.spd, crit: st.crit,   // 12-05: a fegyver/páncél %-ot ad; 12-06: harci étel-erősítés
+    maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, hp), mp, atk: Math.round(st.atk * (1 + wpow / 100) * fb), mag: st.mag, def: Math.round(st.def * (1 + apow / 100) * fb), spd: st.spd, crit: st.crit + (luck ? 0.1 : 0), luck,   // 12-05: a fegyver/páncél %-ot ad; 12-06: harci étel-erősítés
     weapon, armor, status: {}, skills: skillsFor(cls, lvl), ranks: pl.skill_ranks || {}, xpNow: pl.combat_xp };
 }
 /* a játékos felbérelt társai: a játékos harci szintjén, saját életerővel (game_mercs) */
@@ -117,25 +126,27 @@ async function loadMercs(owner) {
 }
 /* 12-05: a harc túl egyoldalú volt (7. szinten minden egy ütés) → a sima szörnyek 2,5×, a főellenségek 1,6× életerőt kapnak, és 20%-kal nagyobbat ütnek */
 /* a kalandor vadászatainak szörnyei (hunt) mini-főellenségek: 3× életerő, 35%-kal nagyobb ütés (12-05: a Mocsárkirály gyengébb volt egy denevérnél) */
-const HP_MULT = e => e.hunt ? 3 : e.quest ? 1 : e.boss ? 1.6 : 2.5, HIT_MULT = e => e.hunt ? 1.35 : e.quest ? 1 : 1.2;
-function makeEnemy(kind, i, scale = 1) {
-  const e = ENEMIES[kind], sc = v => Math.round(v * scale);   // a mélyebb szinteken erősebbek
-  const hp = Math.round(sc(e.hp) * HP_MULT(e));
-  return { side: "enemy", id: `e${i}`, kind, name: e.name, el: e.el, lvl: Math.round(e.lvl * scale), maxhp: hp, hp, atk: Math.round(sc(e.atk) * HIT_MULT(e)), mag: Math.round(sc(e.mag) * HIT_MULT(e)), def: sc(e.def), spd: e.spd, scale,
+const HP_MULT = e => e.hunt ? 3 : e.quest ? 1 : e.boss || e.bigSprite ? 1.6 : 2.5, HIT_MULT = e => e.hunt ? 1.35 : e.quest ? 1 : 1.2;
+function makeEnemy(kind, i, scale = 1, hpF = 1, atkF = 1) {
+  const e = ENEMIES[kind], sc = v => Math.round(v * scale);   // a mélyebb szinteken erősebbek; 12-06: + a szint ereje (hpF, atkF)
+  const hp = Math.round(sc(e.hp) * HP_MULT(e) * hpF);
+  return { side: "enemy", id: `e${i}`, kind, name: e.name, el: e.el, lvl: Math.round(e.lvl * scale), maxhp: hp, hp, atk: Math.round(sc(e.atk) * HIT_MULT(e) * atkF), mag: Math.round(sc(e.mag) * HIT_MULT(e) * atkF), def: sc(e.def), spd: e.spd, scale,
            crit: 0.05, magic: !!e.magic, onHit: e.status || null, status: {} };
 }
 
 /* 12-05: a főellenségek és a fél-bossok (vadászatok) a csapat legmagasabb szintű tagjához igazodnak: az ajánlott szint fölött
    szintenként +10% életerő és +8% sebzés (a kísérőiknek is); a jutalom (XP, pénz, a vadászat díja) szintenként +10%. */
 function levelScale(b) {
-  const mob = b.mob; if (!mob || !(mob.boss || mob.hunt)) return;
+  const mob = b.mob; if (!mob) return;
   const main = b.enemies[0]; if (!main) return;
+  const big = mob.boss || mob.hunt;
+  if (!big && !mob.rec) return;   // 12-06: a 2. szinttől a sima szörnyek is (szelídebben: +6% életerő, +5% sebzés szintenként, legfeljebb 15 szintig)
   const rec = mob.rec || Math.max(...mob.pack.map(k => recommendedLevel(k, mob.scale || 1)));   // ugyanaz, ami a szörny feletti „(N+)”
   const L = Math.max(...b.party.filter(f => !f.comp).map(f => f.lvl || 1));
-  const over = Math.max(0, L - rec);
-  b.rewardF = 1 + 0.1 * over; b.overLvl = over;
-  if (!over) return;
-  const hf = 1 + 0.1 * over, df = 1 + 0.08 * over;
+  const over = Math.max(0, L - rec), o = big ? over : Math.min(15, over);
+  b.rewardF = (mob.rewardF || 1) * (1 + (big ? 0.1 : 0.05) * o); b.overLvl = big ? over : 0;
+  if (!o) return;
+  const hf = 1 + (big ? 0.1 : 0.06) * o, df = 1 + (big ? 0.08 : 0.05) * o;
   b.lvlHF = hf; b.lvlDF = df;
   for (const e of b.enemies) { e.maxhp = Math.round(e.maxhp * hf); e.hp = e.maxhp; e.atk = Math.round(e.atk * df); e.mag = Math.round(e.mag * df); }
 }
@@ -216,12 +227,12 @@ async function start(p, mobId) {
   if (!mob) return sendToUser(p.id, { t: "g:toast", text: "Itt nincs ilyen szörny." });
   const st = mobState.get(mob.id);
   if (st?.deadUntil > Date.now()) return sendToUser(p.id, { t: "g:toast", text: "Ezt már legyőzték, később visszajön." });
-  if (st?.battle) return sendToUser(p.id, { t: "g:toast", text: "Ezzel már harcol valaki — csatlakozhatsz!" });
-  if (Math.abs(p.x - mob.x) + Math.abs(p.y - mob.y) > 2) return sendToUser(p.id, { t: "g:toast", text: "Menj közelebb." });
+  if (st?.battle) return join(p, st.battle);   // 12-06: ha már harcolnak vele, beszállsz
+  if (!near(p, mob)) return sendToUser(p.id, { t: "g:toast", text: "Menj közelebb." });
   if (p.inBattle) return;
   const me = await loadFighter(p.id, p.name);
   const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: !!mob.boss, round: 1, phase: "choose",
-              party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i, mob.scale || 1)), deadline: Date.now() + ROUND_MS, log: [] };
+              party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i, i && mob.escortScale ? mob.escortScale : mob.scale || 1, mob.hpF || 1, mob.atkF || 1)), deadline: Date.now() + ROUND_MS, log: [] };
   b.t0 = Date.now(); for (const f of b.party) f.hp0 = f.hp;
   levelScale(b);
   partyScale(b);
@@ -254,8 +265,13 @@ async function startQuest(p, mob) {
 }
 async function join(p, id) {
   const b = battles.get(id);
-  if (!b || b.solo || b.phase !== "choose" || b.round > 1) return sendToUser(p.id, { t: "g:toast", text: "Ehhez a harchoz már nem lehet csatlakozni." });
+  if (!b || b.solo || b.phase === "over") return sendToUser(p.id, { t: "g:toast", text: b?.solo ? "Ez egy párbaj — ebbe nem lehet beszállni." : "Ez a harc már véget ért." });
   if (p.inBattle || p.map !== b.map) return;
+  if (b.party.some(x => x.uid === p.id && !x.comp && !x.fled)) return;
+  if (b.phase === "resolve") {   // épp zajlik a kör: a kör végén száll be
+    (b.joinQ ||= new Set()).add(p.id); p.inBattle = b.id;
+    return sendToUser(p.id, { t: "g:toast", text: "⚔️ Épp zajlik a kör — a végén beszállsz!" });
+  }
   const f = await loadFighter(p.id, p.name);
   let swapped = null;
   if (b.party.filter(x => !x.fled).length >= MAX_PARTY) {
@@ -393,6 +409,8 @@ async function resolveRound(b) {
   b.round++; b.phase = "choose"; b.deadline = Date.now() + ROUND_MS;
   schedule(b);
   broadcast(b, events);
+  // akik a kör közben jelentkeztek, most beszállnak
+  if (b.joinQ?.size) for (const uid of [...b.joinQ]) { b.joinQ.delete(uid); const q = playerObj(uid); if (q && q.inBattle === b.id) { q.inBattle = null; await join(q, b.id).catch(e => console.error("[harc] beszállás:", e)); } }
 }
 async function partyAct(b, f, who, events) {
   const a = f.pending;
@@ -526,7 +544,8 @@ function aoe(b, e, who, events, { pow, el, status, fx }) {
   }
 }
 /* Mire készül a szörny ebben a körben (a harci képernyőn a feje fölött): különleges támadás vagy sima ütés */
-const SPECIAL_NAME = { mocsarkiraly: "🌊 Mocsárhullám", sporaanya: "🍄 Spórafelhő", liderckiraly: "🔥 Lángeső", csontlovag: "⚔️ Halálos csapás",
+const SPECIAL_NAME = { gombakiraly: "🍄 Spórafelhő", langur: "🔥 Lángeső", csonthadur: "⚔️ Halálos csapás", demonkuklopsz: "🌋 Pokoli dobbantás",
+  mocsarkiraly: "🌊 Mocsárhullám", sporaanya: "🍄 Spórafelhő", liderckiraly: "🔥 Lángeső", csontlovag: "⚔️ Halálos csapás",
   csontkiraly: "⚔️ Halálos csapás", kisertetur: "👻 Jajveszékelés", pokolkuklopsz: "🌋 Földrengés", osbeka: "☠️ Mocsárgőz", viharkiraly: "🌪️ Vihar", arnyakura: "🌑 Árnyhullám" };
 function setIntents(b, round) {
   for (const e of b.enemies) {
@@ -537,6 +556,10 @@ function setIntents(b, round) {
 }
 /* figyelmeztetés egy körrel a nagy támadás előtt (a következő kör sorszámát kapja) */
 const WARNINGS = {
+  gombakiraly: r => r % 3 === 0 && "🍄 A Gombakirály kalapja felfúvódik… a következő körben spórafelhő jön!",
+  langur: r => r % 3 === 0 && "🔥 A Lángúr lángja az égig csap… a következő körben lángeső hull az egész csapatra!",
+  csonthadur: r => r % 4 === 0 && "⚔️ A Csonthadúr felemeli a pallosát… a következő körben halálos csapás jön!",
+  demonkuklopsz: r => r % 3 === 0 && "🌋 A Démon-küklopsz felemeli a lábát… a következő körben pokoli dobbantás jön!",
   mocsarkiraly: r => r % 3 === 0 && "🌊 A Mocsárkirály vizet gyűjt… a következő körben az egész csapatot elönti! Védekezzetek!",
   sporaanya: r => r % 3 === 0 && "🍄 A Spóraanya felfúvódik… a következő körben mérgező spórafelhő jön!",
   liderckiraly: r => r % 3 === 0 && "🔥 A Lidérckirály lángja feltámad… a következő körben lángeső hull az egész csapatra!",
@@ -653,6 +676,10 @@ const ABILITIES = {
 };
 /* az új szörnyek a meglévő képességeket is használják (12-05) */
 Object.assign(ABILITIES, {
+  gombakiraly: (...a) => ABILITIES.sporaanya(...a),
+  langur: (...a) => ABILITIES.liderckiraly(...a),
+  csonthadur: (...a) => ABILITIES.csontlovag(...a),
+  demonkuklopsz: aoeEvery(3, "🌋 Pokoli dobbantás! A Démon-küklopsz megrengeti a barlangot!", "arnyek", { id: "sebezheto", turns: 2, chance: 0.3 }, 0.85),
   denevervezer: (...a) => ABILITIES.verszivo(...a),
   kigyoanya: (...a) => ABILITIES.kiralykigyo(...a),
   kisertetur: AOE2.kisertetur,
@@ -663,6 +690,7 @@ Object.assign(ABILITIES, {
   arnyakura: AOE2.arnyakura,
 });
 Object.assign(PASSIVES, {
+  csonthadur: summonAt("csontvaz", "Csontváz", [0.4], 0.8),
   denevervezer: summonAt("denever", "Denevér", [0.5], 0.9),
   kigyoanya: summonAt("kigyo", "Kígyó", [0.5], 0.9),
   csontkiraly: summonAt("csontvaz", "Csontváz", [0.67, 0.34], 0.9),
@@ -707,7 +735,8 @@ async function finish(b, result, events) {
     const winners = members.filter(f => !f.fled && !f.comp);
     const each = { xp: Math.round(xp / Math.sqrt(winners.length)), gold: Math.ceil(gold / winners.length) };
     for (const f of winners) rewards[f.uid] = { xp: each.xp, gold: each.gold, items: [] };
-    for (const e of b.enemies) for (const [it, ch] of Object.entries(ENEMIES[e.kind].drops || {})) if (Math.random() < ch) rewards[pick(winners).uid].items.push(it);
+    const lk = winners.filter(w => w.luck);   // Szerencsefőzet: dupla esély, és a szerencsésé lesz
+    for (const e of b.enemies) for (const [it, ch] of Object.entries(ENEMIES[e.kind].drops || {})) if (Math.random() < (lk.length ? Math.min(0.95, ch * 2) : ch)) rewards[pick(lk.length ? lk : winners).uid].items.push(it);
     // a Mélykazamata mélyén (4. szinttől) Erősítőkő is akadhat
     const depth = +(/^melyseg(\d+)$/.exec(b.map)?.[1] || 0);
     if (depth >= 4 && winners.length && Math.random() < 0.12 + 0.03 * (depth - 4)) rewards[pick(winners).uid].items.push("erositoko");

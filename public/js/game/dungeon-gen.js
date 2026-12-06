@@ -20,8 +20,13 @@ const POOLS = [
   [["kuklopsz", "kuklopsz"], ["csontvaz", "csontvaz", "kisertet"], ["kuklopsz", "lang", "lang"]],
   [["kuklopsz", "kuklopsz", "kisertet"], ["csontvaz", "csontvaz", "csontvaz"], ["kuklopsz", "kisertet", "kisertet"]],
 ];
-const BOSSES = { 2: ["oriasslime", "slime", "slime"], 4: ["oriasbeka", "kigyo"], 6: ["tengu", "denever", "denever"], 8: ["oriasszellem", "kisertet", "kisertet"] };
-const GUARDS = { 1: ["slime", "gomba", "slime"], 3: ["lang", "kisertet", "lang"], 5: ["kuklopsz", "csontvaz"], 7: ["kuklopsz", "kuklopsz", "kisertet"] };   // ahol nincs főellenség: erős őrcsapat
+/* 12-06: minden szinten főellenség (2×2 mezős), a terme közepe felé, a lépcső-fülke előtt; aki belép a termébe, arra rátámad */
+const BOSSES = { 1: ["gombakiraly", "gomba", "slime"], 2: ["oriasslime", "slime", "slime"], 3: ["langur", "lang", "kisertet"], 4: ["oriasbeka", "kigyo"],
+  5: ["csonthadur", "csontvaz", "kisertet"], 6: ["tengu", "denever", "denever"], 7: ["demonkuklopsz", "kuklopsz", "kisertet"], 8: ["oriasszellem", "kisertet", "kisertet"] };
+/* 12-06: a szintek ereje. A 2. szintre átlagosan 10. szint körül érnek le a kalandozók (harcnapló), addigra a régi szörnyek
+   alig sebeztek (harconként 3–15 életerő). Mostantól: rec = ajánlott szint, hp/atk = szorzó a régi értékekre; a jutalom is nagyobb. */
+const FLOOR_REC = { 2: 10, 3: 11, 4: 13, 5: 14, 6: 16, 7: 17, 8: 19 };
+export const floorPower = n => n <= 1 ? { rec: 0, hpF: 1, atkF: 1, rewardF: 1 } : { rec: FLOOR_REC[n] || 10, hpF: 1.4, atkF: 1.4, rewardF: 1.5 };
 export const NODES = {
   o: { name: "Vasérc-ér",    item: "vaserc", skill: "smith" },
   r: { name: "Rézérc-ér",    item: "rezerc", skill: "smith" },
@@ -103,14 +108,15 @@ export function genFloor(n) {
 
   const occupied = new Set([`${up}`, `${down}`]);
   const free = (x, y) => (grid[y]?.[x] === "." || grid[y]?.[x] === ",") && !occupied.has(`${x},${y}`);
-  const mobs = [], pool = POOLS[n], scale = 1 + 0.22 * (n - 1);
+  const mobs = [], pool = POOLS[n], scale = 1 + 0.22 * (n - 1), fp = floorPower(n);
+  const pw = n <= 1 ? {} : { rec: fp.rec, hpF: fp.hpF, atkF: fp.atkF, rewardF: fp.rewardF };
   // folyosó-őrök: minden legalább 5 hosszú folyosó közepén áll egy csapat — elállja az utat
   for (const cells of corridors) {
     if (cells.length < 5) continue;
     const [x, y] = cells[cells.length >> 1];
     if (!free(x, y)) continue;
     const pack = pool[ri(0, pool.length - 1)];
-    mobs.push({ id: `m${n}_${mobs.length}`, kind: pack[0], x, y, pack, scale, block: true, respawn: 600 });
+    mobs.push({ id: `m${n}_${mobs.length}`, kind: pack[0], x, y, pack, scale, block: true, respawn: 600, ...pw });
     occupied.add(`${x},${y}`);
   }
   // termekben is akad szörny (ezeket ki lehet kerülni)
@@ -119,13 +125,14 @@ export function genFloor(n) {
       const x = ri(o.x + 1, o.x + o.w - 2), y = ri(o.y + 1, o.y + o.h - 2);
       if (!free(x, y)) continue;
       const pack = pool[ri(0, pool.length - 1)];
-      mobs.push({ id: `m${n}_${mobs.length}`, kind: pack[0], x, y, pack, scale, respawn: 300 }); occupied.add(`${x},${y}`); break;
+      mobs.push({ id: `m${n}_${mobs.length}`, kind: pack[0], x, y, pack, scale, respawn: 300, ...pw }); occupied.add(`${x},${y}`); break;
     }
   }
-  // a lépcső-fülke bejáratát a főellenség (vagy egy erős őrcsapat) állja el
-  const bossPack = BOSSES[n] || GUARDS[n];
-  mobs.push({ id: `m${n}_boss`, kind: bossPack[0], x: alcove[0], y: alcove[1], pack: bossPack, boss: !!BOSSES[n], block: true, respawn: BOSSES[n] ? 900 : 600, scale: BOSSES[n] ? 1 : scale + 0.2 });
-  occupied.add(`${alcove}`);
+  // a lépcső-fülke előtt a főellenség áll (2×2 mező: x..x+1, y..y+1), a terembe lépőre rátámad
+  const bossPack = BOSSES[n], bx = boss.x + boss.w - 2, by = boss.cy - 1;
+  mobs.push({ id: `m${n}_boss`, kind: bossPack[0], x: bx, y: by, pack: bossPack, boss: true, big: true, block: true, respawn: 900, scale: 1, escortScale: scale,   // a kísérők a szint erején
+              room: { x: boss.x, y: boss.y, w: boss.w, h: boss.h }, ...pw, ...(n > 1 ? { rec: fp.rec + 2 } : {}) });
+  for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) occupied.add(`${bx + dx},${by + dy}`);
   // gyűjtőhelyek: falhoz simuló teremmezőkön
   const nodes = [], np = NODE_POOL(n);
   for (let t = 0; t < 16000 && nodes.length < 130 + n * 6; t++) {

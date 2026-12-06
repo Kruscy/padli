@@ -1,12 +1,12 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL } from "./craft-data.js?v=20261208a";
-import { runStages } from "./minigames.js?v=20261208a";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208a";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208a";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208a";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208a";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes } from "./craft-data.js?v=20261208b";
+import { runStages } from "./minigames.js?v=20261208b";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208b";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208b";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208b";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208b";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -98,6 +98,7 @@ export function itemInfo(id) {
     out.push(it.buff.kind === "combat" ? `⚔️ Harci erősítés ${BUFF_MINUTES} percig: +${it.buff.pct}% támadás és védelem (★★ ${b2.pct}%, ★★★ ${b3.pct}%).`
       : `🎓 Szakmai erősítés ${BUFF_MINUTES} percig: +${it.buff.pct}% tapasztalat minden szakmában${it.buff.pts ? `, és +${it.buff.pts} pont minden mini-játékra (jobb csillag)` : ""} (★★ ${b2.pct}%, ★★★ ${b3.pct}%).`); }
   if (hasQ(id) && !RECIPES[id]) out.push("⭐ Csillagos alapanyag: ami belőle készül, legfeljebb ilyen csillagos lehet. Gyűjtésnél a szinttel és a jó mini-játékkal nő a jobb csillag esélye.");
+  if (it.luck) out.push(`🍀 Megiszod, és ${luckMinutes(1)} percig (csillagonként +15 perc) szerencsés vagy: a harcokban kétszer akkora eséllyel esik zsákmány (és hozzád kerül), +10% kritikus találat; gyűjtésnél, aratásnál jobb csillagú alapanyagot találsz; készítéskor bármilyen szinten 5% esély, hogy egy csillaggal jobb sikerül.`);
   if (it.energy) out.push(`⚡ +${it.energy} energia Gyuri gazda tanyáján a munkákhoz (nem mana!)${id === "gazdaero" ? " — a kalandozók felesleges erejéből főzik" : ""}.`);
   const toolFor = [...new Set(Object.entries(WORKS).filter(([, w]) => w.tool === id && !w.need).map(([k, w]) => ITEMS[w.item || k].name))];
   const needFor = [...new Set(Object.entries(WORKS).filter(([, w]) => w.tool === id && w.need).map(([k, w]) => ITEMS[w.item || k].name))];
@@ -153,9 +154,10 @@ export function buffLine() {
   const b = S?.buffs || {}, o = [];
   if (b.combat) o.push(`⚔️ <b>+${b.combat.pct}%</b> támadás és védelem (${esc(ITEMS[b.combat.item]?.name || "lakoma")}, még ${minsLeft(b.combat.until)} perc)`);
   if (b.life) o.push(`🎓 <b>+${b.life.pct}%</b> szakmai tapasztalat${b.life.pts ? `, +${b.life.pts} pont a mini-játékokra` : ""} (${esc(ITEMS[b.life.item]?.name || "lakoma")}, még ${minsLeft(b.life.until)} perc)`);
+  if (b.luck) o.push(`🍀 <b>Szerencse</b>: dupla zsákmány, +10% kritikus, jobb csillagú gyűjtés, 5% esély jobb csillagra készítéskor (még ${minsLeft(b.luck.until)} perc)`);
   return o.length ? `<p class="gbuffs">${o.join("<br>")}</p>` : "";
 }
-const usable = id => { const b = BATTLE_ITEMS[id]; return !!ITEMS[id]?.energy || (!!b && !ITEMS[id]?.food && !!(b.heal || b.mana)); };
+const usable = id => { const b = BATTLE_ITEMS[id]; return !!ITEMS[id]?.energy || !!ITEMS[id]?.luck || (!!b && !ITEMS[id]?.food && !!(b.heal || b.mana)); };
 export async function openBag(sel = null) {
   await loadState();
   if (!S) return toast("A táska még nem elérhető.", true);
@@ -278,7 +280,7 @@ export async function openShop(shopId) {
 
 /* ── Készítés ── */
 let craftMinQ = 0;   // 0 = a legjobb elérhető alapanyagból
-export async function openCraft(station) {
+export async function openCraft(station, field = false) {   // field: a kazamata pihenőhelyén (ott nincs kicsi segéd)
   await loadState(); if (!S) return;
   const skill = Object.keys(SKILLS).find(k => SKILLS[k].station === station) || "smith", L = S.skills?.[skill]?.lvl || 1;
   const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === station).sort((a, b) => RECIPES[a].lvl - RECIPES[b].lvl);
@@ -293,9 +295,9 @@ export async function openCraft(station) {
     const ins = Object.entries(r.in).map(([it, n]) => { const h = have(it, hasQ(it) ? mq : 0); return `<span class="${h >= n ? "" : "miss"}">${icon(it, 20)}${h}/${n}</span>`; }).join(" ");
     return `<div class="grow ${locked ? "locked" : ""}">${icon(id)}<div class="gname">${esc(r.title || ITEMS[id].name)}${r.out > 1 ? ` ×${r.out}` : ""}${best ? ` <small style="display:inline">· legfeljebb ${stars(mq <= best ? mq : best)}</small>` : ""}
       <small>${ins}</small><small class="gstages">${r.stages.map(s => STAGE_NAMES[s]).join(" → ")}</small></div>
-      ${locked ? `<span class="gprice">🔒 ${r.lvl}. szint</span>` : `<button type="button" data-craft="${id}" ${ok ? "" : "disabled"}>Elkészítem</button><button type="button" class="gsec" data-helper="${id}" title="A kicsi segéd elkészíti helyetted (dupla anyagból)">🧒 Segéd</button>`}</div>`;
+      ${locked ? `<span class="gprice">🔒 ${r.lvl}. szint</span>` : `<button type="button" data-craft="${id}" ${ok ? "" : "disabled"}>Elkészítem</button>${field ? "" : `<button type="button" class="gsec" data-helper="${id}" title="A kicsi segéd elkészíti helyetted (dupla anyagból)">🧒 Segéd</button>`}`}</div>`;
   }).join("");
-  body.querySelector(".gqsel").addEventListener("click", e => { const b = e.target.closest("button[data-mq]"); if (b) { craftMinQ = +b.dataset.mq; openCraft(station); } });
+  body.querySelector(".gqsel").addEventListener("click", e => { const b = e.target.closest("button[data-mq]"); if (b) { craftMinQ = +b.dataset.mq; openCraft(station, field); } });
   const running = (S.jobs || []).find(j => j.status === "run");
   if (running) {
     const st = document.createElement("div");
@@ -323,12 +325,12 @@ export async function openCraft(station) {
       const again = document.createElement("div"); again.className = "gbtns";
       again.innerHTML = `<button type="button" id="gAgain">Még egyet</button><button type="button" id="gBack">Receptek</button>`;
       $("gpBody").appendChild(again);
-      $("gAgain").onclick = () => openCraftOne(station, id);
-      $("gBack").onclick = () => openCraft(station);
+      $("gAgain").onclick = () => openCraftOne(station, id, field);
+      $("gBack").onclick = () => openCraft(station, field);
     } catch (err) {
       busy = false; $("gpClose").hidden = false;
       toast(err.message, true);
-      openCraft(station);
+      openCraft(station, field);
     }
   });
 }
@@ -379,8 +381,8 @@ async function openHelperJob(station, id) {
     try { const j = await api("jobs/cancel", { id: +b.dataset.jcancel }); toast(j.msg); openHelperJob(station, id); } catch (er) { toast(er.message, true); }
   });
 }
-function openCraftOne(station, id) {   // „Még egyet”: rögtön indul ugyanaz
-  openCraft(station).then(() => $("gpBody").querySelector(`button[data-craft="${id}"]`)?.click());
+function openCraftOne(station, id, field = false) {   // „Még egyet”: rögtön indul ugyanaz
+  openCraft(station, field).then(() => $("gpBody").querySelector(`button[data-craft="${id}"]`)?.click());
 }
 
 /* ── Céhes megbízások ── */
@@ -1204,12 +1206,12 @@ export async function openSpecial() {
 
 /* ── Pihenőhely a kazamatában: tábortűz (pihenés, főzés) és üst (bájitalfőzés) ── */
 function openRest(kind) {
-  if (kind === "alch") return openCraft("bajitalbolt");
+  if (kind === "alch") return openCraft("bajitalbolt", true);
   const body = panel("🔥 Tábortűz", `<p class="gmuted">Eldugott pihenőhely. A tűz mellett kipihenheted magad (a társaid is), és nyárson-bográcsban főzhetsz.</p>
     <div class="gbtns"><button type="button" data-r="rest">😴 Pihenek (teljes gyógyulás)</button><button type="button" data-r="cook">🍳 Főzök</button></div>`);
   body.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.r === "cook") return openCraft("konyha");
+    if (b.dataset.r === "cook") return openCraft("konyha", true);
     try { toast((await api("rest")).msg); closePanel(); } catch (er) { toast(er.message, true); }
   };
 }
@@ -1303,7 +1305,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208a").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208a").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261208b").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261208b").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });

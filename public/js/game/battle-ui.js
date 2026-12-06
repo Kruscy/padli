@@ -1,9 +1,9 @@
 /* ── Townia harcképernyő (a szerver vezeti a harcot: server/lib/battle.js) ──
    Felül az ellenségek, alul a csapat; minden körben választasz (csapás időzítve / képesség / tárgy / védekezés / menekülés),
    aztán a szerver eseményeit sorban lejátsszuk (effekt, felugró szám, csíkok). */
-import { ITEMS } from "./craft-data.js?v=20261208a";
-import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261208a";
-import { toast, gameState, loadState } from "./ui.js?v=20261208a";
+import { ITEMS } from "./craft-data.js?v=20261208b";
+import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261208b";
+import { toast, gameState, loadState } from "./ui.js?v=20261208b";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -78,7 +78,7 @@ function drawFoes() {
     for (const c of document.querySelectorAll("#btEnemies canvas")) {
       const e = ENEMIES[c.dataset.kind], g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 96, 96);
       if (e.boss) { const im = await loadImg(`${A}mobs/${e.boss.file}`); if (im) { const fr = Math.floor(now / 160) % e.boss.frames; g.drawImage(im, fr * e.boss.size, 0, e.boss.size, e.boss.size, 0, 0, 96, 96); } }
-      else { const im = await loadImg(`${A}mobs/${e.sheet}`); if (im) { const fr = Math.floor(now / 220) % 4; g.drawImage(im, 0, fr * 16, 16, 16, 8, 8, 80, 80); } }
+      else { const im = await loadImg(`${A}mobs/${e.sheet}`); if (im) { const fr = Math.floor(now / 220) % 4; g.filter = e.tint || "none"; e.bigSprite ? g.drawImage(im, 0, fr * 16, 16, 16, 0, 0, 96, 96) : g.drawImage(im, 0, fr * 16, 16, 16, 8, 8, 80, 80); g.filter = "none"; } }
     }
     foeAnim = requestAnimationFrame(tick);
   };

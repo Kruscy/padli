@@ -59,7 +59,7 @@ export const ITEMS = {
   manaelixir:     { name: "Manaelixír",       icon: "pot-water.png", filter: "hue-rotate(90deg) saturate(3.2) brightness(1.1)", value: 420 },
   erosito:      { name: "Erősítő főzet",        icon: "pot-life.png", filter: "hue-rotate(100deg)", value: 32 },
   tisztanlatas: { name: "Tisztánlátás főzete",  icon: "pot-water.png", filter: "hue-rotate(200deg) saturate(2)", value: 45 },
-  szerencse:    { name: "Szerencsefőzet",       icon: "pot-milk.png", filter: "sepia(1) saturate(6) hue-rotate(30deg)", value: 70 },
+  szerencse:    { name: "Szerencsefőzet",       icon: "pot-milk.png", filter: "sepia(1) saturate(6) hue-rotate(30deg)", value: 70, luck: 60 },   // 12-06: egy óra szerencse (lásd LUCK)
   // ── konyha: alapanyagok (Piac)
   liszt:      { name: "Liszt",      icon: "flour.png", filter: "saturate(0) brightness(1.5)", value: 2 },
   tojas:      { name: "Tojás",      icon: "egg.png", filter: "brightness(1.2) saturate(.3)", value: 2 },
@@ -490,6 +490,10 @@ export function gatherQ(L, rnd = Math.random()) {
 /* a tanyai mini-játékoknál a pontszám adja (85+ ★★★, 60+ ★★) */
 export const workQ = score => score >= 85 ? 3 : score >= 60 ? 2 : 1;
 export const LUCKY_LVL = 8, LUCKY_CHANCE = 0.01;
+/* 12-06: Szerencsefőzet — egy óráig (csillagonként +15 perc): kétszer annyi zsákmány a harcokból, +10% kritikus esély,
+   jobb csillagú gyűjtés/aratás, és készítéskor bármilyen szinten 5% esély, hogy egy csillaggal jobb sikerül */
+export const LUCK = { drop: 2, crit: 0.10, gatherLvl: 5, craftChance: 0.05 };
+export const luckMinutes = q => (ITEMS.szerencse.luck || 60) + 15 * Math.max(0, (q || 1) - 1);
 /* boltban a jobb csillagos darab drágább */
 export const qPriceMult = q => q > 1 ? 1 + 0.35 * (q - 1) : 1;
 export const buyPriceQ = (shopId, item, q) => Math.max(1, Math.round(buyPrice(shopId, item) * qPriceMult(q)));

@@ -25,7 +25,7 @@ import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPr
   STOCKED, WORKSHOPS, GATHERED, shopItems, STOCK_BASE, STOCK_LOW, STOCK_WANT, commissionFee, guildPay, commissionNeed,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor, WORKS, workYield, energyMax, ENERGY_PER_MIN, ENERGY_GIVE,
-  DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, hasQ, gatherQ, workQ, LUCKY_LVL, LUCKY_CHANCE, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES } from "../../public/js/game/craft-data.js";
+  DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, hasQ, gatherQ, workQ, LUCKY_LVL, LUCKY_CHANCE, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCK, luckMinutes } from "../../public/js/game/craft-data.js";
 
 const router = express.Router();
 const START_KIT = { vaserc: 4, szen: 2, fa: 1, kamilla: 3, forrasviz: 1, uvegcse: 1 };
@@ -138,6 +138,7 @@ export function activeBuffs(pl) {
   return out;
 }
 const lifeBuff = pl => activeBuffs(pl).life || null;
+const lucky = pl => !!activeBuffs(pl).luck;   // Szerencsefőzet
 const lvl = (pl, skill) => levelOf(pl[XPCOL[skill]] || 0);
 
 /* Megbízások pótlása: lejárt ajánlatok törlése, és ha kevés van, újak a szinthez illően */
@@ -413,7 +414,7 @@ router.post("/work/finish", handle((req, uid) => {
   const score0 = Math.max(0, Math.min(100, Math.round(Number(req.body.score) || 0)));
   return tx(uid, async (c, pl) => {
     const lb = lifeBuff(pl), score = Math.min(100, score0 + (lb?.pts || 0));
-    const item = j.item, n = workYield(j.L, score, j.tool) * (j.mult || 1), wq = workQ(score);
+    const item = j.item, n = workYield(j.L, score, j.tool) * (j.mult || 1), wq = lucky(pl) ? Math.min(3, workQ(score) + (Math.random() < 0.5 ? 1 : 0)) : workQ(score);
     if (n > 0) await addItem(c, uid, item, wq, n);
     // kőfejtő: kis eséllyel Erősítőkő (a jó ütés növeli)
     const gem = j.gem && n > 0 && crypto.randomInt(1000) < 30 + score / 2 * 1;
@@ -444,7 +445,7 @@ router.post("/gather", handle((req, uid) => {
                              ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
                              WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, spot, GATHER_COOLDOWN_MIN]);
     if (!r.rowCount) throw err(400, "Ezt nemrég szedted le, még nem nőtt újra.");
-    const n = 1 + crypto.randomInt(2), gq = gatherQ(lvl(pl, "alch"));
+    const n = 1 + crypto.randomInt(2), gq = gatherQ(lvl(pl, "alch") + (lucky(pl) ? LUCK.gatherLvl : 0));
     await addItem(c, uid, item, gq, n);
     return { ...(await state(c, pl)), msg: `+${n} ${ITEMS[item].name} ${"★".repeat(gq)}` };
   });
@@ -464,7 +465,7 @@ function gatherDeep(uid, w, x, y) {
     const L = lvl(pl, def.skill);
     let item = def.item, n = 1 + Math.floor(L / 3) + crypto.randomInt(2);
     if (def.rare) { if (crypto.randomInt(100) < 25 + L * 2) n = 1; else { item = "csalan"; n = 1 + crypto.randomInt(2); } }
-    const gq = gatherQ(L);
+    const gq = gatherQ(L + (lucky(pl) ? LUCK.gatherLvl : 0));
     await addItem(c, uid, item, gq, n);
     const xpCol = XPCOL[def.skill];
     await c.query(`UPDATE game_players SET ${xpCol} = ${xpCol} + 1 WHERE user_id = $1`, [uid]);   // egy kis szakmai tapasztalat is
@@ -891,9 +892,10 @@ router.post("/craft/finish", handle((req, uid) => {
     const raw = qualityOf(lb?.pts ? scores.map(v => Math.min(100, v + lb.pts)) : scores);
     const cap = await takeInputs(c, uid, r, 1, job.minq || 0);
     const skill = skillOf(job.recipe), col = XPCOL[skill];
-    let q = Math.min(raw, cap), lucky = false;
+    let q = Math.min(raw, cap), isLucky = false;
     // 12-06: magas szinten 1% eséllyel egy csillaggal jobb sikerül (★★★ fölé is: ★★★+1)
-    if (q && lvl(pl, skill) >= LUCKY_LVL && Math.random() < LUCKY_CHANCE) { q = Math.min(4, q + 1); lucky = true; }
+    const lc = lucky(pl) ? LUCK.craftChance : lvl(pl, skill) >= LUCKY_LVL ? LUCKY_CHANCE : 0;
+    if (q && Math.random() < lc) { q = Math.min(4, q + 1); isLucky = true; }
     const fed = pl.fed_until && new Date(pl.fed_until) > new Date();
     const xp = q ? Math.round(r.xp * (0.7 + 0.2 * Math.min(3, q)) * (fed ? 1.2 : 1) * (lb ? 1 + lb.pct / 100 : 1)) : 1;
     const avgNow = scores.reduce((a, b) => a + b, 0) / scores.length;
@@ -903,7 +905,7 @@ router.post("/craft/finish", handle((req, uid) => {
     pl[col] += xp; pl.skill_avg = { ...(pl.skill_avg || {}), [skill]: ema };
     if (q) await addItem(c, uid, job.recipe, q, r.out);
     const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
-    return { ...(await state(c, pl)), result: { item: job.recipe, q, qty: q ? r.out : 0, xp, avg, cap, capped: raw > cap && !lucky, lucky } };
+    return { ...(await state(c, pl)), result: { item: job.recipe, q, qty: q ? r.out : 0, xp, avg, cap, capped: raw > cap && !isLucky, lucky: isLucky } };
   });
 }));
 
@@ -1632,6 +1634,15 @@ router.post("/use", handle((req, uid) => {
     await setEnergy(c, pl, v);
     return { ...(await state(c, pl)), msg: `${ITEMS[item].name}: ⚡ +${v - e.now} energia (${v}/${e.max})` };
   });
+  if (ITEMS[item]?.luck) return tx(uid, async (c, pl) => {
+    const { rows: [r] } = await c.query(`SELECT q FROM game_items WHERE user_id = $1 AND item = $2 AND qty > 0 ORDER BY q DESC LIMIT 1`, [uid, item]);
+    if (!r) throw err(400, "Nincs nálad ilyen.");
+    await takeItem(c, uid, item, 1, r.q);
+    const mins = luckMinutes(r.q), val = { until: new Date(Date.now() + mins * 60e3), item, q: r.q };
+    const { rows: [u] } = await c.query(`UPDATE game_players SET buffs = COALESCE(buffs, '{}'::jsonb) || jsonb_build_object('luck', $2::jsonb) WHERE user_id = $1 RETURNING buffs`, [uid, JSON.stringify(val)]);
+    pl.buffs = u.buffs;
+    return { ...(await state(c, pl)), msg: `🍀 Szerencsés vagy ${mins} percig: kétszer annyi zsákmány, +10% kritikus találat, jobb csillagú gyűjtés, és 5% eséllyel egy csillaggal jobb, amit készítesz!` };
+  });
   if (!bi || ITEMS[item]?.food) throw err(400, "Ezt nem lehet így használni.");
   if (!bi.heal && !bi.mana) throw err(400, "Ez a főzet csak harc közben hat (a harci menü „Tárgy” gombjával).");
   if (playerObj(uid)?.inBattle) throw err(400, "Harc közben a harci menüből használd.");
@@ -1731,7 +1742,7 @@ const farmLive = f => f && new Date(f.rented_until) > new Date();
 /* egy érett ágyás learatása t időpontban; ha újravetés kell, és van rá pénz, rögtön újravet (t-től nő) */
 async function harvestBed(c, pl, f, b, t, gear, auto) {
   const L = levelOf(pl.farm_xp || 0), n = cropYield(b.crop, L, gear.hoe), xp = Math.max(1, Math.round((2 + CROPS[b.crop].grow / 5) * (auto ? 0.5 : 1)));
-  await addItem(c, pl.user_id, b.crop, gatherQ(L + (gear.hoe ? 2 : 0)), n);
+  await addItem(c, pl.user_id, b.crop, gatherQ(L + (gear.hoe ? 2 : 0) + (lucky(pl) ? LUCK.gatherLvl : 0)), n);
   await c.query(`UPDATE game_players SET farm_xp = farm_xp + $2 WHERE user_id = $1`, [pl.user_id, xp]);
   pl.farm_xp = (pl.farm_xp || 0) + xp;
   const seed = CROPS[b.crop].seed;
@@ -1951,7 +1962,7 @@ async function jobTick(c, pl) {
 router.post("/jobs/add", handle((req, uid) => {
   const recipe = String(req.body.recipe || ""), r = RECIPES[recipe];
   if (!r) throw err(400, "Ismeretlen recept.");
-  atStation(uid, r.station);
+  if (atStation(uid, r.station).map.startsWith("melyseg")) throw err(400, "A kicsi segéd nem jön le a kazamatába — itt magadnak kell elkészítened.");
   const dest = req.body.dest === "sell" ? "sell" : "bag";
   let start = req.body.start ? new Date(req.body.start) : new Date();
   if (isNaN(start)) throw err(400, "Hibás kezdési idő.");
