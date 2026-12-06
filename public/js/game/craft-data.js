@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261209a";
-export * from "./gear-data.js?v=20261209a";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261209b";
+export * from "./gear-data.js?v=20261209b";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -606,6 +606,29 @@ export const luckMinutes = q => (ITEMS.szerencse.luck || 60) + 15 * Math.max(0, 
 export const qPriceMult = q => q > 1 ? 1 + 0.35 * (q - 1) : 1;
 export const buyPriceQ = (shopId, item, q) => Math.max(1, Math.round(buyPrice(shopId, item) * qPriceMult(q)));
 /* a recepthez melyik csillagig van elég anyag: have(item, minQ) → darab */
+/* 12-06 (c): célcsillag a készítésnél — a célcsillagú (vagy jobb) alapanyagból annyi kell, amennyit a recept ír, a gyengébből csillagonként
+   háromszor annyi (★★ helyett 3 db ★, ★★★ helyett 3 db ★★ vagy 9 db ★). byQ: { csillag: darab }. Visszaad: [[csillag, darab], …] vagy null. */
+export const STAR_RATE = 3;
+export function starPlan(n, byQ, T) {
+  let left = n; const take = [];
+  for (const q of Object.keys(byQ).map(Number).filter(q => q >= T && byQ[q] > 0).sort((a, b) => b - a)) {
+    const k = Math.min(left, byQ[q]); if (k) { take.push([q, k]); left -= k; } if (!left) break;
+  }
+  for (let q = T - 1; q >= 1 && left > 0; q--) {
+    const cost = STAR_RATE ** (T - q), u = Math.min(left, Math.floor((byQ[q] || 0) / cost));
+    if (u) { take.push([q, u * cost]); left -= u; }
+  }
+  return left > 0 ? null : take;
+}
+/* ennyi „egység” van belőle a célcsillagra átszámolva */
+export const starUnits = (byQ, T) => Object.entries(byQ).reduce((a, [q, k]) => a + (+q >= T ? k : Math.floor(k / STAR_RATE ** (T - q))), 0);
+const sumQ = byQ => Object.values(byQ).reduce((a, b) => a + b, 0);
+/* legfeljebb hány csillagos készülhet (byQFn(item) → { csillag: darab }) */
+export function maxTargetQ(recipe, byQFn, mult = 1) {
+  const r = RECIPES[recipe]; if (!r) return 0;
+  for (let T = 3; T >= 1; T--) if (Object.entries(r.in).every(([it, n]) => hasQ(it) ? !!starPlan(n * mult, byQFn(it), T) : sumQ(byQFn(it)) >= n * mult)) return T;
+  return 0;
+}
 export function bestInputQ(recipe, haveFn, mult = 1) {
   const r = RECIPES[recipe]; if (!r) return 0;
   for (let q = 3; q >= 1; q--) if (Object.entries(r.in).every(([it, n]) => haveFn(it, hasQ(it) ? q : 0) >= n * mult)) return q;

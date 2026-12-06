@@ -1,9 +1,9 @@
 /* ── PadliQuest Wiki (12-06): minden tárgy és recept — hol készül, miből, hol szerezhető, mihez kell, receptfa ──
    Belépés nélkül is olvasható; a játék saját adatfájljaiból dolgozik (craft-data.js, combat-data.js, dungeon-gen.js). */
 import { ITEMS, RECIPES, SHOPS, SKILLS, GEAR, TIERS, PIECE_NAMES, CLASS_HU, gearStats, STAT_NAMES, TOOL_KINDS, TOOL_FX, STATION_TOOL, MATERIAL_SOURCE, DUNGEON_DROPS,
-  CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261208z";
-import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261208z";
-import { NODES } from "./game/dungeon-gen.js?v=20261208z";
+  CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261209b";
+import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261209b";
+import { NODES } from "./game/dungeon-gen.js?v=20261209b";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -62,7 +62,7 @@ function uses(id) {
   if (it.energy) out.push(`⚡ +${it.energy} energia a tanyai munkákhoz.`);
   if (it.luck) out.push("🍀 Egy óráig szerencse: dupla zsákmány, +10% kritikus, jobb csillagú gyűjtés.");
   if (it.recall) out.push("📜 A kazamatából egy pillanat alatt a bejárathoz visz.");
-  if (hasQ(id)) out.push("⭐ Csillagos: ami belőle készül, legfeljebb ilyen csillagos lehet. 3 db ★ → 1 db ★★ javítható (felszerelésből 2 db).");
+  if (hasQ(id)) out.push("⭐ Csillagos alapanyag: jobb csillagú tárgyhoz a gyengébb csillagúból több kell — csillagonként háromszor annyi (★★★-hoz 2 helyett 6 db ★★ vagy 18 db ★).");
   out.push(`💰 Érték: ${moneyText(it.value)}`);
   return out;
 }

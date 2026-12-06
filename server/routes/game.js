@@ -25,7 +25,7 @@ import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPr
   STOCKED, WORKSHOPS, GATHERED, shopItems, STOCK_BASE, STOCK_LOW, STOCK_WANT, commissionFee, guildPay, commissionNeed,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor, WORKS, workYield, energyMax, ENERGY_PER_MIN, ENERGY_GIVE,
-  DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, hasQ, gatherQ, workQ, LUCKY_LVL, LUCKY_CHANCE, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCK, luckMinutes,
+  DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, hasQ, gatherQ, workQ, LUCKY_LVL, LUCKY_CHANCE, buyPriceQ, bestInputQ, starPlan, maxTargetQ, buffOf, BUFF_MINUTES, LUCK, luckMinutes,
   sellFactor, stockCap, WORKER_DAILY, BAKERY_GOODS,
   GEAR, fitsSlot, wearLevel, COMBAT_SLOTS, LIFE_SLOTS, STATION_TOOL, xpFalloff, SNACK_MINUTES, snackOf, SNACK_TEXT, CLASS_HU, TIERS } from "../../public/js/game/craft-data.js";
 import { TUTORIAL, tutorialCheck, goalsOf, goalDef, bump as bumpGoal, rewardText } from "../lib/game-goals.js";
@@ -142,6 +142,25 @@ const goal = (c, pl, kind, n) => bumpGoal(c, pl.user_id, kind, n, { addItem, ITE
 async function freeQty(c, uid, item, q) {
   const { rows: [r] } = await c.query(`SELECT qty FROM game_items WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q]);
   return Math.max(0, (r?.qty || 0) - (GEAR[item] ? reservedCount(await equipOf(c, uid), item, q) : 0));
+}
+/* 12-06 (c): tárgyanként csillag szerinti darabszám (a felszerelt darab nélkül) */
+async function byQOf(c, uid, items) {
+  const { rows } = await c.query(`SELECT item, q, qty FROM game_items WHERE user_id = $1 AND item = ANY($2) AND qty > 0`, [uid, items]);
+  const eq = items.some(it => GEAR[it]) ? await equipOf(c, uid) : null, out = Object.fromEntries(items.map(it => [it, {}]));
+  for (const r of rows) { const k = r.qty - (eq && GEAR[r.item] ? reservedCount(eq, r.item, r.q) : 0); if (k > 0) out[r.item][r.q] = (out[r.item][r.q] || 0) + k; }
+  return out;
+}
+/* a recept hozzávalóinak elvétele célcsillagra (T): a gyengébb csillagúból többet visz el; visszaadja T-t */
+async function takeInputsStar(c, uid, r, T, mult = 1) {
+  const bq = await byQOf(c, uid, Object.keys(r.in));
+  for (const [it, n] of Object.entries(r.in)) {
+    if (!hasQ(it)) { await takeItem(c, uid, it, n * mult); continue; }
+    const plan = starPlan(n * mult, bq[it], T);
+    if (!plan) throw err(400, `Nincs elég ${ITEMS[it].name} ${"★".repeat(T)} minőséghez (a gyengébb csillagúból háromszor annyi kell).`);
+    for (const [q, k] of plan) await c.query(`UPDATE game_items SET qty = qty - $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, it, q, k]);
+  }
+  await c.query(`DELETE FROM game_items WHERE user_id = $1 AND qty <= 0`, [uid]);
+  return T;
 }
 const countItem = async (c, uid, item, minQ = 0) => (await c.query(`SELECT COALESCE(sum(qty), 0)::int s FROM game_items WHERE user_id = $1 AND item = $2 AND q >= $3`, [uid, item, minQ])).rows[0].s;
 /* 12-06: egyórás étel-erősítések: lásd lib/game-stats.js (activeBuffs) */
@@ -1160,12 +1179,12 @@ router.post("/craft/start", handle((req, uid) => {
       return { token, stages: r.stages, appr: true };
     }
     // 12-06: melyik csillagú alapanyagból (alapból a legjobból, amiből mind megvan)
-    const cnt = {};
-    for (const it of Object.keys(r.in)) for (let q = 0; q <= 3; q++) cnt[`${it}|${q}`] = await countItem(c, uid, it, q);
-    const best = bestInputQ(id, (it, q) => cnt[`${it}|${q}`] || 0);
-    if (!best) { const miss = Object.entries(r.in).find(([it, n]) => cnt[`${it}|0`] < n); throw err(400, `Nincs elég: ${ITEMS[miss?.[0]]?.name || "alapanyag"}`); }
+    // 12-06 (c): célcsillag — a gyengébb csillagú alapanyagból többet kell betenni
+    const bq = await byQOf(c, uid, Object.keys(r.in));
+    const best = maxTargetQ(id, it => bq[it] || {});
+    if (!best) { const miss = Object.entries(r.in).find(([it, n]) => Object.values(bq[it] || {}).reduce((a, b) => a + b, 0) < n); throw err(400, `Nincs elég: ${ITEMS[miss?.[0]]?.name || "alapanyag"}`); }
     const want = parseInt(req.body.minq), minq = want >= 1 && want <= 3 ? want : best;
-    if (minq > best) throw err(400, `${"★".repeat(minq)} alapanyagból nincs elég — legfeljebb ${"★".repeat(best)} megy.`);
+    if (minq > best) throw err(400, `${"★".repeat(minq)} minőséghez nincs elég alapanyag — legfeljebb ${"★".repeat(best)} megy (a gyengébb csillagúból háromszor annyi kell).`);
     for (const [t, v] of crafts) if (v.uid === uid || Date.now() - v.start > 15 * 60e3) crafts.delete(t);
     const token = crypto.randomBytes(12).toString("hex");
     crafts.set(token, { uid, recipe: id, start: Date.now(), minq });
@@ -1200,7 +1219,7 @@ router.post("/craft/finish", handle((req, uid) => {
     // 12-06: szakmai szett + étel + a munkahelyhez illő felszerelt eszköz (kalapács, üst, kés, fűrész, csipesz) pontot ad minden mini-játékra
     const lb = lifeBonus(pl), tf = STATION_TOOL[r.station] ? toolFx(pl, STATION_TOOL[r.station]) : null, bonus = lb.pts + (tf?.pts || 0);
     const raw = qualityOf(bonus ? scores.map(v => Math.min(100, v + bonus)) : scores);
-    const cap = await takeInputs(c, uid, r, 1, job.minq || 0);
+    const cap = await takeInputsStar(c, uid, r, job.minq || 1);
     const skill = skillOf(job.recipe), col = XPCOL[skill];
     let q = Math.min(raw, cap), isLucky = false;
     // 12-06: magas szinten 1% eséllyel egy csillaggal jobb sikerül (★★★ fölé is: ★★★+1)
@@ -1775,20 +1794,6 @@ router.post("/guard/kit", handle((req, uid) => { atGuards(uid); return tx(uid, a
   pl.guard_kit = true; pl.equip = eq;
   return { ...(await state(c, pl)), msg: `🗡️ Az őrök a kezedbe nyomták: ${got.join(" és ")} (★, már rajtad is van). Vigyázz magadra odalent!` };
 }); }));
-/* 12-06: csillagjavítás — 3 db ★ → 1 db ★★, 3 db ★★ → 1 db ★★★ (felszerelésből 2 db is elég); a felvett darab nem számít */
-router.post("/refine", handle((req, uid) => {
-  const item = String(req.body.item || ""), q = parseInt(req.body.q) || 0;
-  if (!ITEMS[item] || !hasQ(item)) throw err(400, "Ennek nincs csillaga.");
-  if (q < 1 || q > 2) throw err(400, "Csak ★-ból ★★-ot, és ★★-ból ★★★-ot lehet javítani.");
-  const need = GEAR[item] ? 2 : 3;
-  return tx(uid, async (c, pl) => {
-    if (await freeQty(c, uid, item, q) < need) throw err(400, `Ehhez ${need} db ${"★".repeat(q)} ${ITEMS[item].name} kell (a felvett darab nem számít).`);
-    await c.query(`UPDATE game_items SET qty = qty - $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q, need]);
-    await c.query(`DELETE FROM game_items WHERE user_id = $1 AND qty <= 0`, [uid]);
-    await addItem(c, uid, item, q + 1, 1);
-    return { ...(await state(c, pl)), msg: `⬆️ ${need} db ${"★".repeat(q)} ${ITEMS[item].name} → 1 db ${"★".repeat(q + 1)}` };
-  });
-}));
 /* 12-06: Gyakorlótér — a mester ingyen meggyógyít (téged és a társaidat) */
 const ARENA_MASTER = MAPS.gyakorloter.npcs[0];
 router.post("/arena/heal", handle((req, uid) => {
