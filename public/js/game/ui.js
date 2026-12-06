@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff } from "./craft-data.js?v=20261208h";
-import { runStages } from "./minigames.js?v=20261208h";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208h";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208h";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208h";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208h";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff } from "./craft-data.js?v=20261208i";
+import { runStages } from "./minigames.js?v=20261208i";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208i";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208i";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208i";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208i";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -170,11 +170,23 @@ export function buffLine() {
   return o.length ? `<p class="gbuffs">${o.join("<br>")}</p>` : "";
 }
 const usable = id => { const b = BATTLE_ITEMS[id]; return !!ITEMS[id]?.energy || !!ITEMS[id]?.luck || (!!b && !ITEMS[id]?.food && !!(b.heal || b.mana)); };
+const BAG_CATS = [["felszereles", "🧥 Felszerelés"], ["hasznalati", "🧪 Használati tárgyak"], ["etel", "🍲 Ételek"], ["alapanyag", "🪨 Alapanyagok"], ["egyeb", "📦 Egyéb"]];
+const BAG_CAT = id => { const c = itemCat(id);
+  return ["fegyver", "pancel", "ekszer", "szakmai", "eszkoz"].includes(c) ? "felszereles" : c === "ital" || ITEMS[id]?.recall ? "hasznalati" : c === "etel" ? "etel"
+    : c === "anyag" || c === "ritka" ? (ITEMS[id]?.trophy || ["aranykehely", "szobor"].includes(id) ? "egyeb" : "alapanyag") : "egyeb"; };
+let bagTab = "";
 export async function openBag(sel = null) {
   await loadState();
   if (!S) return toast("A táska még nem elérhető.", true);
   const res = reservedOf(S.equip || {});
-  const items = S.items.map((r, i) => `<button type="button" class="gitem ${tierCls(r.q)} ${sel === i ? "on" : ""}" data-i="${i}" title="${esc(ITEMS[r.item]?.name || r.item)}${r.q ? ` · ${TIER_NAME[r.q]}` : ""}${res.get(`${r.item}|${r.q}`) ? " · felszerelve" : ""}">${icon(r.item)}<span class="n">${r.qty}</span>${res.get(`${r.item}|${r.q}`) ? `<span class="geqd" title="felszerelve">🧥</span>` : ""}<span class="q">${stars(r.q)}</span><small>${iname(r.item, r.q)}</small></button>`).join("");
+  const btn = (r, i) => `<button type="button" class="gitem ${tierCls(r.q)} ${sel === i ? "on" : ""}" data-i="${i}" title="${esc(ITEMS[r.item]?.name || r.item)}${r.q ? ` · ${TIER_NAME[r.q]}` : ""}${res.get(`${r.item}|${r.q}`) ? " · felszerelve" : ""}">${icon(r.item)}<span class="n">${r.qty}</span>${res.get(`${r.item}|${r.q}`) ? `<span class="geqd" title="felszerelve">🧥</span>` : ""}<span class="q">${stars(r.q)}</span><small>${iname(r.item, r.q)}</small></button>`;
+  // 12-06: fülek — felszerelés, használati tárgyak (italok, tekercsek), ételek, alapanyagok, egyéb
+  const groups = {}; S.items.forEach((r, i) => (groups[BAG_CAT(r.item)] ||= []).push(btn(r, i)));
+  const present = BAG_CATS.filter(([k]) => groups[k]);
+  if (bagTab && !groups[bagTab]) bagTab = "";
+  const tabs = `<div class="gcats">${[["", "Mind", S.items.length], ...present.map(([k, n]) => [k, n, groups[k].length])].map(([k, n, c]) => `<button type="button" data-bt="${k}" class="${bagTab === k ? "on" : ""}">${n} <small>${c}</small></button>`).join("")}</div>`;
+  const items = tabs + (bagTab ? `<div class="ggrid">${groups[bagTab].join("")}</div>`
+    : present.map(([k, n]) => `<h4 class="gcat-h">${n}</h4><div class="ggrid">${groups[k].join("")}</div>`).join(""));
   const fed = S.fedUntil && new Date(S.fedUntil) > new Date() ? Math.round((new Date(S.fedUntil) - Date.now()) / 60000) : 0;
   const v = S.vit;
   const vit = v ? `<div class="gvit"><span>❤️ ${v.hp}/${v.maxhp}</span><div class="gxp hp"><span style="width:${Math.round(v.hp / v.maxhp * 100)}%"></span></div>
@@ -194,10 +206,11 @@ export async function openBag(sel = null) {
   }
   const body = panel(`<img class="gi" src="${A}items/handbag.png" alt="" style="width:26px;height:26px"> Táska`, `${vit}${Object.entries(SKILLS).map(([k, sk]) => skillBar(`${sk.icon} ${sk.name}`, S.skills?.[k] || { xp: 0, lvl: 1 })).join("")}
     <p class="gmuted">${money(S.coins)} · Teljesített megbízások: ${S.ordersDone}${fed ? ` · 😋 Jóllakott még ${fed} percig (+20% tapasztalat)` : ""}</p>${buffLine()}
-    ${info}<div class="ggrid">${items || '<p class="gmuted">Üres a táskád.</p>'}</div>`);
+    ${info}${S.items.length ? items : '<p class="gmuted">Üres a táskád.</p>'}`);
   body.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     try {
+      if (b.dataset.bt != null) { bagTab = b.dataset.bt; return openBag(sel); }
       if (b.dataset.i != null) return openBag(+b.dataset.i === sel ? null : +b.dataset.i);
       if (b.dataset.use) { const j = await api("use", { item: b.dataset.use }); toast(j.msg); }
       if (b.dataset.eat) { const j = await api("eat", { item: b.dataset.eat }); toast(j.msg); }
@@ -1481,7 +1494,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208h").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208h").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261208i").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261208i").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
