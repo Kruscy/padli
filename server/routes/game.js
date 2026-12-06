@@ -3,6 +3,7 @@
    Helyhez kötött: bolt/készítés csak a megfelelő házban, gyűjtés csak a növény mellett (game-town.js tudja, ki hol áll).
    A mini-játékok a böngészőben futnak; a szerver az eredményt 0–100 közé szorítja, és a készítés kezdete óta eltelt
    időt is nézi (nem lehet azonnal „kész” jelentést küldeni). Csak játékbeli pénz, az oldal pontjait nem érinti. */
+import { gameLogMiddleware } from "../lib/game-analytics.js";
 import express from "express";
 import crypto from "crypto";
 import fs from "fs";
@@ -91,6 +92,7 @@ router.get("/top", async (req, res) => {
 });
 
 router.use(requireLogin, (req, res, next) => gameAllowed(req.session.user) ? next() : res.status(403).json({ error: "A város még épül." }));
+router.use(gameLogMiddleware);   // 12-06: játék-napló elemzéshez (server/lib/game-analytics.js)
 
 /* Tranzakció a játékos zárolt sorával; első alkalommal kezdőcsomag */
 async function tx(userId, fn) {
