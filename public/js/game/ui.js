@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY } from "./craft-data.js?v=20261208q";
-import { runStages } from "./minigames.js?v=20261208q";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208q";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208q";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208q";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208q";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY } from "./craft-data.js?v=20261208r";
+import { runStages } from "./minigames.js?v=20261208r";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208r";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208r";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208r";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208r";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -129,8 +129,8 @@ export function itemInfo(id) {
   return out;
 }
 /* Honnan szerezhető: recept (hol, szint, hozzávalók), gyűjtés (város, tanya, kőfejtő, bérföld, kazamata), boltok, zsákmány */
-const STATION_HU = { kovacsmuhely: "a Kovácsműhelyben", bajitalbolt: "a Bájitalboltban", konyha: "a lakásod tűzhelyén (vagy a kazamata tábortüzénél)", asztalos: "az Asztalosműhelyben", ekszeresz: "az Ékszerésznél (a Céhház mellett)", tanya: "Gyuri munkapadján a tanyán" };
-const SHOP_HU = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", piac: "Piac", asztalos: "Asztalos", titkosbolt: "Titkos bolt", ekszeresz: "Ékszerész" };
+const STATION_HU = { kovacsmuhely: "a Kovácsműhelyben", bajitalbolt: "a Bájitalboltban", konyha: "a lakásod tűzhelyén (vagy a kazamata tábortüzénél)", asztalos: "az Asztalosműhelyben", ekszeresz: "az Ékszerésznél (a Céhház mellett)", szabo: "a Szabónál (a Fordítóműhely és a Fogadó között)", tanya: "Gyuri munkapadján a tanyán" };
+const SHOP_HU = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", piac: "Piac", asztalos: "Asztalos", titkosbolt: "Titkos bolt", ekszeresz: "Ékszerész", szabo: "Szabó" };
 const DEEP_SRC = { vaserc: "Vasérc-ér", rezerc: "Rézérc-ér", szen: "Széntelep", gomba: "Gombatelep", csalan: "Csalán", levendula: "Levendula", fa: "Fagyökér", ametiszt: "Kristálycsokor" };
 export function howToGet(id) {
   const out = [], r = RECIPES[id];
@@ -247,7 +247,7 @@ function catView(rows, sel) {
 export async function openShop(shopId) {
   await loadState();
   const shop = SHOPS[shopId]; if (!shop || !S) return;
-  const TITLES = { kovacsmuhely: "🛒 Kovács boltja", bajitalbolt: "🛒 Bájitalbolt", piac: "🧺 Piac", asztalos: "🛒 Asztalos boltja", titkosbolt: "🕯️ Titkos bolt", ekszeresz: "💎 Ékszerész boltja" };
+  const TITLES = { kovacsmuhely: "🛒 Kovács boltja", bajitalbolt: "🛒 Bájitalbolt", piac: "🧺 Piac", asztalos: "🛒 Asztalos boltja", titkosbolt: "🕯️ Titkos bolt", ekszeresz: "💎 Ékszerész boltja", szabo: "🧵 Szabó boltja" };
   const body = panel(TITLES[shopId] || "🛒 Bolt", "");
   const tabs = document.createElement("div"); tabs.className = "gtabs";
   tabs.innerHTML = `<button type="button" data-t="buy" class="on">Vásárlás</button><button type="button" data-t="sell">Eladás</button>${STOCKED.includes(shopId) ? `<button type="button" data-t="contrib">🤝 Beszállítók</button>` : ""}`;
@@ -350,7 +350,7 @@ export async function openCraft(station, field = false) {
   await loadState(); if (!S) return;
   const skill = Object.keys(SKILLS).find(k => SKILLS[k].station === station) || "smith", L = S.skills?.[skill]?.lvl || 1;
   const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === station).sort((a, b) => RECIPES[a].lvl - RECIPES[b].lvl);
-  const T = { kovacsmuhely: "⚒️ Kovácsolás", bajitalbolt: "⚗️ Bájitalfőzés", konyha: "🍳 Főzés", asztalos: "🪚 Asztalosmunka", tanya: "🌾 Gazdálkodás", ekszeresz: "💎 Ékszerkészítés" };
+  const T = { kovacsmuhely: "⚒️ Kovácsolás", bajitalbolt: "⚗️ Bájitalfőzés", konyha: "🍳 Főzés", asztalos: "🪚 Asztalosmunka", tanya: "🌾 Gazdálkodás", ekszeresz: "💎 Ékszerkészítés", szabo: "🧵 Szabómunka" };
   const body = panel(T[station] || "Készítés", `<p class="gmuted">${SKILLS[skill].name}: ${L}. szint · ${money(S.coins)}${S.fedUntil && new Date(S.fedUntil) > new Date() ? " · 😋 +20% XP" : ""}</p>${buffLine()}
     <div class="gqsel">Alapanyag: ${[0, 1, 2, 3].map(q => `<button type="button" data-mq="${q}" class="${craftMinQ === q ? "on" : ""}">${q ? "★".repeat(q) : "a legjobb, ami van"}</button>`).join("")}</div>
     <p class="gmuted" style="font-size:12px">A kész tárgy legfeljebb olyan csillagos lehet, mint a leggyengébb csillagos hozzávalója.${L >= LUCKY_LVL ? " Mesterként 1% eséllyel egy csillaggal jobb sikerül!" : ` ${LUCKY_LVL}. szinttől 1% eséllyel egy csillaggal jobb sikerül.`}</p>`);
@@ -406,7 +406,7 @@ export async function openCraft(station, field = false) {
 }
 /* ── Gyártási rend: „estére készíts 30 gyógyitalt, és vidd a Bájitaloshoz” ── */
 const hhmm = d => new Date(d).toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" });
-const SHOP_NAME = { kovacsmuhely: "a Kovácsnak", bajitalbolt: "a Bájitalosnak", piac: "a Piacra", asztalos: "az Asztalosnak", titkosbolt: "az Árnyárusnak", ekszeresz: "az Ékszerésznek" };
+const SHOP_NAME = { kovacsmuhely: "a Kovácsnak", bajitalbolt: "a Bájitalosnak", piac: "a Piacra", asztalos: "az Asztalosnak", titkosbolt: "az Árnyárusnak", ekszeresz: "az Ékszerésznek", szabo: "a Szabónak" };
 function nextAt(hm) {                       // „20:00” → a legközelebbi ilyen időpont (ma vagy holnap)
   const [h, m] = hm.split(":").map(Number), d = new Date(); d.setHours(h, m || 0, 0, 0);
   if (d < Date.now() - 60e3) d.setDate(d.getDate() + 1);
@@ -1385,7 +1385,7 @@ export async function openGuildRequests() {
   await loadState();
   let r;
   try { r = await fetch("/api/game/guildreq").then(x => x.json()); } catch { return toast("Nem sikerült betölteni.", true); }
-  const SHOPN = { kovacsmuhely: "Kovácsműhely", bajitalbolt: "Bájitalbolt", piac: "Piac", asztalos: "Asztalosműhely", ekszeresz: "Ékszerész" };
+  const SHOPN = { kovacsmuhely: "Kovácsműhely", bajitalbolt: "Bájitalbolt", piac: "Piac", asztalos: "Asztalosműhely", ekszeresz: "Ékszerész", szabo: "Szabó" };
   const body = panel("🏪 Bolti kérések", `<p class="gmuted">Ezekből kevés van a város boltjaiban. Hozd ide, és a céh jól megfizeti — a bolt készlete is feltöltődik.</p>` +
     (r.list.map(q => `<div class="grow ${have(q.item) ? "" : "locked"}">${icon(q.item)}<div class="gname">${esc(ITEMS[q.item].name)}<small>${esc(SHOPN[q.shop] || q.shop)} · készleten: ${q.have} · még kell: <b>${q.need}</b> · nálad: ${have(q.item)}</small></div>
       <span class="gprice">${money(q.pay)}/db</span>${have(q.item) ? `<button type="button" data-d="${q.shop}|${q.item}|${Math.min(q.need, have(q.item))}">Leadom (${Math.min(q.need, have(q.item))})</button>` : ""}</div>`).join("")
@@ -1530,7 +1530,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208q").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208q").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261208r").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261208r").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });

@@ -4,7 +4,7 @@
   const money = n => { n = Math.max(0, Math.round(n || 0)); const g = Math.floor(n / 10000), s = Math.floor(n / 100) % 100, b = n % 100, o = []; if (g) o.push(g + " arany"); if (s) o.push(s + " ezüst"); if (b || !o.length) o.push(b + " bronz"); return o.join(" "); };
   const CLS = { harcos: "Harcos", magus: "Mágus", vadasz: "Vadász", gyogyito: "Gyógyító" };
   const RACE = { ember: "Ember", tunde: "Tünde", felork: "Félork", rokanep: "Rókanép", demon: "Démon", felsarkany: "Félsárkány" };
-  const SK = { smith: ["⚒️", "Kovácsolás"], alch: ["⚗️", "Alkímia"], cook: ["🍳", "Főzés"], wood: ["🪚", "Asztalosság"], farm: ["🌾", "Gazdálkodás"], jewel: ["💎", "Ékszerészet"] };
+  const SK = { smith: ["⚒️", "Kovácsolás"], alch: ["⚗️", "Alkímia"], cook: ["🍳", "Főzés"], wood: ["🪚", "Asztalosság"], farm: ["🌾", "Gazdálkodás"], jewel: ["💎", "Ékszerészet"], tailor: ["🧵", "Szabóság"] };
   const TABS = [
     ["rich", "💰 Leggazdagabb"], ["level", "⚔️ Legmagasabb szint"], ["skilled", "🎓 Legképzettebb"], ["sep"],
     ...Object.entries(SK).map(([k, [i, n]]) => ["sk:" + k, `${i} ${n}`]),

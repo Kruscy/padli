@@ -264,6 +264,21 @@ export const DIALOGS = {
       pa: { text: "Ne lépj a szögekre!", next: null },
     },
   },
+  szabo: {
+    start: "a",
+    nodes: {
+      a: { text: "Gyere csak beljebb, csak vigyázz, mindenhol tű és cérna! Teréz vagyok, a szabó.", next: "b" },
+      b: { text: "Bőrvértet, talárt, munkaruhát varrnál? Vagy vennél valamit?", choices: [
+        { label: "🧵 Dolgozom", action: "craft:szabo" },
+        { label: "🛒 Vásárolok / eladok", action: "shop:szabo" },
+        { label: "Mit készítesz?", next: "mit" },
+        { label: "Csak nézelődöm.", next: "pa" },
+      ] },
+      mit: { text: "Nálam készül a vadászok bőrpáncélja, a mágusok és a papok talárja, süvege, kesztyűje, cipője, meg a munkaruha: szalmakalap, kötény, munkáskesztyű, facipő. A vásznat is én szövöm csalánból.", next: "mit2" },
+      mit2: { text: "A bőrt Gyuri gazda cserzi, vagy a kazamatai szörnyektől akad; a Holdselymet a mélyebb szintekről hozzák a kalandozók. Egy jó szabótűvel a kezedben ügyesebben megy a varrás!", next: "b" },
+      pa: { text: "Nézelődj nyugodtan — de a gombokat ne vidd el!", next: null },
+    },
+  },
   ekszeresz: {
     start: "a",
     nodes: {

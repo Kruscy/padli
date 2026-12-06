@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208q";
-export * from "./gear-data.js?v=20261208q";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208r";
+export * from "./gear-data.js?v=20261208r";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -308,8 +308,9 @@ export const SKILLS = {
   wood:  { name: "Asztalosság",icon: "🪚", station: "asztalos" },
   farm:  { name: "Gazdálkodás",icon: "🌾", station: "tanya" },
   jewel: { name: "Ékszerészet", icon: "💎", station: "ekszeresz" },   // 12-06
+  tailor:{ name: "Szabóság",    icon: "🧵", station: "szabo" },       // 12-06: bőrpáncél, talár, szakmai ruha, vászon
 };
-const STATION_SKILL = { kovacsmuhely: "smith", bajitalbolt: "alch", konyha: "cook", asztalos: "wood", tanya: "farm", ekszeresz: "jewel" };
+const STATION_SKILL = { kovacsmuhely: "smith", bajitalbolt: "alch", konyha: "cook", asztalos: "wood", tanya: "farm", ekszeresz: "jewel", szabo: "tailor" };
 
 /* Bútorok: a saját házban elhelyezhetők (kép a TilesetElement.png-ben, méret mezőben) */
 export const FURNITURE = {
@@ -330,6 +331,7 @@ export const SHOP_TYPES = {
   etkezde:   { name: "Étkezde",     skill: "cook" },
   butor:     { name: "Bútorbolt",   skill: "wood" },
   ekszer:    { name: "Ékszerbolt",  skill: "jewel" },
+  ruha:      { name: "Ruhabolt",    skill: "tailor" },
 };
 export const SHOP_RENT = 20;   // bronz / nap
 export const HELPER_WAGE = 15; // bronz / nap
@@ -348,7 +350,8 @@ export const SHOPS = {
   kovacsmuhely: { npc: "kovacs", buy: ["vaserc", "rezerc", "szen", "fa", "kes", "kard", "balta", "pajzs"], markup: 1.4, takes: ["smith"] },
   bajitalbolt:  { npc: "bajitalos", buy: ["levendula", "csalan", "mez", "forrasviz", "uvegcse", "kamilla", "csipkebogyo", "gyogyital", "manaital", "energiaital", "gazdaero"], markup: 1.6, takes: ["alch"] },
   piac:         { npc: "arus", buy: ["liszt", "tojas", "tej", "hagyma", "paprika", "paradicsom", "krumpli", "hus", "kolbasz", "gomba", "alma", "cukor", "kenyer", "bor"], markup: 1.5, takes: ["cook", "farm"] },
-  asztalos:     { npc: "asztalos", buy: ["fa", "deszka", "szog", "vaszon"], markup: 1.3, takes: ["wood"] },
+  asztalos:     { npc: "asztalos", buy: ["fa", "deszka", "szog"], markup: 1.3, takes: ["wood"] },
+  szabo:        { npc: "szabo", buy: ["vaszon", "bor", "csalan", "tu"], markup: 1.4, takes: ["tailor"] },   // 12-06
   titkosbolt:   { npc: "arnyarus", buy: ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "szerencse", "tisztanlatas", "selyem"], markup: 1.2, takes: ["trophy", "rare"] },
   ekszeresz:    { npc: "ekszeresz", buy: ["rezrud", "ezusterc", "ezustrud", "szen", "csipesz"], markup: 1.4, takes: ["jewel"] },   // 12-06
 };
@@ -411,8 +414,8 @@ export const STAGE_NAMES = { heat: "Hevítés", hammer: "Kalapálás", quench: "
    - A műhelyfőnökök (Kovács, Bájitalos, Asztalos) naponta minden receptjükből 1-et elkészítenek a város anyagkészletéből,
      és pénzért bérmunkát vállalnak: a nálad lévő anyagból elkészítik, amit kérsz, az anyag 15%-át adóként megtartják.
    - Amit a kalandozók a kazamatában/erdőben gyűjtenek, azt nem hozza senki más; a többi (liszt, üvegcse…) naponta érkezik. */
-export const STOCKED = ["kovacsmuhely", "bajitalbolt", "piac", "asztalos", "ekszeresz"];
-export const WORKSHOPS = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", asztalos: "Asztalos", ekszeresz: "Ékszerész" };
+export const STOCKED = ["kovacsmuhely", "bajitalbolt", "piac", "asztalos", "ekszeresz", "szabo"];
+export const WORKSHOPS = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", asztalos: "Asztalos", ekszeresz: "Ékszerész", szabo: "Szabó" };
 export const COMMISSION_TAX = 0.15;
 export const GATHERED = new Set(["vaserc", "rezerc", "szen", "fa", "gomba", "csalan", "levendula", "ametiszt", "kamilla", "csipkebogyo",
   "krumpli", "hagyma", "paprika", "paradicsom", "buza", "cukorrepa", "alma", "tojas", "tej", "mez", "forrasviz", "homok", "gazdaero",
@@ -551,7 +554,7 @@ const STOCK_GROUPS = [
 /* 12-06: felszerelés — az I. fokozatú kasztfegyverek kaphatók (kezdőknek), a többi páncél/ékszer csak akkor van, ha valaki eladta;
    a II–IV. fokozatot és a ritka anyagokat csak a kalandozók készítik / hozzák (a céh nem kéri, a Kérések falán lehet kérni) */
 STOCK_GROUPS.push(
-  [[2, 1, 3], ["vadaszij", "tolgybot", "gyogykonyv", "furesz", "csipesz"]],
+  [[2, 1, 3], ["vadaszij", "tolgybot", "gyogykonyv", "furesz", "csipesz", "tu"]],
   [[5, 2, 8], ["bor", "vaszon", "ezustrud"]],
   [[8, 3, 10], ["ezusterc"]],
   [[0, 0, 0], ["aranyrog", "mithrilerc", "aranyrud", "mithrilrud", "smaragd", "topaz", "lelekkristaly", "selyem"]],

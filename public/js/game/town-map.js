@@ -1,5 +1,5 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261208q";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208q";
+import { buildDepth } from "./dungeon-gen.js?v=20261208r";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208r";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -45,6 +45,7 @@ const HOUSES = [
   { x: 57, y: 8,  sprite: [304, 0, 64, 48], door: 2, name: "Lakóház", id: "home", private: true },
   { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
   { x: 42, y: 23, sprite: [0, 0, 64, 48], door: 1, name: "Ékszerész", id: "ekszeresz" },   // 12-06: a Céhház mellett
+  { x: 33, y: 2,  sprite: [0, 112, 48, 48], door: 1, name: "Szabó", id: "szabo" },          // 12-06: a Fordítóműhely és a Fogadó között
   { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },
 ];   // a Mélykazamata: kőboltív a város északi szélén (8 szint). A Tanya (12-05) a keleti kapun túl van, lásd lent.
 for (const hs of HOUSES) {
@@ -161,6 +162,10 @@ const ROOM_DEFS = {
       [1, 1, E.WIDESHELF], [3, 1, E.CAB], [8, 1, E.DRAWERS], [9, 1, E.WIDESHELF], [11, 1, E.PLANT], [4, 4, E.COUNTER],
       [1, 6, E.PLANT], [11, 5, E.CHEST], [9, 4, E.TABLE]],
     npc: { id: "ekszeresz", name: "Ékszerész Edit", x: 5, y: 3, sprite: "Villager4", color: "#0891b2" } },
+  szabo: { wall: "orange", floor: "tan", items: [
+      [1, 1, E.WIDESHELF], [3, 1, E.DRESSER], [8, 1, E.WIDESHELF], [10, 1, E.CAB], [11, 6, E.PLANT], [5, 4, E.LONGTABLE],
+      [1, 6, E.CRATE], [11, 4, E.CHEST], [3, 4, E.RUG, true], [9, 4, E.STOOL]],
+    npc: { id: "szabo", name: "Teréz, a szabó", x: 6, y: 3, sprite: "Woman", color: "#9333ea" } },
 };
 
 function makeRoom(hs, def) {
@@ -373,6 +378,7 @@ export const WORKSITES = {
   bajitalbolt:  { map: "bajitalbolt",  chest: [10, 6], work: [6, 5], tool: "⚗️" },
   asztalos:     { map: "asztalos",     chest: [10, 5], work: [6, 5], tool: "🪚" },
   ekszeresz:    { map: "ekszeresz",    chest: [10, 5], work: [9, 5], tool: "💎" },
+  szabo:        { map: "szabo",        chest: [10, 5], work: [8, 5], tool: "🧵" },
   konyha:       { map: "home",         chest: [5, 3],  work: [2, 2], tool: "🍳" },
   tanya:        { map: "tanya",        chest: [32, 10], work: [29, 10], tool: "🌾" },
 };

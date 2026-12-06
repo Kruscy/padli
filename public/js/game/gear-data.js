@@ -39,6 +39,7 @@ export const TOOL_KINDS = {
   ust:      { name: "Üst",        use: "bájitalfőzés" },
   furesz:   { name: "Fűrész",     use: "asztalosmunka" },
   csipesz:  { name: "Ékszerészcsipesz", use: "ékszerkészítés" },
+  tu:       { name: "Szabótű",    use: "szabómunka" },   // 12-06: Szabó
 };
 export const COMBAT_SLOTS = Object.keys(SLOTS);
 /* a tárgy fajtája szövegesen (a leírásokhoz) */
@@ -46,7 +47,7 @@ export const PIECE_NAMES = { fegyver: "fegyver", masod: "másodlagos fegyver", s
   gyuru: "gyűrű (kezenként egy)", fulbevalo: "fülbevaló (fülenként egy)", nyaklanc: "nyaklánc", karkoto: "karkötő", eszkoz: "eszköz" };
 export const LIFE_SLOTS = ["sisak", "pancel", "kesztyu", "csizma", "gyuru1", "gyuru2", "fulbevalo1", "fulbevalo2", "nyaklanc", "karkoto", ...Object.keys(TOOL_KINDS).map(k => "t_" + k)];
 /* melyik munkahelyen melyik eszköz segít (mini-játék pontokat ad) */
-export const STATION_TOOL = { kovacsmuhely: "kalapacs", bajitalbolt: "ust", konyha: "kes", asztalos: "furesz", ekszeresz: "csipesz" };
+export const STATION_TOOL = { kovacsmuhely: "kalapacs", bajitalbolt: "ust", konyha: "kes", asztalos: "furesz", ekszeresz: "csipesz", szabo: "tu" };
 /* eszköz-fokozat hatása: gyűjtésnél +hozam, készítésnél + pont minden mini-játékra, locsolókanna: −% növekedési idő */
 export const TOOL_FX = { yield: [0, 1, 2, 3], pts: [0, 3, 6, 10], grow: [0, 0.2, 0.25, 0.3] };
 
@@ -65,9 +66,10 @@ const STAGES = {
   wood:  [null, ["saw", "plane", "sand"], ["saw", "saw", "plane", "sand"], ["saw", "saw", "plane", "plane", "sand"], ["saw", "saw", "saw", "plane", "plane", "sand"]],
   alch:  [null, ["grind", "dry", "distill"], ["grind", "grind", "dry", "distill"], ["grind", "grind", "dry", "distill", "distill"], ["grind", "grind", "dry", "dry", "distill", "distill"]],
   jewel: [null, ["heat", "hammer", "sand"], ["heat", "hammer", "grind", "sand"], ["heat", "hammer", "grind", "grind", "sand"], ["heat", "heat", "hammer", "grind", "grind", "sand"]],
+  tailor: [null, ["chop", "knead", "sand"], ["chop", "knead", "knead", "sand"], ["chop", "chop", "knead", "knead", "sand"], ["chop", "chop", "knead", "knead", "sand", "sand"]],
   farm:  [null, ["chop", "knead", "sand"], ["chop", "knead", "knead", "sand"], ["chop", "chop", "knead", "knead", "sand"], ["chop", "chop", "knead", "knead", "sand", "sand"]],
 };
-const STATION = { smith: "kovacsmuhely", wood: "asztalos", alch: "bajitalbolt", jewel: "ekszeresz", farm: "tanya" };
+const STATION = { smith: "kovacsmuhely", wood: "asztalos", alch: "bajitalbolt", jewel: "ekszeresz", farm: "tanya", tailor: "szabo" };
 const RARE = new Set(["lelekkristaly", "ametiszt", "rubin", "smaragd", "topaz", "erositoko"]);
 /* darabonkénti anyagszorzó: a test (páncél, talár) a legnagyobb */
 const PIECE = { fegyver: 1, masod: 1, pancel: 1, sisak: 0.6, kesztyu: 0.5, csizma: 0.5, gyuru: 1, fulbevalo: 0.8, nyaklanc: 1, karkoto: 1, eszkoz: 1 };
@@ -148,29 +150,29 @@ family({ skill: "smith", slot: "csizma", cls: ["harcos"], lvlOff: 2,
   items: ["shoesiron", "bootsiron", "shoesblack", "shoesgold"].map((f, i) => [["vascsizma", "acelcsizma", "runacsizma", "sarkanycsizma"][i], `${T4[i]}csizma`, `s-${f}.png`]),
   st: { def: [5, 8, 13, 19], spd: [0, 1, 1, 2] }, mat: HEAVY_MAT });
 const L4 = ["Bőr", "Edzett bőr", "Árnybőr", "Főnixbőr"];
-family({ skill: "wood", slot: "pancel", cls: ["vadasz"],
+family({ skill: "tailor", slot: "pancel", cls: ["vadasz"],
   items: ["armorninja", "armorninjacopper", "armorninjadark", "armorninjagold"].map((f, i) => [["bormelleny", "edzettmelleny", "arnymelleny", "fonixmelleny"][i], `${L4[i]} mellény`, `a-${f}.png`]),
   st: { def: [26, 45, 70, 100], spd: [1, 1, 2, 3] }, mat: LEATHER_MAT });
-family({ skill: "wood", slot: "sisak", cls: ["vadasz"], lvlOff: 1,
+family({ skill: "tailor", slot: "sisak", cls: ["vadasz"], lvlOff: 1,
   items: ["hoodleather", "hoodninjaleather", "hoodshinobidark", "hoodsnowred"].map((f, i) => [["borcsuklya", "edzettcsuklya", "arnycsuklya", "fonixcsuklya"][i], `${L4[i]} csuklya`, `h-${f}.png`]),
   st: { def: [5, 9, 14, 20], crit: [0.01, 0.02, 0.03, 0.04] }, mat: LEATHER_MAT });
-family({ skill: "wood", slot: "kesztyu", cls: ["vadasz"], lvlOff: 1,
+family({ skill: "tailor", slot: "kesztyu", cls: ["vadasz"], lvlOff: 1,
   items: ["glovesleather", "gloves", "glovesyellow", "glovesiron"].map((f, i) => [["borkesztyu", "edzettkesztyu", "arnykesztyu", "fonixkesztyu"][i], `${L4[i]} kesztyű`, `g-${f}.png`]),
   st: { atk: [5, 8, 12, 18], crit: [0.01, 0.01, 0.02, 0.03] }, mat: LEATHER_MAT });
-family({ skill: "wood", slot: "csizma", cls: ["vadasz"], lvlOff: 2,
+family({ skill: "tailor", slot: "csizma", cls: ["vadasz"], lvlOff: 2,
   items: ["bootsleather", "boots", "shoesninjaleather", "bootswinged"].map((f, i) => [["borcsizma", "edzettcsizma", "arnycsizma", "fonixcsizma"][i], `${L4[i]} csizma`, `s-${f}.png`]),
   st: { def: [4, 8, 12, 17], spd: [1, 2, 3, 4] }, mat: LEATHER_MAT });
 const C4 = ["Vászon", "Bűvös", "Holdselyem", "Csillagszövet"];
-family({ skill: "alch", slot: "pancel", cls: ["magus", "gyogyito"],
+family({ skill: "tailor", slot: "pancel", cls: ["magus", "gyogyito"],
   items: ["kimonoblue", "kimonopurple", "kimonodark", "kimonoyellow"].map((f, i) => [["vaszontalar", "buvostalar", "holdtalar", "csillagtalar"][i], `${C4[i]} talár`, `a-${f}.png`]),
   st: { def: [12, 20, 32, 46], mag: [5, 8, 12, 18], mp: [5, 8, 12, 18] }, mat: CLOTH_MAT });
-family({ skill: "alch", slot: "sisak", cls: ["magus", "gyogyito"], lvlOff: 1,
+family({ skill: "tailor", slot: "sisak", cls: ["magus", "gyogyito"], lvlOff: 1,
   items: ["hatwitchgray", "hatwitchblue", "hatwitch", "hatwitchred"].map((f, i) => [["vaszonsuveg", "buvossuveg", "holdsuveg", "csillagsuveg"][i], `${C4[i]} süveg`, `h-${f}.png`]),
   st: { mag: [4, 7, 11, 16], mp: [5, 8, 12, 18] }, mat: CLOTH_MAT });
-family({ skill: "alch", slot: "kesztyu", cls: ["magus", "gyogyito"], lvlOff: 1,
+family({ skill: "tailor", slot: "kesztyu", cls: ["magus", "gyogyito"], lvlOff: 1,
   items: ["mittenblue", "mitten", "mittengray", "mittenleather"].map((f, i) => [["vaszonkesztyu", "buvoskesztyu", "holdkesztyu", "csillagkesztyu"][i], `${C4[i]} kesztyű`, `g-${f}.png`, i === 3 ? "hue-rotate(200deg) saturate(2) brightness(1.2)" : null]),
   st: { mag: [4, 7, 11, 16] }, mat: CLOTH_MAT });
-family({ skill: "alch", slot: "csizma", cls: ["magus", "gyogyito"], lvlOff: 2,
+family({ skill: "tailor", slot: "csizma", cls: ["magus", "gyogyito"], lvlOff: 2,
   items: ["shoesninjablue", "shoesninja", "shoesninjagreen", "shoesninjayellow"].map((f, i) => [["vaszoncipo", "buvoscipo", "holdcipo", "csillagcipo"][i], `${C4[i]} cipő`, `s-${f}.png`]),
   st: { def: [3, 5, 8, 12], spd: [1, 1, 2, 3], mp: [3, 5, 8, 12] }, mat: CLOTH_MAT });
 
@@ -197,22 +199,22 @@ family({ skill: "jewel", slot: "karkoto", set: "life", lvlOff: 2, items: ["dark"
     ["sepia(1) saturate(2)", "saturate(0) brightness(1.6)", "sepia(1) saturate(5) hue-rotate(5deg) brightness(1.4)", "hue-rotate(160deg) saturate(2) brightness(1.5)"][i]]),
   st: { luck: [1, 2, 3, 5] }, mat: LJEWEL_MAT });
 
-/* ── Szakmai ruha (Gyuri gazda munkapadja a tanyán): kalap, kötény, munkáskesztyű, csizma ── */
+/* ── Szakmai ruha (12-06: a Szabónál): kalap, kötény, munkáskesztyű, csizma ── */
 const WORK_MAT = [{ vaszon: 2, bor: 1 }, { vaszon: 3, bor: 2, ezustrud: 1 }, { selyem: 2, bor: 2, aranyrud: 1, lelekkristaly: 1 }, { selyem: 3, mithrilrud: 1, smaragd: 1, lelekkristaly: 1 }];
-family({ skill: "farm", slot: "sisak", set: "life", items: [["szalmakalap", "Szalmakalap", "h-hatdouli.png"], ["vaszonkalap", "Vászonkalap", "h-hatdoulidotted.png"],
+family({ skill: "tailor", slot: "sisak", set: "life", items: [["szalmakalap", "Szalmakalap", "h-hatdouli.png"], ["vaszonkalap", "Vászonkalap", "h-hatdoulidotted.png"],
     ["mesterkalap", "Mesterkalap", "h-hatroundcopper.png"], ["nagymesterkalap", "Nagymester-kalap", "h-hatroundgold.png"]],
   st: { eregen: [5, 10, 15, 25] }, mat: WORK_MAT });
-family({ skill: "farm", slot: "pancel", set: "life", items: ["tunic", "tunicyellow", "tunicred", "tunicpurple"].map((f, i) => [["koteny", "borkoteny", "mesterkoteny", "nagymesterkoteny"][i], ["Kötény", "Bőrkötény", "Mesterkötény", "Nagymester-kötény"][i], `a-${f}.png`]),
+family({ skill: "tailor", slot: "pancel", set: "life", items: ["tunic", "tunicyellow", "tunicred", "tunicpurple"].map((f, i) => [["koteny", "borkoteny", "mesterkoteny", "nagymesterkoteny"][i], ["Kötény", "Bőrkötény", "Mesterkötény", "Nagymester-kötény"][i], `a-${f}.png`]),
   st: { xp: [4, 7, 11, 16] }, mat: WORK_MAT });
-family({ skill: "farm", slot: "kesztyu", set: "life", lvlOff: 1, items: ["mittenleather", "glovesleather", "glovesleather", "glovesleather"].map((f, i) => [["munkaskesztyu", "bormunkaskesztyu", "mesterkesztyu", "nagymesterkesztyu"][i], ["Munkáskesztyű", "Bőr munkáskesztyű", "Mesterkesztyű", "Nagymester-kesztyű"][i], `g-${f}.png`,
+family({ skill: "tailor", slot: "kesztyu", set: "life", lvlOff: 1, items: ["mittenleather", "glovesleather", "glovesleather", "glovesleather"].map((f, i) => [["munkaskesztyu", "bormunkaskesztyu", "mesterkesztyu", "nagymesterkesztyu"][i], ["Munkáskesztyű", "Bőr munkáskesztyű", "Mesterkesztyű", "Nagymester-kesztyű"][i], `g-${f}.png`,
     [null, null, "sepia(1) saturate(4) hue-rotate(5deg) brightness(1.2)", "hue-rotate(160deg) saturate(2) brightness(1.3)"][i]]),
   st: { pts: [1, 2, 3, 4] }, mat: WORK_MAT });
-family({ skill: "farm", slot: "csizma", set: "life", lvlOff: 2, items: ["getawood", "getawoodclear", "shoescopper", "getadark"].map((f, i) => [["facipo", "munkacsizma", "mestercsizma", "nagymestercsizma"][i], ["Facipő", "Munkacsizma", "Mestercsizma", "Nagymester-csizma"][i], `s-${f}.png`]),
+family({ skill: "tailor", slot: "csizma", set: "life", lvlOff: 2, items: ["getawood", "getawoodclear", "shoescopper", "getadark"].map((f, i) => [["facipo", "munkacsizma", "mestercsizma", "nagymestercsizma"][i], ["Facipő", "Munkacsizma", "Mestercsizma", "Nagymester-csizma"][i], `s-${f}.png`]),
   st: { emax: [10, 15, 25, 35] }, mat: WORK_MAT });
 
 /* ── Szakmai eszközök: I. a meglévő (kosár, sarló…), II. acél, III. mithril ── */
 const TOOL_ICON = { kosar: "bag.png", sarlo: "sickle.png", aso: "shovel.png", balta: "axe.png", csakany: "pickaxe.png", vodor: "bucket.png", kes: "knife.png",
-  kapa: "hoe.png", locsolo: "wateringcan.png", kalapacs: "hammer.png", ust: "cauldron.png", furesz: "tool-repair.png", csipesz: "tool-hook.png" };
+  kapa: "hoe.png", locsolo: "wateringcan.png", kalapacs: "hammer.png", ust: "cauldron.png", furesz: "tool-repair.png", csipesz: "tool-hook.png", tu: "nail.png" };
 export const TOOL_IDS = {};   // fajta → [I., II., III.]
 for (const kind of Object.keys(TOOL_KINDS)) {
   const ids = [kind === "ust" ? "ust" : kind, `acel_${kind}`, `mithril_${kind}`];
@@ -229,6 +231,8 @@ GEAR_ITEMS.furesz = { name: "Fűrész", icon: "tool-repair.png" };
 GEAR_ITEMS.csipesz = { name: "Ékszerészcsipesz", icon: "tool-hook.png" };
 GEAR_RECIPES.furesz = { station: "kovacsmuhely", in: { vasrud: 2, fa: 1 }, out: 1, stages: ["heat", "hammer", "quench"], lvl: 2, xp: 11 };
 GEAR_RECIPES.csipesz = { station: "kovacsmuhely", in: { vasrud: 1, rezrud: 1 }, out: 1, stages: ["heat", "hammer"], lvl: 3, xp: 10 };
+GEAR_ITEMS.tu = { name: "Szabótű", icon: "nail.png", filter: "saturate(0) brightness(1.5)" };
+GEAR_RECIPES.tu = { station: "kovacsmuhely", in: { vasrud: 1 }, out: 1, stages: ["heat", "hammer"], lvl: 2, xp: 8 };
 
 /* ── Új alapanyagok és lelőhelyük ── */
 export const MATERIALS = {
@@ -250,7 +254,7 @@ export const MATERIAL_RECIPES = {
   aranyrud:   { station: "ekszeresz", in: { aranyrog: 2, szen: 1 }, out: 1, stages: ["heat", "hammer"], lvl: 8, xp: 14, title: "Arany olvasztása" },
   mithrilrud: { station: "kovacsmuhely", in: { mithrilerc: 3, szen: 2, acelrud: 1 }, out: 1, stages: ["heat", "hammer", "hammer"], lvl: 14, xp: 32, title: "Mithril kovácsolása" },
   bor:        { station: "tanya", in: { hus: 2, fa: 1 }, out: 1, stages: ["chop", "dry"], lvl: 2, xp: 6, title: "Bőr cserzése" },
-  vaszon:     { station: "asztalos", in: { csalan: 4 }, out: 1, stages: ["knead"], lvl: 1, xp: 4, title: "Vászon szövése" },
+  vaszon:     { station: "szabo", in: { csalan: 4 }, out: 1, stages: ["knead"], lvl: 1, xp: 4, title: "Vászon szövése" },   // 12-06: a Szabónál
 };
 /* honnan: a kiírásokhoz */
 export const MATERIAL_SOURCE = {

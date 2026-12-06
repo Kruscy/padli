@@ -39,7 +39,7 @@ const crafts = new Map();   // token → { uid, recipe, start }
 
 const err = (status, message) => Object.assign(new Error(message), { status });
 const shopTakes = (shopId, item) => !!ITEMS[item] && SHOPS[shopId].takes.includes(catOf(item));
-const XPCOL = { smith: "smith_xp", alch: "alch_xp", cook: "cook_xp", wood: "wood_xp", farm: "farm_xp", jewel: "jewel_xp" };
+const XPCOL = { smith: "smith_xp", alch: "alch_xp", cook: "cook_xp", wood: "wood_xp", farm: "farm_xp", jewel: "jewel_xp", tailor: "tailor_xp" };
 const ARUS = MAPS.town.npcs.find(n => n.id === "arus");
 /* melyik boltban áll: a ház térképe, a piacon pedig az árus mellett */
 function shopHere(uid) {
@@ -62,9 +62,9 @@ let topCache = null, topAt = 0;
 router.get("/top", async (req, res) => {
   try {
     if (!topCache || Date.now() - topAt > 60e3) {
-      const { rows } = await pool.query(`SELECT p.user_id, u.username, p.coins, p.combat_xp, p.smith_xp, p.alch_xp, p.cook_xp, p.wood_xp, p.farm_xp, p.jewel_xp, p.class, p.race, a.file AS art
+      const { rows } = await pool.query(`SELECT p.user_id, u.username, p.coins, p.combat_xp, p.smith_xp, p.alch_xp, p.cook_xp, p.wood_xp, p.farm_xp, p.jewel_xp, p.tailor_xp, p.class, p.race, a.file AS art
         FROM game_players p JOIN users u ON u.id = p.user_id LEFT JOIN game_art a ON a.id = p.avatar_art_id`);
-      const sk = ["smith", "alch", "cook", "wood", "farm", "jewel"];
+      const sk = ["smith", "alch", "cook", "wood", "farm", "jewel", "tailor"];
       const all = rows.map(r => {
         const lv = Object.fromEntries(sk.map(k => [k, levelOf(r[XPCOL[k]] || 0)]));
         return { name: r.username, art: r.art, cls: r.class, race: r.race, coins: r.coins, level: combatLevel(r.combat_xp), combat_xp: r.combat_xp,
@@ -460,7 +460,7 @@ router.post("/guildreq/deliver", handle((req, uid) => {
 }));
 /* bérmunka: a műhelyfőnök a te anyagodból készít (★1), darabonként díjért; az anyag 15%-át adóként megtartja (a boltja készletébe) */
 /* 12-06 (f): a bérmunka megszűnt — a műhelyekben a kicsi segéd dolgozik */
-const HELPER_STOCK = { kovacsmuhely: "kovacsmuhely", bajitalbolt: "bajitalbolt", asztalos: "asztalos", ekszeresz: "ekszeresz", konyha: "piac", tanya: "piac" };
+const HELPER_STOCK = { kovacsmuhely: "kovacsmuhely", bajitalbolt: "bajitalbolt", asztalos: "asztalos", ekszeresz: "ekszeresz", szabo: "szabo", konyha: "piac", tanya: "piac" };
 router.post("/commission", handle(() => { throw err(400, "A műhelyek már nem vállalnak bérmunkát — a készítés-ablakban a „🧒 Segéd” gombbal a kicsi segéd elkészíti helyetted (az anyagtöbblet a műhely polcára kerül)."); }));
 router.post("/commission-old", handle((req, uid) => {
   const sid = shopHere(uid), id = String(req.body.recipe || ""), r = RECIPES[id];
@@ -682,8 +682,8 @@ router.post("/discover", handle(async (req, uid) => {
 
 /* ── Padli a szökőkútnál: bármit kérdezhetsz a játékról (a kalauz + a te állapotod alapján válaszol, Geminivel) ── */
 const PADLI_NPC = MAPS.town.npcs.find(n => n.id === "padli");
-const STATION_NAME = { kovacsmuhely: "Kovácsműhely", bajitalbolt: "Bájitalbolt", konyha: "a lakásod tűzhelye / tábortűz", asztalos: "Asztalosműhely", tanya: "Gyuri munkapadja a tanyán", ekszeresz: "Ékszerész műhely" };
-const SHOP_NAME_HU = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", piac: "Piaci árus", asztalos: "Asztalos", titkosbolt: "Titkos bolt (Árnyárus)", ekszeresz: "Ékszerész" };
+const STATION_NAME = { kovacsmuhely: "Kovácsműhely", bajitalbolt: "Bájitalbolt", konyha: "a lakásod tűzhelye / tábortűz", asztalos: "Asztalosműhely", tanya: "Gyuri munkapadja a tanyán", ekszeresz: "Ékszerész műhely", szabo: "Szabóműhely" };
+const SHOP_NAME_HU = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", piac: "Piaci árus", asztalos: "Asztalos", titkosbolt: "Titkos bolt (Árnyárus)", ekszeresz: "Ékszerész", szabo: "Szabó" };
 /* a receptek és a boltok kínálata a játék adataiból (mindig naprakész) */
 const RECIPE_LIST = () => "## Receptek (hol, hányas szinttől, mi kell hozzá)\n" + Object.entries(RECIPES).map(([id, r]) =>
   `- ${ITEMS[id].name}${r.out > 1 ? ` (×${r.out})` : ""}: ${STATION_NAME[r.station] || r.station}, ${r.lvl}. szint — ${Object.entries(r.in).map(([k, n]) => `${n} ${ITEMS[k].name}`).join(", ")}`).join("\n")
