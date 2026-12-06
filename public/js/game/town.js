@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208u";
-import { DIALOGS } from "./dialogs.js?v=20261208u";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208u";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208u";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208u";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208u";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208u";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208u";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208v";
+import { DIALOGS } from "./dialogs.js?v=20261208v";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208v";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208v";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208v";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208v";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208v";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208v";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -186,13 +186,23 @@ function tinted(src, filter) {
 
 /* ── Alak: 16×16-os kockák a karakterlapon; oszlop = irány, sor = járás-fázis (0–3) ── */
 const DIR_COL = { down: 0, up: 1, left: 2, right: 3 };
-function drawChar(g, X, Y, k, sprite, dir, frame) {
+/* 12-06: színezett figura (gyakorlóárny, főellenség, Panni, futár): a színszűrőt EGYSZER festjük rá egy vászonra, és azt rajzoljuk —
+   a képkockánkénti ctx.filter nagyon lassú (szaggatott tőle a mozgás, főleg telefonon) */
+const tintCache = new Map();
+function tintedImg(im, key, tint) {
+  if (!tint || !im) return im;
+  const k = key + "|" + tint;
+  let c = tintCache.get(k);
+  if (!c) { c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.filter = tint; g.drawImage(im, 0, 0); tintCache.set(k, c); }
+  return c;
+}
+function drawChar(g, X, Y, k, sprite, dir, frame, tint) {
   // sprite: a csomag figurájának neve, vagy a karakterkészítőben készült figura útvonala ("/assets/game/pchars/…")
   const key = sprite.startsWith("/") ? "u:" + sprite : "c:" + sprite;
   const im = IMG[key];
   if (!im) { if (!(key in IMG)) { IMG[key] = null; loadImg(key, key.startsWith("u:") ? sprite : `${A}chars/${sprite}.png`); } return; }
   g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(X + 8 * k, Y + 15 * k, 5 * k, 2 * k, 0, 0, 7); g.fill();
-  g.drawImage(im, DIR_COL[dir] * 16, (frame % 4) * 16, 16, 16, X, Y, 16 * k, 16 * k);
+  g.drawImage(tintedImg(im, key, tint), DIR_COL[dir] * 16, (frame % 4) * 16, 16, 16, X, Y, 16 * k, 16 * k);
 }
 const lookOf = n => TOWN.looks[((n % TOWN.looks.length) + TOWN.looks.length) % TOWN.looks.length];
 
@@ -980,15 +990,15 @@ function render(now) {
     }
     const X = Math.round(c.x * T * S - camX), Y = Math.round(c.y * T * S - camY);
     const big = c.mob?.big, en = c.mob && ENEMIES[c.mob.kind];
-    if (en?.tint || c.tint) ctx.filter = en?.tint || c.tint;
+    const tint = en?.tint || c.tint || null;   // 12-06: előre megfestve (tintedImg), nem ctx.filter-rel
     if (c.mob && en.boss) {        // főellenség: nagyobb, animált csík (12-06: a 2×2 mezős főellenség 3 mező magas)
       const bo = en.boss, key = "u:boss:" + bo.file;
       if (!(key in IMG)) { IMG[key] = null; loadImg(key, `${A}mobs/${bo.file}`); }
-      if (IMG[key]) big ? ctx.drawImage(IMG[key], (Math.floor(now / 160) % bo.frames) * bo.size, 0, bo.size, bo.size, X - 8 * S, Y - 16 * S, 48 * S, 48 * S)
-                        : ctx.drawImage(IMG[key], (Math.floor(now / 160) % bo.frames) * bo.size, 0, bo.size, bo.size, X - 8 * S, Y - 16 * S, 32 * S, 32 * S);
-    } else if (big) drawChar(ctx, X, Y, 2 * S, c.sprite, c.dir, c.frame);   // nagyított sima figura, 2×2 mezőn
-    else drawChar(ctx, X, Y, S, c.sprite, c.dir, c.frame);
-    ctx.filter = "none";
+      const bim = tintedImg(IMG[key], key, tint);
+      if (bim) big ? ctx.drawImage(bim, (Math.floor(now / 160) % bo.frames) * bo.size, 0, bo.size, bo.size, X - 8 * S, Y - 16 * S, 48 * S, 48 * S)
+                   : ctx.drawImage(bim, (Math.floor(now / 160) % bo.frames) * bo.size, 0, bo.size, bo.size, X - 8 * S, Y - 16 * S, 32 * S, 32 * S);
+    } else if (big) drawChar(ctx, X, Y, 2 * S, c.sprite, c.dir, c.frame, tint);   // nagyított sima figura, 2×2 mezőn
+    else drawChar(ctx, X, Y, S, c.sprite, c.dir, c.frame, tint);
     tags.push({ c, cx: X + (big ? T * S : T * S / 2), y: big ? Y - 16 * S : Y });
   }
   if (cur.kind === "dungeon" && vis) {   // köd: amit még nem láttál, fekete; amit már igen, de most nem, sötét

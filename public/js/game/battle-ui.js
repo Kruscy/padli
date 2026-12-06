@@ -1,9 +1,9 @@
 /* ── Townia harcképernyő (a szerver vezeti a harcot: server/lib/battle.js) ──
    Felül az ellenségek, alul a csapat; minden körben választasz (csapás időzítve / képesség / tárgy / védekezés / menekülés),
    aztán a szerver eseményeit sorban lejátsszuk (effekt, felugró szám, csíkok). */
-import { ITEMS } from "./craft-data.js?v=20261208u";
-import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261208u";
-import { toast, gameState, loadState } from "./ui.js?v=20261208u";
+import { ITEMS } from "./craft-data.js?v=20261208v";
+import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261208v";
+import { toast, gameState, loadState } from "./ui.js?v=20261208v";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -72,14 +72,26 @@ function render() {
 }
 // az ellenségek kis animációja (alap-képkocka, lassan váltva)
 let foeAnim = null;
+/* 12-06: a színezett szörnyet egyszer festjük meg (a képkockánkénti filter lassú) */
+const tintC = new Map();
+function tinted(im, key, tint) {
+  if (!tint || !im) return im;
+  let c = tintC.get(key + "|" + tint);
+  if (!c) { c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.filter = tint; g.drawImage(im, 0, 0); tintC.set(key + "|" + tint, c); }
+  return c;
+}
 function drawFoes() {
   cancelAnimationFrame(foeAnim);
+  let last = -1;
   const tick = async now => {
     if (!B) return;
+    const fk = Math.floor(now / 80);   // 12-06: csak ha új képkocka jön (eddig másodpercenként 60-szor rajzolt újra)
+    if (fk === last) { foeAnim = requestAnimationFrame(tick); return; }
+    last = fk;
     for (const c of document.querySelectorAll("#btEnemies canvas")) {
       const e = ENEMIES[c.dataset.kind], g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 96, 96);
       if (e.boss) { const im = await loadImg(`${A}mobs/${e.boss.file}`); if (im) { const fr = Math.floor(now / 160) % e.boss.frames; g.drawImage(im, fr * e.boss.size, 0, e.boss.size, e.boss.size, 0, 0, 96, 96); } }
-      else { const im = await loadImg(`${A}mobs/${e.sheet}`); if (im) { const fr = Math.floor(now / 220) % 4; g.filter = e.tint || "none"; e.bigSprite ? g.drawImage(im, 0, fr * 16, 16, 16, 0, 0, 96, 96) : g.drawImage(im, 0, fr * 16, 16, 16, 8, 8, 80, 80); g.filter = "none"; } }
+      else { const im0 = await loadImg(`${A}mobs/${e.sheet}`), im = tinted(im0, e.sheet, e.tint); if (im) { const fr = Math.floor(now / 220) % 4; e.bigSprite ? g.drawImage(im, 0, fr * 16, 16, 16, 0, 0, 96, 96) : g.drawImage(im, 0, fr * 16, 16, 16, 8, 8, 80, 80); } }
     }
     foeAnim = requestAnimationFrame(tick);
   };
