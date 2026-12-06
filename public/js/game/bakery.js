@@ -2,7 +2,7 @@
    Kemence (3–5 hely): kiválasztott tésztát betolni, aranybarnán kivenni (korán nyers, későn odaég).
    Pult: a vevők sorban kérnek; ha megvan a polcon, koppints rájuk. A türelmük fogy; ha elfogy, elmennek.
    A szint (bakery_level) szerint nő a kemence, és új pékáruk jönnek. */
-import { toast, closePanel, loadState } from "./ui.js?v=20261209d";
+import { toast, closePanel, loadState } from "./ui.js?v=20261209f";
 
 const $ = id => document.getElementById(id);
 const PRODUCTS = [
