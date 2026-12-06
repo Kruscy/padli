@@ -111,7 +111,11 @@ function renderDet() {
     ${u.length ? `<h3>Mihez kell (${u.length})</h3><p>${u.map(k => `${ico(k, "")} <span class="wk-link" data-go="${k}">${esc(ITEMS[k].name)}</span>`).join(" · ")}</p>` : ""}`;
   $("wkDet").scrollTop = 0;
 }
-function go(id) { sel = id; renderList(); renderDet(); history.replaceState(null, "", "#" + id); if (innerWidth < 820) $("wkDet").scrollIntoView({ behavior: "smooth" }); }
+function go(id) {   // 12-06: a leírás rögtön a szemed elé ugrik (gépen és telefonon is)
+  sel = id; renderList(); renderDet(); history.replaceState(null, "", "#" + id);
+  const top = $("wkDet").getBoundingClientRect().top + scrollY - 80;
+  if (Math.abs(scrollY - top) > 40) scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+}
 $("wkQ").addEventListener("input", e => { q = e.target.value; renderList(); });
 $("wkCats").addEventListener("click", e => { const b = e.target.closest("button[data-c]"); if (b) { ccat = b.dataset.c; renderCats(); renderList(); } });
 document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g && ITEMS[g.dataset.go]) { e.preventDefault(); go(g.dataset.go); } });
