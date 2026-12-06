@@ -36,8 +36,15 @@ export const NODES = {
   v: { name: "Levendula",    item: "levendula", skill: "alch" },
   f: { name: "Fagyökér",     item: "fa", skill: "wood" },
   k: { name: "Kristálycsokor", item: "ametiszt", skill: "alch", rare: true },
+  // 12-06: a felszereléshez — nemesfémek és drágakövek a mélyebb szinteken
+  e: { name: "Ezüstér",      item: "ezusterc", skill: "jewel" },
+  a: { name: "Aranyér",      item: "aranyrog", skill: "jewel" },
+  m: { name: "Mithrilér",    item: "mithrilerc", skill: "smith" },
+  z: { name: "Zöld kristály", item: "smaragd", skill: "jewel", rare: true },
+  y: { name: "Napkő",        item: "topaz", skill: "jewel", rare: true },
 };
-const NODE_POOL = n => ["o", "o", "s", "g", "g", "c", "f", ...(n >= 2 ? ["r", "v"] : []), ...(n >= 4 ? ["r", "s", "k"] : []), ...(n >= 6 ? ["k", "o"] : [])];
+const NODE_POOL = n => ["o", "o", "s", "g", "g", "c", "f", ...(n >= 2 ? ["r", "v", "e"] : []), ...(n >= 3 ? ["z"] : []), ...(n >= 4 ? ["r", "s", "k", "a", "e"] : []),
+  ...(n >= 5 ? ["y", "a"] : []), ...(n >= 6 ? ["k", "o", "m", "m"] : [])];
 
 export function genFloor(n) {
   const r = rng(7919 * n + 4321);

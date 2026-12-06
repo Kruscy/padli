@@ -26,11 +26,12 @@ export const GAME_GUIDE = `
 - A városban a virágokról kamillát, a bokrokról csipkebogyót szedhetsz (koppints rájuk; 15 perc múlva nőnek újra).
 
 ## Szakmák (mindegyiknek saját szintje van, a táskában látszik)
-- ⚒️ Kovácsolás (Kovácsműhely), ⚗️ Alkímia (Bájitalbolt), 🍳 Főzés (a saját lakásod tűzhelye, vagy a kazamata tábortüze), 🪚 Asztalosság (Asztalosműhely), 🌾 Gazdálkodás (Gyuri tanyája).
+- ⚒️ Kovácsolás (Kovácsműhely), ⚗️ Alkímia (Bájitalbolt), 🍳 Főzés (a saját lakásod tűzhelye, vagy a kazamata tábortüze), 🪚 Asztalosság (Asztalosműhely), 💎 Ékszerészet (Ékszerész, a Céhház mellett), 🌾 Gazdálkodás (Gyuri tanyája).
 - Készítéskor mini-játékok jönnek (hevítés, kalapálás, keverés, fűrészelés…); minél jobban megy, annál több csillag: ★ zöld (jó), ★★ kék (ritka), ★★★ lila (epikus), fejlesztve ★★★+1…+3 narancs (legendás).
 - Ha nincs anyagod, a Kovács, a Bájitalos és az Asztalos bérmunkában elkészíti díjért (★1).
 - Kicsi segéd: a készítés-ablakban minden recept mellett „🧒 Segéd” gomb. Megadod, hány adagot készítsen, és ő elkészíti helyetted (akkor is, ha elmész), a kész áru a táskádba kerül. Látod is, ahogy a műhelyben a ládától a munkahelyig szaladgál. Egyszerre csak egy dologra kérheted meg, és ügyetlenke: kétszer annyi anyagot használ el, mint te.
 - Ételek: megenni a táskából lehet; jóllakottan +20% tapasztalat jár, a gyógyító étel életerőt is ad.
+- Az alap ételek fél óráig egy kicsike bónuszt is adnak (kis falat, egyszerre egy): Rántotta +1 gyorsaság, Palacsinta gyorsabb energia, Kenyér gyorsabb életerő-töltődés, Lecsó +4% védelem, Gombapörkölt +4% varázserő, Gulyás +4% támadás, Almás pite +5% szakmai tapasztalat, Húsgombóc +4% életerő, Mézeskalács +1 pont a mini-játékokra. A Hősök lakomája a manát, a Mesterek lakomája az energiát is 50%-kal gyorsabban tölti.
 
 ## Italok
 - Az italok FIX értéket töltenek (csillagonként +15%): Gyógyital +40, Erős gyógyital +120 (Alkímia 4.), Nagy gyógyital +300 (7.), Életelixír +700 (10.); Manaital +25, Erős manaital +70 (5.), Manaelixír +180 (9.). A jobbak a gyengébb italból + levendulapárlatból, mézből, csipkéből, a legjobbak Erősítőkőből, ametisztből készülnek — mélyebben a kazamatában ezek kellenek. Erősítő főzet, Tisztánlátás főzete: csak harcban hatnak.
@@ -49,7 +50,8 @@ export const GAME_GUIDE = `
 - A főellenségek (a szintek bossai, a fenevad) és a kalandor vadászatainak szörnyei a csapat legmagasabb szintű tagjához igazodnak: az ajánlott szint fölött szintenként +10% életerő és +8% sebzés, de a jutalom is szintenként +10%.
 - A harci képernyőn minden szörny feje fölött látszik, mire készül abban a körben (sima támadás, vagy pirosan a különleges, pl. 🌊 Mocsárhullám). Amivel még nem harcoltál, annak a különleges támadása „❓❓❓”. A nagy, mindenkit eltaláló támadást egy körrel előbb jelzi: ilyenkor védekezzetek (felezi a sebzést), vagy kábítsátok el!
 - Kábító képességek: harcos – Pajzsdöfés (2. szint), vadász – Kábító nyíl (3.), mágus – Bénító villám (4.), gyógyító – Vakító fény (4.). A kábult szörny kimarad abból a körből; utána 4 körig nem lehet újra elkábítani (a következő nagy támadás ellen már védekezni kell). A társak maguktól is kábítanak, ha nagy támadás jön.
-- A kör elején a társaidnak parancsot adhatsz (védekezzen, támadjon, vagy melyik képességét használja), van „Mindenki védekezzen!” gomb is; különben maguktól döntenek.
+- A társaidnak úgy adsz parancsot, hogy a harcban rákattintasz a képükre: saját menü jön (Támadj → kire, Védekezz, Használj képességet → melyiket és kire, Dönts magad); van „Mindenki védekezzen!” gomb is. Ha nem kapnak parancsot, maguktól döntenek.
+- Ha a harcban kattintasz valamire, a számláló 5 mp-re megáll (körönként legfeljebb 40 mp-ig). Ha más játékos is van a csapatban, és már választottál, az „🏃 Elmenekülök most” gombbal nem kell megvárnod a kört (főellenség elől nincs menekvés).
 - A Céhházban kalandor-társakat bérelhetsz napokra (legfeljebb 3; egy harcban 4-en vagytok). A szörnyek erősebbek, ha többen vagytok.
 - Szintlépéskor a Profilban tulajdonságpontokat és képességpontokat oszthatsz el.
 - Vereségnél a pénzed egy kis részét elveszíted. Visszatérés-tekercs: a kazamatából harcon kívül azonnal a bejárat elé visz.
@@ -73,7 +75,26 @@ export const GAME_GUIDE = `
 - Üzletsor: bérelhető boltod lehet napokra. Kirakod az árut a polcra, a vevők akkor is jönnek, ha nem vagy ott; a kasszából kiveheted a pénzt.
 - Segéd (pl. Zsófi) is felvehető: a sorba tett dolgokat elkészíti a hozzávalóidból, a kész árut egyből a polcra teheti.
 
+## Felszerelés (Profil → 🧥 Felszerelés, ez a profil első füle)
+- Két szett van: ⚔️ Harci és 🛠️ Szakmai. Csak a FELVETT darab számít (nem elég, ha a táskában van). A felvett darab nem adható el, nem rakható polcra, nem használható alapanyagnak — előbb le kell venni.
+- Harci helyek: fegyver, pajzs, fej, test, kesztyű, láb, két gyűrű (kezenként egy), fülbevaló, nyaklánc, karkötő.
+- Kasztonként más fegyver és páncél: harcos — kard (Kard → Acélkard → Rúnakard → Sárkánypenge), pajzs, nehéz vas/acél/rúna/sárkány páncél (Kovács); vadász — íj (Vadászíj → Visszacsapó íj → Szélíj → Főnixíj) és bőrpáncél (Asztalos); mágus — bot (Tölgybot → Kristálybot → Holdbot → Csillagbot, Asztalos) és szövet talár/süveg (Bájitalos); gyógyító — könyv (Gyógyítók kézikönyve → Fénykönyv → Szent kódex → Az Életfa könyve, Bájitalos), szövet talár és pajzs.
+- Négy fokozat: I. (4–6. szakmai szint), II. (9–11.), III. (15–17., kell hozzá Lélekkristály), IV. (21–23., mithril, Napkő-topáz, több Lélekkristály). Viselni: II. 8., III. 13., IV. 18. harci szinttől.
+- 💎 Ékszerész (új műhely a Céhház mellett, Ékszerész Edit, szakma: Ékszerészet): harci ékszerek (Réz → Ezüst → Arany → Mithril gyűrű, fülbevaló, nyaklánc, karkötő) és szakmai ékszerek (Inas → Legény → Mester → Nagymester: több tapasztalat, mini-játék pont, energia, jobb csillagú termés).
+- Szakmai szett: kalap, kötény, munkáskesztyű, facipő/csizma (Gyuri gazda munkapadján, Gazdálkodás) + eszközök: minden mini-játékhoz a hozzá illő (kosár, sarló, ásó, balta, csákány, vödör, kés, kapa, locsolókanna, kalapács, üst, fűrész, ékszerészcsipesz). Az eszköz I./II./III. (acél, mithril) fokozata több termést vagy több pontot ad. A kőfejtőben a csákány/balta/ásó felvéve kell.
+- Új anyagok: ezüstérc (Mélykazamata 2. szinttől), aranyrög (4.), mithrilérc (6.), smaragd (3.), Napkő-topáz (5.), Holdselyem (szörnyek, 3. szinttől), bőr (Gyuri munkapadja, vagy szörnyek a 2. szinttől), vászon (Asztalos, csalánból), Lélekkristály (a szintek főellenségei a 2. szinttől és a vadászatok szörnyei).
+- A túl könnyű recept egyre kevesebb tapasztalatot ad (ha a szinted 4-gyel a recepté fölött van, szintenként −15%).
+
+## Kérések fala (Kalandor céh)
+- Bármelyik boltban (Vásárlás fül → „📜 Kérést adok le”) kérhetsz bármit (pl. 5 gyógyital, egy ★★ acélkard), és megadod, mennyit fizetsz darabjáért. A jutalmat előre leteszed, a céh őrzi.
+- A kérés kikerül a Céhház falára („📌 Kalandorok kérései”, a menüből is megnézhető). Aki elhozza, a Céhházban adja át: a tárgy egyből a kérő táskájába kerül, a jutalom az övé. 7 nap után lejár, a maradék pénz visszajár. Egyszerre 6 kérésed lehet.
+- Új kérésnél Panni, a céh hírvivője végigszalad a városon és Gyuri tanyáján, és kiabál.
+
+## Chat
+- A 💬 gombbal nyílik: két fül, „Beszélgetés” (alap) és „Rendszer” (érkezések, a játék üzenetei, hírek); visszagörgethető.
+
 ## Városi boltok és a céh
+- Az áru kategóriánként látszik (fegyverek, páncélok, ékszerek, italok, ételek, alapanyagok…), fent szűrőgombokkal.
 - A boltok a készletükből árulnak; amit eladsz nekik, az feltölti a készletüket. Ha valamiből kevés van, a Céhházban „bolti kérés” lesz rá, amiért jól fizetnek.
 - A boltokban a „🤝 Beszállítók” fül mutatja, kik hozták az árut az elmúlt héten.
 

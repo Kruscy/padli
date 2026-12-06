@@ -1,12 +1,14 @@
 /* ── Townia (Padlizsán-város) felület: pénz/táska, bolt, készítés (receptek + mini-játékok), céhes megbízások, gyűjtés ── */
 import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel, skillOf, catOf, STAGE_NAMES, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyParts, moneyText, QUEST_FENEVAD, SCROLL_RECIPE, STOCKED, WORKSHOPS, shopItems, commissionFee, commissionNeed, guildPay,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
-  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes } from "./craft-data.js?v=20261208b";
-import { runStages } from "./minigames.js?v=20261208b";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208b";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208b";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208b";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208b";
+  JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
+  GEAR, SLOTS, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff } from "./craft-data.js?v=20261208d";
+import { runStages } from "./minigames.js?v=20261208d";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208d";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208d";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208d";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208d";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -39,6 +41,7 @@ async function api(path, body) {
   return j;
 }
 export function toast(text, bad) {
+  try { window.__gSys?.(String(text)); } catch {}   // 12-06: a Rendszer chat-fülön visszaolvasható
   const t = $("gToast"); t.textContent = text; t.className = bad ? "bad show" : "show";
   clearTimeout(toast.t); toast.t = setTimeout(() => t.className = "", 2600);
 }
@@ -75,7 +78,7 @@ const openMapPanel = () => mapHandler?.();
 const menuOpen = on => { $("gMenuList").hidden = !on; $("gMenuBtn").classList.toggle("on", on); };
 $("gMenuBtn").addEventListener("click", e => { e.stopPropagation(); menuOpen($("gMenuList").hidden); });
 document.addEventListener("pointerdown", e => { if (!e.target.closest?.("#gMenu")) menuOpen(false); });
-const MENU = { gBagBtn: () => openBag(), gProfBtn: () => openProfile(), gQuestBtn: () => openQuestLog(), gMapBtn: openMapPanel, gPartyBtn: () => openParty(), gJournalBtn: () => openJournal() };
+const MENU = { gBagBtn: () => openBag(), gProfBtn: () => openProfile("felszereles"), gReqBtn: () => openRequestsWall(), gQuestBtn: () => openQuestLog(), gMapBtn: openMapPanel, gPartyBtn: () => openParty(), gJournalBtn: () => openJournal() };
 for (const [id, fn] of Object.entries(MENU)) $(id).addEventListener("click", () => { menuOpen(false); fn(); });
 
 /* ── Táska ── */
@@ -88,28 +91,36 @@ const STATUS_DESC = { erositett: "30%-kal nagyobbat ütsz", aldott: "20%-kal kis
 export function itemInfo(id) {
   const it = ITEMS[id]; if (!it) return [];
   const out = [], b = BATTLE_ITEMS[id];
-  if (WEAPONS[id]) out.push(`⚔️ Fegyver: +${WEAPONS[id]}% támadás (★★: +${Math.round(WEAPONS[id] * 1.25)}%, ★★★: +${Math.round(WEAPONS[id] * 1.5)}%, fejlesztve még több). Harcban a táskádban lévő legjobbat használod.`);
-  if (ARMOR[id]) out.push(`🛡️ Páncél: +${ARMOR[id]}% védelem (★★: +${Math.round(ARMOR[id] * 1.25)}%, ★★★: +${Math.round(ARMOR[id] * 1.5)}%). A legjobbat viseled.`);
+  const g = GEAR[id];   // 12-06: felszerelés — hely, kaszt, fokozat, értékek
+  if (g && g.slot !== "eszkoz") {
+    const where = g.slot === "gyuru" ? "gyűrű (kezenként egy)" : SLOTS[g.slot].name.toLowerCase();
+    out.push(`${g.set === "combat" ? "⚔️ Harci" : "🛠️ Szakmai"} felszerelés — ${where}, ${TIERS[g.tier].name} fokozat${g.cls ? ` · csak ${g.cls.map(k => CLASS_HU[k]).join(" / ")}` : ""}${g.set === "combat" && TIERS[g.tier].wl > 1 ? ` · ${TIERS[g.tier].wl}. harci szinttől` : ""}.`);
+    out.push(`📈 ${gearText(id, 1)} (★★: ${gearText(id, 2)} · ★★★: ${gearText(id, 3)}). A Profil → Felszerelés fülön veheted fel; felvéve nem adható el.`);
+  }
+  if (g?.tool) out.push(`🛠️ Szakmai eszköz (${TIERS[g.tier].name} fokozat) — ${TOOL_KINDS[g.tool].use}. Csak felvéve hat (Profil → Felszerelés → Szakmai): ${STATION_TOOL && Object.values(STATION_TOOL).includes(g.tool) ? `készítéskor +${TOOL_FX.pts[g.tier]} pont minden mini-játékra` : g.tool === "locsolo" ? `−${Math.round(TOOL_FX.grow[g.tier] * 100)}% növekedési idő a bérföldön` : `+${TOOL_FX.yield[g.tier]} termés gyűjtésnél`}${g.tool === "kapa" ? `, +${TOOL_FX.yield[g.tier]} termés ágyásonként` : ""}${g.tool === "kes" ? `, gyűjtésnél +${TOOL_FX.yield[g.tier]} termés` : ""}.`);
+  if (MATERIAL_SOURCE[id]) out.push(`📍 Lelőhely: ${MATERIAL_SOURCE[id]}.`);
   if (b?.heal) out.push(`❤️ Gyógyít: +${b.heal} életerő${it.food ? "" : ` (csillagonként +15%: ★★ ${healOf(id, 2)}, ★★★ ${healOf(id, 3)})`} — harcban és harcon kívül is.`);
   if (b?.mana) out.push(`🔷 Mana: +${b.mana} mana (★★ ${manaOf(id, 2)}, ★★★ ${manaOf(id, 3)}) — harcban és harcon kívül is.`);
   if (b?.status) out.push(`${STATUS[b.status].emoji} Harcban: ${STATUS[b.status].name} ${b.turns} körig — ${STATUS_DESC[b.status] || ""}.`);
   if (it.food) out.push(`🍽️ Étel: ${it.food} percig jóllakott leszel, addig +20% tapasztalatot kapsz (csillagonként +25% idő).`);
+  const sn = snackOf(id, 1);
+  if (sn) out.push(`🥪 Kis falat ${SNACK_MINUTES} percig: ${Object.entries(sn).map(([k, v]) => SNACK_TEXT[k](v)).join(", ")} (egyszerre egy kis falat hat, a lakomák mellé is).`);
   if (it.buff) { const b2 = buffOf(id, 2), b3 = buffOf(id, 3);
-    out.push(it.buff.kind === "combat" ? `⚔️ Harci erősítés ${BUFF_MINUTES} percig: +${it.buff.pct}% támadás és védelem (★★ ${b2.pct}%, ★★★ ${b3.pct}%).`
-      : `🎓 Szakmai erősítés ${BUFF_MINUTES} percig: +${it.buff.pct}% tapasztalat minden szakmában${it.buff.pts ? `, és +${it.buff.pts} pont minden mini-játékra (jobb csillag)` : ""} (★★ ${b2.pct}%, ★★★ ${b3.pct}%).`); }
+    out.push(it.buff.kind === "combat" ? `⚔️ Harci erősítés ${BUFF_MINUTES} percig: +${it.buff.pct}% támadás és védelem${it.buff.mpRegen ? `, ${it.buff.mpRegen}%-kal gyorsabban töltődő mana` : ""} (★★ ${b2.pct}%, ★★★ ${b3.pct}%).`
+      : `🎓 Szakmai erősítés ${BUFF_MINUTES} percig: +${it.buff.pct}% tapasztalat minden szakmában${it.buff.pts ? `, +${it.buff.pts} pont minden mini-játékra (jobb csillag)` : ""}${it.buff.eregen ? `, ${it.buff.eregen}%-kal gyorsabban töltődő energia` : ""} (★★ ${b2.pct}%, ★★★ ${b3.pct}%).`); }
   if (hasQ(id) && !RECIPES[id]) out.push("⭐ Csillagos alapanyag: ami belőle készül, legfeljebb ilyen csillagos lehet. Gyűjtésnél a szinttel és a jó mini-játékkal nő a jobb csillag esélye.");
   if (it.luck) out.push(`🍀 Megiszod, és ${luckMinutes(1)} percig (csillagonként +15 perc) szerencsés vagy: a harcokban kétszer akkora eséllyel esik zsákmány (és hozzád kerül), +10% kritikus találat; gyűjtésnél, aratásnál jobb csillagú alapanyagot találsz; készítéskor bármilyen szinten 5% esély, hogy egy csillaggal jobb sikerül.`);
   if (it.energy) out.push(`⚡ +${it.energy} energia Gyuri gazda tanyáján a munkákhoz (nem mana!)${id === "gazdaero" ? " — a kalandozók felesleges erejéből főzik" : ""}.`);
-  const toolFor = [...new Set(Object.entries(WORKS).filter(([, w]) => w.tool === id && !w.need).map(([k, w]) => ITEMS[w.item || k].name))];
-  const needFor = [...new Set(Object.entries(WORKS).filter(([, w]) => w.tool === id && w.need).map(([k, w]) => ITEMS[w.item || k].name))];
-  if (toolFor.length) out.push(`🔧 Gyűjtőszerszám a tanyán: ha nálad van, +1 termést ad — ${toolFor.join(", ")}.`);
+  const tk = g?.tool || id;
+  const toolFor = [...new Set(Object.entries(WORKS).filter(([, w]) => w.tool === tk && !w.need).map(([k, w]) => ITEMS[w.item || k].name))];
+  const needFor = [...new Set(Object.entries(WORKS).filter(([, w]) => w.tool === tk && w.need).map(([k, w]) => ITEMS[w.item || k].name))];
+  if (toolFor.length) out.push(`🔧 Gyűjtőszerszám a tanyán (felvéve) — ${toolFor.join(", ")}.`);
   if (needFor.length) out.push(`⛏️ Kell hozzá a kőfejtőben (Gyuri birtokának délkeleti szélén, dupla hozam): ${needFor.join(", ")}.`);
   if (DURABILITY[id]) out.push(`🛠️ Kopik: harconként / munkánként 1 pont. A Kovács anyagért megjavítja; 0-nál végleg eltörik.`);
   if (id === "erositoko") out.push("✨ A Kovácsnál a fegyvert és a szerszámot fejleszti vele (★★★ fölé is). A kőfejtőben és a kazamata mélyén (4. szinttől) lehet rá bukkanni.");
   if (it.recall) out.push("📜 A Mélykazamatában, harcon kívül felolvasva egy pillanat alatt a bejárat elé visz.");
   if (FURNITURE[id]) out.push("🛋️ Bútor: a saját házadban elhelyezhető (Berendezés).");
-  if (id === "locsolo") out.push("🌾 Ha nálad van, a bérföldön 20%-kal gyorsabban nő, amit elvetsz.");
-  if (id === "kapa") out.push("🌾 Ha nálad van, a bérföldön ágyásonként +1 termést aratsz.");
+
   if (CROPS[id]) out.push(`🌱 Gyuri gazda bérföldjén termeszthető (Gazdálkodás ${CROPS[id].lvl}. szinttől, ${CROPS[id].grow} perc).`);
   const uses = Object.entries(RECIPES).filter(([, r]) => r.in[id]).map(([k, r]) => r.title || ITEMS[k].name);
   if (uses.length) out.push(`🔧 Hozzávaló: ${uses.slice(0, 5).join(", ")}${uses.length > 5 ? "…" : ""}`);
@@ -118,8 +129,8 @@ export function itemInfo(id) {
   return out;
 }
 /* Honnan szerezhető: recept (hol, szint, hozzávalók), gyűjtés (város, tanya, kőfejtő, bérföld, kazamata), boltok, zsákmány */
-const STATION_HU = { kovacsmuhely: "a Kovácsműhelyben", bajitalbolt: "a Bájitalboltban", konyha: "a lakásod tűzhelyén (vagy a kazamata tábortüzénél)", asztalos: "az Asztalosműhelyben", tanya: "Gyuri munkapadján a tanyán" };
-const SHOP_HU = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", piac: "Piac", asztalos: "Asztalos", titkosbolt: "Titkos bolt" };
+const STATION_HU = { kovacsmuhely: "a Kovácsműhelyben", bajitalbolt: "a Bájitalboltban", konyha: "a lakásod tűzhelyén (vagy a kazamata tábortüzénél)", asztalos: "az Asztalosműhelyben", ekszeresz: "az Ékszerésznél (a Céhház mellett)", tanya: "Gyuri munkapadján a tanyán" };
+const SHOP_HU = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", piac: "Piac", asztalos: "Asztalos", titkosbolt: "Titkos bolt", ekszeresz: "Ékszerész" };
 const DEEP_SRC = { vaserc: "Vasérc-ér", rezerc: "Rézérc-ér", szen: "Széntelep", gomba: "Gombatelep", csalan: "Csalán", levendula: "Levendula", fa: "Fagyökér", ametiszt: "Kristálycsokor" };
 export function howToGet(id) {
   const out = [], r = RECIPES[id];
@@ -152,16 +163,18 @@ function infoBox(id) {
 const minsLeft = t => Math.max(0, Math.round((new Date(t) - Date.now()) / 60000));
 export function buffLine() {
   const b = S?.buffs || {}, o = [];
-  if (b.combat) o.push(`⚔️ <b>+${b.combat.pct}%</b> támadás és védelem (${esc(ITEMS[b.combat.item]?.name || "lakoma")}, még ${minsLeft(b.combat.until)} perc)`);
-  if (b.life) o.push(`🎓 <b>+${b.life.pct}%</b> szakmai tapasztalat${b.life.pts ? `, +${b.life.pts} pont a mini-játékokra` : ""} (${esc(ITEMS[b.life.item]?.name || "lakoma")}, még ${minsLeft(b.life.until)} perc)`);
+  if (b.combat) o.push(`⚔️ <b>+${b.combat.pct}%</b> támadás és védelem${b.combat.mpRegen ? `, ${b.combat.mpRegen}%-kal gyorsabb mana` : ""} (${esc(ITEMS[b.combat.item]?.name || "lakoma")}, még ${minsLeft(b.combat.until)} perc)`);
+  if (b.life) o.push(`🎓 <b>+${b.life.pct}%</b> szakmai tapasztalat${b.life.pts ? `, +${b.life.pts} pont a mini-játékokra` : ""}${b.life.eregen ? `, ${b.life.eregen}%-kal gyorsabb energia` : ""} (${esc(ITEMS[b.life.item]?.name || "lakoma")}, még ${minsLeft(b.life.until)} perc)`);
   if (b.luck) o.push(`🍀 <b>Szerencse</b>: dupla zsákmány, +10% kritikus, jobb csillagú gyűjtés, 5% esély jobb csillagra készítéskor (még ${minsLeft(b.luck.until)} perc)`);
+  if (b.snack) o.push(`🥪 ${Object.entries(b.snack.eff || {}).map(([k, v]) => SNACK_TEXT[k]?.(v)).filter(Boolean).join(", ")} (${esc(ITEMS[b.snack.item]?.name || "kis falat")}, még ${minsLeft(b.snack.until)} perc)`);
   return o.length ? `<p class="gbuffs">${o.join("<br>")}</p>` : "";
 }
 const usable = id => { const b = BATTLE_ITEMS[id]; return !!ITEMS[id]?.energy || !!ITEMS[id]?.luck || (!!b && !ITEMS[id]?.food && !!(b.heal || b.mana)); };
 export async function openBag(sel = null) {
   await loadState();
   if (!S) return toast("A táska még nem elérhető.", true);
-  const items = S.items.map((r, i) => `<button type="button" class="gitem ${tierCls(r.q)} ${sel === i ? "on" : ""}" data-i="${i}" title="${esc(ITEMS[r.item]?.name || r.item)}${r.q ? ` · ${TIER_NAME[r.q]}` : ""}">${icon(r.item)}<span class="n">${r.qty}</span><span class="q">${stars(r.q)}</span><small>${iname(r.item, r.q)}</small></button>`).join("");
+  const res = reservedOf(S.equip || {});
+  const items = S.items.map((r, i) => `<button type="button" class="gitem ${tierCls(r.q)} ${sel === i ? "on" : ""}" data-i="${i}" title="${esc(ITEMS[r.item]?.name || r.item)}${r.q ? ` · ${TIER_NAME[r.q]}` : ""}${res.get(`${r.item}|${r.q}`) ? " · felszerelve" : ""}">${icon(r.item)}<span class="n">${r.qty}</span>${res.get(`${r.item}|${r.q}`) ? `<span class="geqd" title="felszerelve">🧥</span>` : ""}<span class="q">${stars(r.q)}</span><small>${iname(r.item, r.q)}</small></button>`).join("");
   const fed = S.fedUntil && new Date(S.fedUntil) > new Date() ? Math.round((new Date(S.fedUntil) - Date.now()) / 60000) : 0;
   const v = S.vit;
   const vit = v ? `<div class="gvit"><span>❤️ ${v.hp}/${v.maxhp}</span><div class="gxp hp"><span style="width:${Math.round(v.hp / v.maxhp * 100)}%"></span></div>
@@ -173,6 +186,7 @@ export async function openBag(sel = null) {
     if (usable(r.item)) btns.push(`<button type="button" data-use="${r.item}">🧪 Megiszom</button>`);
     if (it.food) btns.push(`<button type="button" data-eat="${r.item}">🍽️ Megeszem</button>`);
     if (it.recall) btns.push(`<button type="button" data-recall="1">📜 Felolvasom</button>`);
+    if (GEAR[r.item]) btns.push(`<button type="button" data-equipgo="${GEAR[r.item].set}">🧥 Felszerelés${res.get(`${r.item}|${r.q}`) ? " (rajtad van)" : ""}</button>`);
     const md = maxDur(r.item, r.q), wr = (S.gear || []).find(g => g.item === r.item && g.q === r.q)?.wear || 0;
     const dur = md ? `<small>🛠️ Tartósság (a használt darabé): <b>${md - wr}/${md}</b></small><div class="gxp"><span style="width:${Math.round((md - wr) / md * 100)}%"></span></div>` : "";
     info = `<div class="ginfo ${tierCls(r.q)}">${icon(r.item, 40)}<div><b>${iname(r.item, r.q)}</b> ${stars(r.q)} <small>× ${r.qty}${r.q ? ` · ${TIER_NAME[r.q]} fokozat` : ""}</small>${dur}${itemInfo(r.item).map(t => `<small>${esc(t)}</small>`).join("")}${howToGet(r.item).map(t => `<small>${t}</small>`).join("")}
@@ -188,6 +202,7 @@ export async function openBag(sel = null) {
       if (b.dataset.use) { const j = await api("use", { item: b.dataset.use }); toast(j.msg); }
       if (b.dataset.eat) { const j = await api("eat", { item: b.dataset.eat }); toast(j.msg); }
       if (b.dataset.recall) { const j = await api("recall", {}); toast(j.msg); return closePanel(); }
+      if (b.dataset.equipgo) return openProfile("felszereles", { set: b.dataset.equipgo });
       const left = S.items.findIndex(x => x.item === r?.item && x.q === r?.q);
       openBag(left >= 0 ? left : null);
     } catch (er) { toast(er.message, true); }
@@ -195,18 +210,40 @@ export async function openBag(sel = null) {
 }
 
 /* ── Bolt ── */
+/* 12-06: sok lett az áru → kategóriák */
+const SHOP_CATS = [["fegyver", "⚔️ Fegyverek"], ["pancel", "🛡️ Páncélok"], ["ekszer", "💍 Ékszerek"], ["szakmai", "🧥 Szakmai felszerelés"], ["eszkoz", "🛠️ Eszközök"],
+  ["ital", "🧪 Italok"], ["etel", "🍲 Ételek"], ["anyag", "🪨 Alapanyagok"], ["butor", "🛋️ Bútorok"], ["ritka", "💎 Ritkaságok"], ["egyeb", "📦 Egyéb"]];
+export function itemCat(id) {
+  const it = ITEMS[id]; if (!it) return "egyeb";
+  const g = gearCat(id); if (g) return g;
+  if (it.food) return "etel";
+  if (BATTLE_ITEMS[id] || it.energy || it.luck || it.recall || /ital|főzet|elixír/i.test(it.name)) return "ital";
+  if (FURNITURE[id]) return "butor";
+  if (it.trophy || ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "smaragd", "topaz", "lelekkristaly", "selyem", "erositoko"].includes(id)) return "ritka";
+  if (["patko", "kulcs"].includes(id)) return "egyeb";
+  return "anyag";
+}
+/* sorok csoportosítva: chip-szűrő + fejlécek; rows: [{ id, html }] */
+function catView(rows, sel) {
+  const by = {}; for (const r of rows) (by[itemCat(r.id)] ||= []).push(r.html);
+  const cats = SHOP_CATS.filter(([k]) => by[k]);
+  if (cats.length < 2) return rows.map(r => r.html).join("");
+  const chips = `<div class="gcats"><button type="button" data-cat="" class="${!sel ? "on" : ""}">Mind</button>${cats.map(([k, n]) => `<button type="button" data-cat="${k}" class="${sel === k ? "on" : ""}">${n} <small>${by[k].length}</small></button>`).join("")}</div>`;
+  return chips + cats.filter(([k]) => !sel || sel === k).map(([k, n]) => `<h4 class="gcat-h">${n}</h4>${by[k].join("")}`).join("");
+}
 export async function openShop(shopId) {
   await loadState();
   const shop = SHOPS[shopId]; if (!shop || !S) return;
-  const TITLES = { kovacsmuhely: "🛒 Kovács boltja", bajitalbolt: "🛒 Bájitalbolt", piac: "🧺 Piac", asztalos: "🛒 Asztalos boltja", titkosbolt: "🕯️ Titkos bolt" };
+  const TITLES = { kovacsmuhely: "🛒 Kovács boltja", bajitalbolt: "🛒 Bájitalbolt", piac: "🧺 Piac", asztalos: "🛒 Asztalos boltja", titkosbolt: "🕯️ Titkos bolt", ekszeresz: "💎 Ékszerész boltja" };
   const body = panel(TITLES[shopId] || "🛒 Bolt", "");
   const tabs = document.createElement("div"); tabs.className = "gtabs";
   tabs.innerHTML = `<button type="button" data-t="buy" class="on">Vásárlás</button><button type="button" data-t="sell">Eladás</button>${WORKSHOPS[shopId] ? `<button type="button" data-t="work">🛠️ Bérmunka</button>` : ""}${STOCKED.includes(shopId) ? `<button type="button" data-t="contrib">🤝 Beszállítók</button>` : ""}`;
   const list = document.createElement("div");
   body.append(tabs, list);
-  let stock = null, byq = {};
+  let stock = null, byq = {}, cat = "", cur = "buy";
   const loadStock = async () => { if (STOCKED.includes(shopId)) { const j = await fetch(`/api/game/npcstock?shop=${shopId}`).then(x => x.json()).catch(() => ({})); stock = j.stock || null; byq = j.byq || {}; } };
   const show = async t => {
+    if (t !== cur) cat = ""; cur = t;
     tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
     if (t === "buy") {
       await loadStock();
@@ -216,13 +253,14 @@ export async function openShop(shopId) {
       for (const it of items) {
         const qs = stock ? Object.entries(byq[it] || {}).map(([q, n]) => [+q, n]).sort((a, b) => a[0] - b[0]) : [];
         if (!stock) rows.push([it, null, null]);
-        else if (!qs.length) rows.push([it, hasQ(it) ? 1 : 0, 0]);
+        else if (!qs.length) { if (!GEAR[it] || shop.buy.includes(it)) rows.push([it, hasQ(it) ? 1 : 0, 0]); }   // 12-06: az el nem adott felszerelés nem tölti tele a listát
         else for (const [q, n] of qs) rows.push([it, q, n]);
       }
-      list.innerHTML = (stock ? `<p class="gmuted">A bolt a készletéből árul. Amit eladsz nekik, az a csillagával együtt a polcukra kerül; a jobb csillagos drágább.</p>` : "") +
-        rows.map(([it, q, n]) => `<div class="grow gclick ${n === 0 ? "locked" : ""} ${q ? tierCls(q) : ""}" data-info="${it}">${icon(it)}<div class="gname">${q ? iname(it, q) + " " + stars(q) : esc(ITEMS[it].name)} <span class="gmore">ⓘ</span><small>Nálad: ${have(it)}${n != null ? ` · készleten: <b>${n}</b>` : ""}</small></div>
+      list.innerHTML = (stock ? `<p class="gmuted">A bolt a készletéből árul. Amit eladsz nekik, az a csillagával együtt a polcukra kerül; a jobb csillagos drágább. Ha valami nincs, adj le rá kérést — kikerül a Kalandor céh falára.</p>
+        <div class="gbtns" style="justify-content:flex-start"><button type="button" data-req="1">📜 Kérést adok le</button></div>` : "") +
+        catView(rows.map(([it, q, n]) => ({ id: it, html: `<div class="grow gclick ${n === 0 ? "locked" : ""} ${q ? tierCls(q) : ""}" data-info="${it}">${icon(it)}<div class="gname">${q ? iname(it, q) + " " + stars(q) : esc(ITEMS[it].name)} <span class="gmore">ⓘ</span><small>Nálad: ${have(it)}${n != null ? ` · készleten: <b>${n}</b>` : ""}</small></div>
         <span class="gprice">${money(q != null ? buyPriceQ(shopId, it, q) : buyPrice(shopId, it))}</span>
-        <button type="button" data-buy="${it}" data-q="${q ?? ""}" data-n="1" ${n === 0 ? "disabled" : ""}>+1</button><button type="button" data-buy="${it}" data-q="${q ?? ""}" data-n="5" ${n != null && n < 5 ? "disabled" : ""}>+5</button></div>`).join("");
+        <button type="button" data-buy="${it}" data-q="${q ?? ""}" data-n="1" ${n === 0 ? "disabled" : ""}>+1</button><button type="button" data-buy="${it}" data-q="${q ?? ""}" data-n="5" ${n != null && n < 5 ? "disabled" : ""}>+5</button></div>` })), cat);
     } else if (t === "contrib") {
       const r = await fetch(`/api/game/contrib?shop=${shopId}`).then(x => x.json()).catch(() => ({ list: [] }));
       list.innerHTML = `<p class="gmuted">Akik az elmúlt 7 napban áruval töltötték a bolt készletét (eladás, céhes kérés, gyártási rend). 🟢 = most is szállít.</p>` +
@@ -240,12 +278,13 @@ export async function openShop(shopId) {
       }).join("");
     } else {
       const takes = it => SHOPS[shopId].takes.includes(catOf(it));
-      const rows = S.items.filter(r => takes(r.item));
-      list.innerHTML = rows.map(r => `<div class="grow gclick" data-info="${r.item}">${icon(r.item)}<div class="gname">${iname(r.item, r.q)} ${stars(r.q)} <span class="gmore">ⓘ</span><small>Nálad: ${r.qty}</small></div>
+      const res = reservedOf(S.equip || {});   // 12-06: a felszerelt darab nem eladó
+      const rows = S.items.map(r => ({ ...r, qty: r.qty - (res.get(`${r.item}|${r.q}`) || 0) })).filter(r => r.qty > 0 && takes(r.item));
+      list.innerHTML = catView(rows.map(r => ({ id: r.item, html: `<div class="grow gclick" data-info="${r.item}">${icon(r.item)}<div class="gname">${iname(r.item, r.q)} ${stars(r.q)} <span class="gmore">ⓘ</span><small>Nálad: ${r.qty}</small></div>
         <span class="gprice">${money(sellPrice(r.item, r.q))}/db</span>
         ${r.qty > 1 ? `<input type="number" class="gnum" min="1" max="${r.qty}" value="${r.qty}" data-sq="${r.item}|${r.q}" title="Hány darabot adsz el?">` : ""}
-        <button type="button" data-sellx="${r.item}|${r.q}|${r.qty}">Eladom${r.qty > 1 ? ` <small data-sum="${r.item}|${r.q}">(${moneyText(sellPrice(r.item, r.q) * r.qty)})</small>` : ""}</button></div>`).join("")
-        || '<p class="gmuted">Nincs nálad olyan, amit itt megvennének.</p>';
+        <button type="button" data-sellx="${r.item}|${r.q}|${r.qty}">Eladom${r.qty > 1 ? ` <small data-sum="${r.item}|${r.q}">(${moneyText(sellPrice(r.item, r.q) * r.qty)})</small>` : ""}</button></div>` })), cat)
+        || '<p class="gmuted">Nincs nálad olyan, amit itt megvennének (a felszerelt darabot nem adhatod el).</p>';
     }
   };
   tabs.addEventListener("click", e => { const t = e.target.dataset.t; if (t) show(t); });
@@ -265,6 +304,8 @@ export async function openShop(shopId) {
       if (!open) row.insertAdjacentHTML("afterend", infoBox(row.dataset.info));
       return;
     }
+    if (b.dataset.cat != null) { cat = b.dataset.cat; return show(cur); }
+    if (b.dataset.req) return openRequestForm(shopId);
     try {
       if (b.dataset.buy) { await api("buy", { item: b.dataset.buy, qty: +b.dataset.n, ...(b.dataset.q !== "" && b.dataset.q != null ? { q: +b.dataset.q } : {}) }); toast(`Megvetted: ${ITEMS[b.dataset.buy].name}${+b.dataset.q > 0 ? " " + "★".repeat(Math.min(3, +b.dataset.q)) : ""} ×${b.dataset.n}`); await loadState(); show("buy"); }
       else if (b.dataset.work) { const j = await api("commission", { recipe: b.dataset.work, batches: +b.dataset.b }); toast(j.msg); await loadState(); show("work"); }
@@ -280,23 +321,28 @@ export async function openShop(shopId) {
 
 /* ── Készítés ── */
 let craftMinQ = 0;   // 0 = a legjobb elérhető alapanyagból
-export async function openCraft(station, field = false) {   // field: a kazamata pihenőhelyén (ott nincs kicsi segéd)
+let craftCat = "", craftCatSt = "";
+export async function openCraft(station, field = false) {
+  if (craftCatSt !== station) { craftCat = ""; craftCatSt = station; }   // field: a kazamata pihenőhelyén (ott nincs kicsi segéd)
   await loadState(); if (!S) return;
   const skill = Object.keys(SKILLS).find(k => SKILLS[k].station === station) || "smith", L = S.skills?.[skill]?.lvl || 1;
   const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === station).sort((a, b) => RECIPES[a].lvl - RECIPES[b].lvl);
-  const T = { kovacsmuhely: "⚒️ Kovácsolás", bajitalbolt: "⚗️ Bájitalfőzés", konyha: "🍳 Főzés", asztalos: "🪚 Asztalosmunka", tanya: "🌾 Gazdálkodás" };
+  const T = { kovacsmuhely: "⚒️ Kovácsolás", bajitalbolt: "⚗️ Bájitalfőzés", konyha: "🍳 Főzés", asztalos: "🪚 Asztalosmunka", tanya: "🌾 Gazdálkodás", ekszeresz: "💎 Ékszerkészítés" };
   const body = panel(T[station] || "Készítés", `<p class="gmuted">${SKILLS[skill].name}: ${L}. szint · ${money(S.coins)}${S.fedUntil && new Date(S.fedUntil) > new Date() ? " · 😋 +20% XP" : ""}</p>${buffLine()}
     <div class="gqsel">Alapanyag: ${[0, 1, 2, 3].map(q => `<button type="button" data-mq="${q}" class="${craftMinQ === q ? "on" : ""}">${q ? "★".repeat(q) : "a legjobb, ami van"}</button>`).join("")}</div>
     <p class="gmuted" style="font-size:12px">A kész tárgy legfeljebb olyan csillagos lehet, mint a leggyengébb csillagos hozzávalója.${L >= LUCKY_LVL ? " Mesterként 1% eséllyel egy csillaggal jobb sikerül!" : ` ${LUCKY_LVL}. szinttől 1% eséllyel egy csillaggal jobb sikerül.`}</p>`);
   const list = document.createElement("div"); body.appendChild(list);
-  list.innerHTML = ids.map(id => {
+  const stTool = STATION_TOOL[station] && toolOf(S.equip, STATION_TOOL[station]);   // 12-06: a munkahely eszköze
+  if (STATION_TOOL[station]) list.insertAdjacentHTML("beforebegin", `<p class="gmuted" style="font-size:12px">${stTool ? `🔧 Felszerelt eszköz: ${esc(ITEMS[stTool.item].name)} — +${TOOL_FX.pts[stTool.tier]} pont minden lépésre.` : `💡 Egy felszerelt ${esc(TOOL_KINDS[STATION_TOOL[station]].name.toLowerCase())} (Profil → Felszerelés → Szakmai) minden lépésre pontot ad.`}</p>`);
+  list.innerHTML = catView(ids.map(id => ({ id, html: (() => {
     const r = RECIPES[id], locked = r.lvl > L, best = bestInputQ(id, have), mq = craftMinQ || best;
     const ok = best >= 1 && mq <= best;
     const ins = Object.entries(r.in).map(([it, n]) => { const h = have(it, hasQ(it) ? mq : 0); return `<span class="${h >= n ? "" : "miss"}">${icon(it, 20)}${h}/${n}</span>`; }).join(" ");
-    return `<div class="grow ${locked ? "locked" : ""}">${icon(id)}<div class="gname">${esc(r.title || ITEMS[id].name)}${r.out > 1 ? ` ×${r.out}` : ""}${best ? ` <small style="display:inline">· legfeljebb ${stars(mq <= best ? mq : best)}</small>` : ""}
+    const gi = GEAR[id] && GEAR[id].slot !== "eszkoz" ? ` <small style="display:inline" class="gmuted">· ${TIERS[GEAR[id].tier].name} ${GEAR[id].cls ? GEAR[id].cls.map(k => CLASS_HU[k]).join("/") : GEAR[id].set === "life" ? "szakmai" : "bárki"}</small>` : "";
+    return `<div class="grow ${locked ? "locked" : ""}">${icon(id)}<div class="gname">${esc(r.title || ITEMS[id].name)}${r.out > 1 ? ` ×${r.out}` : ""}${gi}${best ? ` <small style="display:inline">· legfeljebb ${stars(mq <= best ? mq : best)}</small>` : ""}
       <small>${ins}</small><small class="gstages">${r.stages.map(s => STAGE_NAMES[s]).join(" → ")}</small></div>
       ${locked ? `<span class="gprice">🔒 ${r.lvl}. szint</span>` : `<button type="button" data-craft="${id}" ${ok ? "" : "disabled"}>Elkészítem</button>${field ? "" : `<button type="button" class="gsec" data-helper="${id}" title="A kicsi segéd elkészíti helyetted (dupla anyagból)">🧒 Segéd</button>`}`}</div>`;
-  }).join("");
+  })() })), craftCat);
   body.querySelector(".gqsel").addEventListener("click", e => { const b = e.target.closest("button[data-mq]"); if (b) { craftMinQ = +b.dataset.mq; openCraft(station, field); } });
   const running = (S.jobs || []).find(j => j.status === "run");
   if (running) {
@@ -306,6 +352,7 @@ export async function openCraft(station, field = false) {   // field: a kazamata
     body.insertBefore(st, list);
   }
   list.addEventListener("click", async e => {
+    const cb = e.target.closest("button[data-cat]"); if (cb) { craftCat = cb.dataset.cat; return openCraft(station, field); }
     const hb = e.target.closest("button[data-helper]"); if (hb) return openHelperJob(station, hb.dataset.helper);
     const b = e.target.closest("button[data-craft]"); if (!b) return;
     const id = b.dataset.craft;
@@ -320,7 +367,7 @@ export async function openCraft(station, field = false) {   // field: a kazamata
       busy = false; $("gpClose").hidden = false; box.classList.remove("mg");
       const r = j.result;
       panel("Eredmény", r.q
-        ? `<div class="gresult">${icon(r.item, 64)}<h3>${esc(ITEMS[r.item].name)}${r.qty > 1 ? ` ×${r.qty}` : ""}</h3><div class="gstars">${stars(r.q)}</div><p>Átlag: ${r.avg} pont · +${r.xp} XP</p>${r.lucky ? `<p class="okc">✨ Szerencse! Mesteri munka: egy csillaggal jobb lett!</p>` : r.capped ? `<p class="gmuted">Jobb is lehetett volna, de ${stars(r.cap)} alapanyagból legfeljebb ${stars(r.cap)} készülhet.</p>` : ""}</div>`
+        ? `<div class="gresult">${icon(r.item, 64)}<h3>${esc(ITEMS[r.item].name)}${r.qty > 1 ? ` ×${r.qty}` : ""}</h3><div class="gstars">${stars(r.q)}</div><p>Átlag: ${r.avg} pont${r.bonus ? ` (+${r.bonus} bónusz minden lépésre${r.tool ? ` — benne a ${esc(ITEMS[r.tool.item]?.name.toLowerCase() || "eszköz")} +${r.tool.pts}` : ""})` : ""} · +${r.xp} XP${r.fall ? ` <small class="gmuted">(a szintedhez túl könnyű: ${r.fall}% tapasztalat)</small>` : ""}</p>${r.tool?.broke ? `<p class="bad">💥 Eltört a(z) ${esc(ITEMS[r.tool.item]?.name.toLowerCase() || "eszköz")}!</p>` : ""}${r.lucky ? `<p class="okc">✨ Szerencse! Mesteri munka: egy csillaggal jobb lett!</p>` : r.capped ? `<p class="gmuted">Jobb is lehetett volna, de ${stars(r.cap)} alapanyagból legfeljebb ${stars(r.cap)} készülhet.</p>` : ""}</div>`
         : `<div class="gresult"><h3>Elrontottad... 😅</h3><p>Az alapanyag elfogyott, de tanultál belőle: +${r.xp} XP</p></div>`);
       const again = document.createElement("div"); again.className = "gbtns";
       again.innerHTML = `<button type="button" id="gAgain">Még egyet</button><button type="button" id="gBack">Receptek</button>`;
@@ -336,7 +383,7 @@ export async function openCraft(station, field = false) {   // field: a kazamata
 }
 /* ── Gyártási rend: „estére készíts 30 gyógyitalt, és vidd a Bájitaloshoz” ── */
 const hhmm = d => new Date(d).toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" });
-const SHOP_NAME = { kovacsmuhely: "a Kovácsnak", bajitalbolt: "a Bájitalosnak", piac: "a Piacra", asztalos: "az Asztalosnak", titkosbolt: "az Árnyárusnak" };
+const SHOP_NAME = { kovacsmuhely: "a Kovácsnak", bajitalbolt: "a Bájitalosnak", piac: "a Piacra", asztalos: "az Asztalosnak", titkosbolt: "az Árnyárusnak", ekszeresz: "az Ékszerésznek" };
 function nextAt(hm) {                       // „20:00” → a legközelebbi ilyen időpont (ma vagy holnap)
   const [h, m] = hm.split(":").map(Number), d = new Date(); d.setHours(h, m || 0, 0, 0);
   if (d < Date.now() - 60e3) d.setDate(d.getDate() + 1);
@@ -430,7 +477,8 @@ async function startWork(ctx) {
   let w;
   try { w = await api("work/start", ctx); } catch (e) { return toast(e.message, true); }
   busy = true;
-  const toolTxt = w.tool ? (w.hasTool ? `🔧 ${ITEMS[w.tool].name} nálad` : `💡 Egy ${ITEMS[w.tool].name.toLowerCase()} a táskádban +1 termést adna`) : "";
+  const tq = w.tool ? toolOf(S?.equip, w.tool) : null;   // 12-06: a felszerelt eszköz számít
+  const toolTxt = w.tool ? (tq ? `🔧 ${ITEMS[tq.item].name} (+${TOOL_FX.yield[tq.tier]} termés)` : `💡 Egy felszerelt ${(TOOL_KINDS[w.tool]?.name || ITEMS[w.tool]?.name || "eszköz").toLowerCase()} több termést adna (Profil → Felszerelés → Szakmai)`) : "";
   const box = panel(`${WORK_TITLE[w.stage] || "Gyűjtés"} · ${icon(w.item, 22)} ${esc(ITEMS[w.item].name)}`,
     `<p class="gmuted">${w.energy ? `⚡ ${w.energy.now}/${w.energy.max} (−${w.cost}) · ` : ""}${SKILLS[w.skill]?.icon || ""} ${w.level}. szint${toolTxt ? ` · ${toolTxt}` : ""}</p><div id="gWorkMg"></div>`);
   $("gpClose").hidden = true;
@@ -927,10 +975,12 @@ function openBed(i, b) {
     try { const j = await api("farm/clear", { bed: i }); toast(j.msg); openPlant(i); } catch (er) { toast(er.message, true); }
   };
 }
+/* 12-06: a locsolókanna és a kapa a szakmai szettből számít */
+const farmTools = () => { const c = toolOf(S?.equip, "locsolo"), h = toolOf(S?.equip, "kapa"); return { can: c ? TOOL_FX.grow[c.tier] : 0, hoe: h ? TOOL_FX.yield[h.tier] : 0 }; };
 function cropList(L) {
   return Object.entries(CROPS).map(([id, c]) => {
-    const lock = c.lvl > L, gear = { can: have("locsolo") > 0, tower: !!S.farm?.tower };
-    return `<div class="grow ${lock ? "locked" : ""}">${icon(id)}<div class="gname">${esc(ITEMS[id].name)}<small>${Math.round(cropMinutes(id, gear))} perc · termés: ${cropYield(id, L, have("kapa") > 0)} db/ágyás · vetőmag: ${money(c.seed)}</small></div>
+    const lock = c.lvl > L, ft = farmTools(), gear = { can: ft.can, tower: !!S.farm?.tower };
+    return `<div class="grow ${lock ? "locked" : ""}">${icon(id)}<div class="gname">${esc(ITEMS[id].name)}<small>${Math.round(cropMinutes(id, gear))} perc · termés: ${cropYield(id, L, ft.hoe)} db/ágyás · vetőmag: ${money(c.seed)}</small></div>
       ${lock ? `<span class="gprice">🔒 ${c.lvl}. szint</span>` : `<button type="button" data-crop="${id}">Elvetem</button>`}</div>`;
   }).join("");
 }
@@ -938,7 +988,7 @@ async function openPlant(i) {
   await loadState();
   const L = S.skills?.farm?.lvl || 1, f = S.farm;
   const empty = f ? f.plots - f.beds.filter(x => x.bed < f.plots).length : 1;
-  const body = panel(`🌱 Vetés — ${i + 1}. ágyástól`, `<p class="gmuted">Mit vetsz, és hány ágyásba? A vetőmagot Gyuri adja, az árát ágyásonként levonja. ${have("locsolo") ? "💧 A locsolókannád gyorsítja a növekedést." : "Tipp: egy locsolókanna a táskádban 20%-kal gyorsít."} ${have("kapa") ? "⛏️ A kapád +1 termést ad." : ""}</p>
+  const body = panel(`🌱 Vetés — ${i + 1}. ágyástól`, `<p class="gmuted">Mit vetsz, és hány ágyásba? A vetőmagot Gyuri adja, az árát ágyásonként levonja. ${farmTools().can ? `💧 A felszerelt locsolókannád ${Math.round(farmTools().can * 100)}%-kal gyorsítja a növekedést.` : "Tipp: egy felszerelt locsolókanna (Profil → Felszerelés → Szakmai) 20%-kal gyorsít."} ${farmTools().hoe ? `⛏️ A kapád +${farmTools().hoe} termést ad.` : ""}</p>
     <div class="grow"><div class="gname"><b>Hány helyet foglaljon?</b><small>Üres ágyásod: ${empty} (a ${i + 1}.-től kezdve tölti fel)</small></div>
       <input type="number" id="gPlantN" class="gnum" min="1" max="${Math.max(1, empty)}" value="1"><button type="button" data-n="${Math.max(1, empty)}">Mind (${Math.max(1, empty)})</button></div>
     ${cropList(L)}`);
@@ -975,7 +1025,7 @@ export async function openFarm() {
     <div class="gbeds">${cells}</div>
     <div class="gbtns"><button type="button" id="gHarvestAll" ${ripe ? "" : "disabled"}>🧺 Mind learatom (${ripe})</button></div>
     <h4>🌱 Az üres ágyások bevetése (${empty})</h4>
-    <div class="grow"><select id="gCropAll">${Object.entries(CROPS).filter(([, c]) => c.lvl <= L).map(([id, c]) => `<option value="${id}">${esc(ITEMS[id].name)} — ${Math.round(cropMinutes(id, { can: have("locsolo") > 0, tower: !!f.tower }))} perc, ${moneyText(c.seed)}/ágyás</option>`).join("")}</select>
+    <div class="grow"><select id="gCropAll">${Object.entries(CROPS).filter(([, c]) => c.lvl <= L).map(([id, c]) => `<option value="${id}">${esc(ITEMS[id].name)} — ${Math.round(cropMinutes(id, { can: farmTools().can, tower: !!f.tower }))} perc, ${moneyText(c.seed)}/ágyás</option>`).join("")}</select>
       <button type="button" id="gPlantAll" ${empty ? "" : "disabled"}>Elvetem</button></div>
     <label class="gcheck"><input type="checkbox" id="gReplant" ${f.replant ? "checked" : ""}> Aratás után ugyanazt vetem újra (a vetőmag árát levonja)</label>
     <h4>👨‍🌾 Béres</h4>${L < FARM_WORKER_LVL ? `<p class="gmuted">${FARM_WORKER_LVL}. szintű Gazdálkodástól fogadhatsz bérest: magától arat és újravet, akkor is, ha nem vagy itt (a termés a táskádba kerül, a tapasztalat fele jár).</p>`
@@ -1109,31 +1159,76 @@ export async function openPlayerCard(id) {
     <h4>Mesterségek</h4>
     <div class="pf-stats">${Object.entries(SKILLS).map(([k, s]) => `<div>${s.icon} ${esc(s.name)} <b>${P.skills[k] || 1}. szint</b></div>`).join("")}</div>`);
 }
-export async function openProfile(tab = "jellem") {
+/* 12-06: egy tárgy értékei szövegesen („+35% támadás, +3% kritikus esély”) */
+export function gearText(item, q) {
+  return Object.entries(gearStats(item, q)).map(([k, v]) => k === "crit" ? `+${Math.round(v * 1000) / 10}% ${STAT_NAMES.crit[0]}` : `+${v}${STAT_NAMES[k][1]} ${STAT_NAMES[k][0]}`).join(", ");
+}
+const lifeText = b => [b.xp ? `+${b.xp}% szakmai tapasztalat` : "", b.pts ? `+${b.pts} pont minden mini-játékra` : "", b.emax ? `+${b.emax} max. energia` : "",
+  b.eregen ? `${b.eregen}%-kal gyorsabban töltődő energia` : "", b.luck ? `+${b.luck} szint a jobb csillagra (gyűjtés, aratás)` : ""].filter(Boolean).join(" · ") || "még semmi";
+const pfMode = { tab: "felszereles", set: "combat" };
+export async function openProfile(tab = pfMode.tab, opts = {}) {
   let r;
   try { r = await fetch("/api/game/profile").then(x => x.ok ? x.json() : Promise.reject()); } catch { return toast("A profil most nem elérhető.", true); }
-  const P = r.profile, st = P.stats;
+  pfMode.tab = tab;
+  if (opts.set) pfMode.set = opts.set;
+  renderProfile(r.profile, opts.pick || null);
+}
+function renderProfile(P, pick) {
+  const st = P.stats, tab = pfMode.tab;
   const xpLo = 20 * (P.level - 1) * P.level, xpHi = 20 * P.level * (P.level + 1);
   const head = `<div class="pf-head">${P.art ? `<img class="pf-art" src="${A}${P.art}" alt="">` : ""}<div>
-    <h3>${esc(S?.avatar ? "" : "")}${esc(RACE_NAME[P.race] || "")} ${esc(CLS_NAME[P.cls] || "")} · ${P.level}. szint</h3>
+    <h3>${esc(RACE_NAME[P.race] || "")} ${esc(CLS_NAME[P.cls] || "")} · ${P.level}. szint</h3>
     <small>Elem: ${ELEMENTS[P.el]?.emoji || ""} ${ELEMENTS[P.el]?.name || ""}</small>
     <div class="bt-bar hp"><i style="width:${P.hp / st.hp * 100}%"></i><span>❤️ ${P.hp}/${st.hp}</span></div>
     <div class="bt-bar mp"><i style="width:${P.mp / st.mp * 100}%"></i><span>💧 ${P.mp}/${st.mp}</span></div>
     <div class="gxp"><span style="width:${Math.min(100, (P.xp - xpLo) / (xpHi - xpLo) * 100)}%"></span></div><small>Harci tapasztalat: ${P.xp - xpLo} / ${xpHi - xpLo}</small></div></div>
-    <div class="gtabs"><button type="button" data-tab="jellem" class="${tab === "jellem" ? "on" : ""}">💪 Tulajdonságok${P.free.stat > 0 ? ` (${P.free.stat})` : ""}</button>
+    <div class="gtabs"><button type="button" data-tab="felszereles" class="${tab === "felszereles" ? "on" : ""}">🧥 Felszerelés</button>
+    <button type="button" data-tab="jellem" class="${tab === "jellem" ? "on" : ""}">💪 Tulajdonságok${P.free.stat > 0 ? ` (${P.free.stat})` : ""}</button>
     <button type="button" data-tab="kepesseg" class="${tab === "kepesseg" ? "on" : ""}">✨ Képességek${P.free.skill > 0 ? ` (${P.free.skill})` : ""}</button></div>`;
   let html = head;
-  if (tab === "jellem") {
-    html += `<p class="gmuted">Szabad pont: <b>${P.free.stat}</b> — szintlépésenként 3 jár.</p>
+  const plus = k => { const d = st[k] - P.base[k]; return d ? ` <small class="gok">(${d > 0 ? "+" : ""}${k === "crit" ? Math.round(d * 100) + "%" : d})</small>` : ""; };
+  if (tab === "felszereles") {
+    const set = pfMode.set, eq = P.equip?.[set] || {}, slots = set === "combat" ? COMBAT_SLOTS : LIFE_SLOTS;
+    const wearOf = (item, q) => P.wear?.find(w => w.item === item && w.q === q)?.wear || 0;
+    const cell = slot => {
+      const e = eq[slot], isTool = slot.startsWith("t_"), sd = isTool ? { name: TOOL_KINDS[slot.slice(2)].name, icon: "🛠️" } : SLOTS[slot];
+      const dur = e && DURABILITY[e.item] ? ` · ${maxDur(e.item, e.q) - wearOf(e.item, e.q)}/${maxDur(e.item, e.q)}` : "";
+      return `<button type="button" class="pf-slot ${e ? "has" : ""} ${pick === slot ? "on" : ""}" data-slot="${slot}" title="${esc(sd.name)}">
+        <span class="pf-sico">${e ? icon(e.item, 28) : `<span class="pf-empty">${sd.icon}</span>`}</span>
+        <span class="pf-stxt"><small>${esc(sd.name)}</small>${e ? `<b>${iname(e.item, e.q)} ${stars(e.q)}</b><small>${isTool ? `${TIERS[GEAR[e.item].tier].name} fokozat${dur}` : esc(gearText(e.item, e.q)) + dur}</small>` : `<small class="gmuted">üres</small>`}</span></button>`;
+    };
+    html += `<div class="gtabs gsub"><button type="button" data-set="combat" class="${set === "combat" ? "on" : ""}">⚔️ Harci szett</button>
+      <button type="button" data-set="life" class="${set === "life" ? "on" : ""}">🛠️ Szakmai szett</button></div>`;
+    if (set === "combat") html += `<div class="pf-stats pf-sum">
+        <div>⚔️ Támadás <b>${st.atk}</b>${plus("atk")}</div><div>🔮 Varázserő <b>${st.mag}</b>${plus("mag")}</div>
+        <div>🛡️ Védekezés <b>${st.def}</b>${plus("def")}</div><div>💨 Gyorsaság <b>${st.spd}</b>${plus("spd")}</div>
+        <div>🎯 Kritikus <b>${Math.round(st.crit * 100)}%</b>${plus("crit")}</div><div>❤️ <b>${st.hp}</b>${plus("hp")} · 💧 <b>${st.mp}</b>${plus("mp")}</div></div>
+      <p class="gmuted">Harcban csak a felvett darabok számítanak. A fegyver és a páncél a kasztodhoz kell illjen (${esc(CLASS_HU[P.cls] || P.cls)}); a II. fokozat 8., a III. 13., a IV. 18. harci szinttől viselhető. Gyűrűből kezenként egy.</p>`;
+    else html += `<p class="gmuted">A munkában a felvett szakmai szett és az eszközök számítanak (nem elég, ha a táskádban vannak): minden mini-játékhoz a hozzá illő eszközt vedd fel.
+        <br>Most: <b>${esc(lifeText(P.life || {}))}</b>${P.energy ? ` · ⚡ ${P.energy.now}/${P.energy.max} (percenként ${P.energy.rate})` : ""}</p>`;
+    html += `<div class="pf-slots">${slots.map(cell).join("")}</div>`;
+    if (pick) {
+      const res = reservedOf(P.equip || {}), cur = eq[pick];
+      const opts = (P.bag || []).filter(r => fitsSlot(set, pick, r.item, null)).map(r => {
+        const free = r.qty - (res.get(`${r.item}|${r.q}`) || 0) + (cur && cur.item === r.item && cur.q === r.q ? 1 : 0);
+        const g = GEAR[r.item], why = set === "combat" && g.cls && !g.cls.includes(P.cls) ? `csak ${g.cls.map(k => CLASS_HU[k]).join("/")}` : set === "combat" && wearLevel(r.item) > P.level ? `${wearLevel(r.item)}. szinttől` : free < 1 ? "már rajtad van" : "";
+        const now = cur && cur.item === r.item && cur.q === r.q;
+        return `<div class="grow ${why && !now ? "locked" : ""}">${icon(r.item)}<div class="gname">${iname(r.item, r.q)} ${stars(r.q)} <small>${r.qty} db · ${TIERS[g.tier].name} fokozat${g.tool ? "" : " · " + esc(gearText(r.item, r.q))}</small></div>
+          ${now ? `<span class="gprice">✔ rajtad</span>` : why ? `<span class="gprice">🔒 ${esc(why)}</span>` : `<button type="button" data-eq="${r.item}" data-q="${r.q}">Felveszem</button>`}</div>`;
+      });
+      const sd = pick.startsWith("t_") ? TOOL_KINDS[pick.slice(2)] : SLOTS[pick];
+      html += `<div class="pf-pick"><h4>${esc(sd.name)}${pick.startsWith("t_") ? ` <small class="gmuted">— ${esc(sd.use)}</small>` : ""}</h4>
+        ${opts.length ? opts.join("") : `<p class="gmuted">Nincs a táskádban ide illő darab. ${pick.startsWith("t_") ? "Eszközt a Kovácsnál (a kosarat az Asztalosnál) készíthetsz vagy vehetsz." : "Kovácsnál, Asztalosnál, Bájitalosnál, Ékszerésznél és Gyuri gazdánál készíthetsz, vagy adj le kérést a boltban."}</p>`}
+        ${cur ? `<button type="button" class="gsecondary" data-uneq="1">Leveszem</button>` : ""}</div>`;
+    }
+  } else if (tab === "jellem") {
+    html += `<p class="gmuted">Szabad pont: <b>${P.free.stat}</b> — szintlépésenként 3 jár. A zárójelben a felszerelés és az étel hatása.</p>
       <div class="pf-stats">
-        <div>⚔️ Támadás <b>${st.atk}${P.weapon ? ` +${P.weapon.bonus}` : ""}</b></div><div>🔮 Varázserő <b>${st.mag}</b></div>
-        <div>🛡️ Védekezés <b>${st.def}${P.armor ? ` +${P.armor.bonus}` : ""}</b></div><div>💨 Gyorsaság <b>${st.spd}</b></div>
-        <div>🎯 Kritikus <b>${Math.round(st.crit * 100)}%</b></div><div>❤️ Életerő <b>${st.hp}</b> · 💧 Mana <b>${st.mp}</b></div></div>
+        <div>⚔️ Támadás <b>${st.atk}</b>${plus("atk")}</div><div>🔮 Varázserő <b>${st.mag}</b>${plus("mag")}</div>
+        <div>🛡️ Védekezés <b>${st.def}</b>${plus("def")}</div><div>💨 Gyorsaság <b>${st.spd}</b>${plus("spd")}</div>
+        <div>🎯 Kritikus <b>${Math.round(st.crit * 100)}%</b>${plus("crit")}</div><div>❤️ Életerő <b>${st.hp}</b> · 💧 Mana <b>${st.mp}</b></div></div>
       ${Object.entries(ATTRS).map(([k, a]) => `<div class="grow"><div class="gname">${esc(a.name)} <b>${P.alloc[k] | 0}</b><small>${esc(a.desc)}</small></div>
-        <button type="button" data-stat="${k}" ${P.free.stat > 0 ? "" : "disabled"}>+1</button></div>`).join("")}
-      <h4>Felszerelés (a táskád legjobbja)</h4>
-      <div class="glog">🗡️ ${P.weapon ? `${icon(P.weapon.item, 18)} ${iname(P.weapon.item, P.weapon.q)} ${stars(P.weapon.q)} (+${P.weapon.pct}% támadás = +${P.weapon.bonus})` : "nincs fegyvered — kovácsolj egyet!"}</div>
-      <div class="glog">🛡️ ${P.armor ? `${icon(P.armor.item, 18)} ${iname(P.armor.item, P.armor.q)} ${stars(P.armor.q)} (+${P.armor.pct}% védekezés = +${P.armor.bonus})` : "nincs páncélod — pajzsot vagy vértet a Kovácsnál"}</div>`;
+        <button type="button" data-stat="${k}" ${P.free.stat > 0 ? "" : "disabled"}>+1</button></div>`).join("")}`;
   } else {
     html += `<p class="gmuted">Szabad képességpont: <b>${P.free.skill}</b> — szintlépésenként 1 jár. Fokozatonként +15% erő (legfeljebb ${MAX_SKILL_RANK}.).</p>` +
       P.skills.map(id => {
@@ -1144,10 +1239,18 @@ export async function openProfile(tab = "jellem") {
       }).join("");
   }
   const body = panel("👤 Profil", html);
+  if (pick) body.querySelector(".pf-pick")?.scrollIntoView({ block: "nearest" });
   body.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.tab) return openProfile(b.dataset.tab);
+    if (b.dataset.tab) { pfMode.tab = b.dataset.tab; return renderProfile(P, null); }
+    if (b.dataset.set) { pfMode.set = b.dataset.set; return renderProfile(P, null); }
+    if (b.dataset.slot) return renderProfile(P, pick === b.dataset.slot ? null : b.dataset.slot);
     try {
+      if (b.dataset.eq || b.dataset.uneq) {
+        const j = await api("equip", { set: pfMode.set, slot: pick, item: b.dataset.uneq ? "" : b.dataset.eq, q: +b.dataset.q || 0 });
+        if (j.state) { S = j.state; hud(); }
+        toast(j.msg); return renderProfile(j.profile, null);
+      }
       if (b.dataset.stat) { const j = await api("profile/stat", { stat: b.dataset.stat }); toast(j.msg); openProfile("jellem"); }
       if (b.dataset.skill) { const j = await api("profile/skill", { skill: b.dataset.skill }); toast(j.msg); openProfile("kepesseg"); }
     } catch (er) { toast(er.message, true); }
@@ -1159,11 +1262,69 @@ export function refreshProfileButton() {
 }
 
 /* ── Bolti kérések a Céhházban: kevés a készlet → a céh jól fizet érte ── */
+/* ── 12-06: Kérések fala (játékosok kérései) ── */
+export async function openRequestForm(shopId) {
+  await loadState();
+  const all = Object.keys(ITEMS).filter(id => !ITEMS[id].trophy);
+  const groups = SHOP_CATS.map(([k, n]) => [n, all.filter(id => itemCat(id) === k).sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name, "hu"))]).filter(([, l]) => l.length);
+  const body = panel("📌 Kérés leadása", `<p class="gmuted">Írd meg, mit keresel. A jutalmat most leteszed (a céh őrzi), a kérés kikerül a <b>Kalandor céh falára</b> (Céhház), és a hírvivő kislány végigszalad vele a városon.
+      Aki elhozza, a céhben adja át: a tárgy egyből a táskádba kerül. ${REQ_DAYS_UI} nap után lejár, a maradék pénz visszajár.</p>
+    <div class="gform">
+      <label>Mit? <select id="rqItem">${groups.map(([n, l]) => `<optgroup label="${esc(n)}">${l.map(id => `<option value="${id}">${esc(ITEMS[id].name)}</option>`).join("")}</optgroup>`).join("")}</select></label>
+      <label>Hány darab? <input id="rqQty" type="number" min="1" max="50" value="1" class="gnum"></label>
+      <label id="rqQL">Legalább <select id="rqQ"><option value="1">★</option><option value="2">★★</option><option value="3">★★★</option></select></label>
+      <label>Jutalom darabonként (bronz) <input id="rqPay" type="number" min="1" class="gnum" style="width:7em"></label>
+      <label>Megjegyzés <input id="rqNote" maxlength="80" placeholder="pl. sürgős, a kazamatába kell"></label>
+      <p id="rqSum" class="gmuted"></p>
+      <div class="gbtns"><button type="button" id="rqGo">📌 Kiteszem a falra</button></div>
+    </div>`);
+  const sel = body.querySelector("#rqItem"), pay = body.querySelector("#rqPay"), qty = body.querySelector("#rqQty");
+  const upd = (reset) => {
+    const it = ITEMS[sel.value]; if (!it) return; body.querySelector("#rqQL").hidden = !hasQ(sel.value);
+    if (reset) pay.value = Math.max(1, Math.ceil(it.value * 1.3));
+    const n = Math.max(1, +qty.value || 1), p = Math.max(1, +pay.value || 1);
+    body.querySelector("#rqSum").innerHTML = `${icon(sel.value, 20)} ${n} × ${esc(it.name)} · darabonként ${money(p)} · <b>összesen ${money(n * p)}</b> (most levonjuk) · nálad: ${money(S.coins)}`;
+  };
+  sel.onchange = () => upd(true); pay.oninput = qty.oninput = () => upd(false);
+  upd(true);
+  body.querySelector("#rqGo").onclick = async () => {
+    try {
+      const j = await api("requests/new", { item: sel.value, qty: +qty.value, minq: +body.querySelector("#rqQ").value, reward: +pay.value, note: body.querySelector("#rqNote").value });
+      toast(j.msg); openRequestsWall();
+    } catch (er) { toast(er.message, true); }
+  };
+}
+const REQ_DAYS_UI = 7;
+export async function openRequestsWall() {
+  await loadState();
+  let r;
+  try { r = await fetch("/api/game/requests").then(x => x.ok ? x.json() : Promise.reject()); } catch { return toast("Nem sikerült betölteni a falat.", true); }
+  const rows = r.list.map(q => {
+    const left = q.qty - q.filled, mine = have(q.item, q.minq), n = Math.min(left, mine), days = Math.max(0, Math.ceil((new Date(q.expires_at) - Date.now()) / 864e5));
+    return `<div class="grow ${q.mine ? "me" : ""} gclick" data-info="${q.item}">${icon(q.item)}<div class="gname">${esc(ITEMS[q.item].name)}${q.minq > 1 ? " " + stars(Math.min(3, q.minq)) + "+" : ""} <span class="gmore">ⓘ</span>
+        <small>${q.mine ? "<b>a te kérésed</b>" : `kéri: <b>${esc(q.name)}</b>`} · még kell: <b>${left}</b>/${q.qty} · ${days} nap van hátra${q.note ? ` · „${esc(q.note)}”` : ""}${q.mine ? "" : ` · nálad: ${mine}`}</small></div>
+      <span class="gprice">${money(q.reward)}/db</span>
+      ${q.mine ? `<button type="button" data-cancel="${q.id}" class="gsecondary">Visszavonom</button>`
+        : n > 0 ? (r.atGuild ? `<button type="button" data-fill="${q.id}" data-n="${n}">Átadom (${n})</button>` : `<span class="gprice">a Céhházban adhatod át</span>`) : ""}</div>`;
+  });
+  const body = panel("📌 Kalandorok kérései", `<p class="gmuted">Amit a kalandozók keresnek. Hozd el a Céhházba, add át, és megkapod a jutalmat (a céh őrzi, biztosan kifizeti).
+      Kérést bármelyik boltban leadhatsz (Vásárlás fül → 📜 Kérést adok le).</p>${rows.join("") || '<p class="gmuted">Most üres a fal. Adj le te egy kérést valamelyik boltban!</p>'}`);
+  body.onclick = async e => {
+    const b = e.target.closest("button");
+    if (!b) { const row = e.target.closest("[data-info]"); if (!row) return; const open = row.nextElementSibling?.classList.contains("ginfo-drop");
+      body.querySelectorAll(".ginfo-drop").forEach(x => x.remove()); if (!open) row.insertAdjacentHTML("afterend", infoBox(row.dataset.info)); return; }
+    try {
+      if (b.dataset.cancel) { if (!confirm("Leveszed a kérést? A maradék jutalom visszajár.")) return; const j = await api("requests/cancel", { id: +b.dataset.cancel }); toast(j.msg); }
+      if (b.dataset.fill) { const j = await api("requests/fill", { id: +b.dataset.fill, n: +b.dataset.n }); toast(j.msg); }
+      openRequestsWall();
+    } catch (er) { toast(er.message, true); }
+  };
+}
 export async function openGuildRequests() {
   await loadState();
   let r;
   try { r = await fetch("/api/game/guildreq").then(x => x.json()); } catch { return toast("Nem sikerült betölteni.", true); }
-  const SHOPN = { kovacsmuhely: "Kovácsműhely", bajitalbolt: "Bájitalbolt", piac: "Piac", asztalos: "Asztalosműhely" };
+  const SHOPN = { kovacsmuhely: "Kovácsműhely", bajitalbolt: "Bájitalbolt", piac: "Piac", asztalos: "Asztalosműhely", ekszeresz: "Ékszerész" };
   const body = panel("🏪 Bolti kérések", `<p class="gmuted">Ezekből kevés van a város boltjaiban. Hozd ide, és a céh jól megfizeti — a bolt készlete is feltöltődik.</p>` +
     (r.list.map(q => `<div class="grow ${have(q.item) ? "" : "locked"}">${icon(q.item)}<div class="gname">${esc(ITEMS[q.item].name)}<small>${esc(SHOPN[q.shop] || q.shop)} · készleten: ${q.have} · még kell: <b>${q.need}</b> · nálad: ${have(q.item)}</small></div>
       <span class="gprice">${money(q.pay)}/db</span>${have(q.item) ? `<button type="button" data-d="${q.shop}|${q.item}|${Math.min(q.need, have(q.item))}">Leadom (${Math.min(q.need, have(q.item))})</button>` : ""}</div>`).join("")
@@ -1299,13 +1460,14 @@ export function runAction(action) {
   else if (kind === "merc") openMercs(arg);
   else if (action === "special") openSpecial();
   else if (action === "guildreq") openGuildRequests();
+  else if (action === "requests") openRequestsWall();
   else if (kind === "rest") openRest(arg);
-  else if (action === "profile") openProfile();
+  else if (action === "profile") openProfile("felszereles");
   else if (action === "scroll") openScroll();
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208b").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208b").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261208d").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261208d").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });

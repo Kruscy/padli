@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208b";
-import { DIALOGS } from "./dialogs.js?v=20261208b";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208b";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208b";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208b";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208b";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208b";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208b";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208d";
+import { DIALOGS } from "./dialogs.js?v=20261208d";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208d";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208d";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208d";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208d";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208d";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208d";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -117,6 +117,7 @@ function buildTown(g, OBJECTS, map) {
 const NODE_SPRITES = { o: ["TilesetNature", [64, 224, 16, 16]], r: ["TilesetNature", [64, 240, 16, 16]], s: ["TilesetNature", [96, 224, 16, 16]],
   k: ["TilesetNature", [32, 224, 16, 16]], c: ["TilesetNature", [48, 160, 16, 16]], v: ["TilesetNature", [16, 160, 16, 16]], f: ["TilesetNature", [0, 128, 32, 32]],
   g: ["i:items/mushroom.png", [0, 0, 16, 16]] };
+Object.assign(NODE_SPRITES, { e: NODE_SPRITES.o, a: NODE_SPRITES.r, m: NODE_SPRITES.s, z: NODE_SPRITES.k, y: NODE_SPRITES.k });   // 12-06: ezüst, arany, mithril, smaragd, topáz
 function buildDungeon(g, OBJECTS, map) {
   g.imageSmoothingEnabled = false;
   let sd = map.depth * 97;
@@ -255,6 +256,8 @@ function connect() {
     else if (m.t.startsWith("g:b_")) handleBattleMsg(m);
     else if (m.t === "g:mobs") { if (m.map === curId) mobs = m.mobs; }
     else if (m.t === "g:toast") { toast(m.text, true); waitPortal = 0; }
+    else if (m.t === "g:note") toast(m.text);
+    else if (m.t === "g:herald") startHerald(m);
     else if (m.t === "g:purse") { purse = { x: m.x, y: m.y, amount: m.amount, t0: performance.now() + 250 }; }
     else if (m.t === "g:look") {
       if (me && m.id === me.id) me.sprite = m.sprite;
@@ -297,11 +300,71 @@ $("gCount").addEventListener("click", async () => {
       ${p.me || !p.here ? "" : `<button type="button" data-card="${p.id}">Karakterlap</button>`}</div>`).join(""));
   body.onclick = e => { const b = e.target.closest("button[data-card]"); if (b) openPlayerCard(+b.dataset.card); };
 });
+/* 12-06: Panni, a hírvivő — útvonal a Céhház ajtajától: a főúton nyugatra a Könyvtárig, vissza keletre, fel a kazamata bejáratáig,
+   ki a keleti kapun Gyuri tanyájára (a háza elé, a földekhez), majd vissza a céhhez. Nem siet: ~2,4 mező/mp. */
+const HERALD_ROUTE = [
+  { map: "town", pts: [[37, 26], [34, 26], [34, 18], [6, 18], [6, 10], [6, 18], [43, 18], [43, 6], [43, 17], [65, 17]] },
+  { map: "tanya", pts: [[0, 13], [25, 13], [25, 9], [25, 14], [26, 14], [26, 18], [26, 14], [11, 14], [11, 16], [11, 14], [0, 14]] },
+  { map: "town", pts: [[65, 18], [34, 18], [34, 26], [37, 26]] },
+];
+const HERALD_SPEED = 2.4;
+let heraldS = null;
+function startHerald(m) {
+  const fresh = !heraldS;
+  heraldS = { t0: performance.now() - Math.max(0, (m.now || 0) - (m.start || 0)), text: m.text, short: (m.text || "").replace(/^Új kérés a céhnél! /, "").slice(0, 46) };
+  if (m.text) log(`📣 <b>Panni:</b> ${esc(m.text)}`, true);
+  if (fresh && m.text && !m.quiet) toast("📣 " + m.text);
+}
+function heraldPos(now) {
+  let d = (now - heraldS.t0) / 1000 * HERALD_SPEED;
+  for (const seg of HERALD_ROUTE) for (let i = 1; i < seg.pts.length; i++) {
+    const [x0, y0] = seg.pts[i - 1], [x1, y1] = seg.pts[i], len = Math.abs(x1 - x0) + Math.abs(y1 - y0);
+    if (d <= len) { const t = len ? d / len : 0; return { map: seg.map, x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t, dir: x1 > x0 ? "right" : x1 < x0 ? "left" : y1 > y0 ? "down" : "up" }; }
+    d -= len;
+  }
+  return null;
+}
+fetch("/api/game/herald").then(r => r.ok ? r.json() : null).then(j => { if (j?.herald) startHerald({ ...j.herald, quiet: true }); }).catch(() => {});
+
+/* 12-06: chat két csatornával — Beszélgetés (alap) és Rendszer (érkezések, a szerver üzenetei, hírek) —, visszagörgethető előzményekkel */
+const CHAT = { chat: [], sys: [] }, chatUI = { ch: "chat", open: false, unread: { chat: 0, sys: 0 } };
+const hhmm = d => d.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" });
+function chatRow(m, ch) { return `<div class="${ch === "sys" ? "sys" : ""}"><time>${hhmm(m.at)}</time>${m.html}</div>`; }
+function chatBadges() {
+  for (const ch of ["chat", "sys"]) { const b = document.querySelector(`#gChat [data-ch="${ch}"] .gchat-new`); if (b) { b.hidden = !chatUI.unread[ch]; b.textContent = chatUI.unread[ch]; } }
+  const tot = chatUI.open ? 0 : chatUI.unread.chat, bb = document.querySelector("#gChatBtn .gchat-new");
+  if (bb) { bb.hidden = !tot; bb.textContent = tot > 99 ? "99+" : tot; }
+}
+function renderChat() {
+  document.querySelectorAll("#gChat [data-ch]").forEach(b => b.classList.toggle("on", b.dataset.ch === chatUI.ch));
+  const list = $("gChatList"), arr = CHAT[chatUI.ch];
+  list.innerHTML = arr.length ? arr.map(m => chatRow(m, chatUI.ch)).join("") : `<div class="sys">${chatUI.ch === "chat" ? "Még senki nem írt. Írj te elsőnek!" : "Még nincs rendszerüzenet."}</div>`;
+  list.scrollTop = list.scrollHeight;
+  chatUI.unread[chatUI.ch] = 0; chatBadges();
+}
 function log(html, sys) {
+  const ch = sys ? "sys" : "chat", m = { html, at: new Date() };
+  CHAT[ch].push(m); if (CHAT[ch].length > 300) CHAT[ch].shift();
+  if (chatUI.open && chatUI.ch === ch) {
+    const list = $("gChatList"), atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+    list.insertAdjacentHTML("beforeend", chatRow(m, ch));
+    while (list.children.length > 300) list.firstChild.remove();
+    if (atEnd) list.scrollTop = list.scrollHeight;
+    return;
+  }
+  chatUI.unread[ch]++; chatBadges();
+  if (chatUI.open || ch !== "chat") return;   // a képernyőn csak a beszélgetés villan fel; a rendszerüzenet a Rendszer fülön olvasható
   const d = document.createElement("div"); d.className = sys ? "sys" : ""; d.innerHTML = html;
   const box = $("gLog"); box.appendChild(d); while (box.children.length > 6) box.firstChild.remove();
   clearTimeout(log.t); box.classList.add("show"); log.t = setTimeout(() => box.classList.remove("show"), 9000);
 }
+$("gChatBtn").addEventListener("click", () => { chatUI.open = $("gChat").hidden; $("gChat").hidden = !chatUI.open; $("gLog").classList.remove("show"); if (chatUI.open) renderChat(); else chatBadges(); });
+$("gChat").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.chx) { chatUI.open = false; $("gChat").hidden = true; chatBadges(); return; }
+  if (b.dataset.ch) { chatUI.ch = b.dataset.ch; renderChat(); }
+});
+window.__gSys = text => log(esc(text), true);   // a felület üzenetei (toast) is bekerülnek a Rendszer fülre
 
 /* ── Mozgás ── */
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -851,6 +914,10 @@ function render(now) {
     if (t > 0 && t < 2600) list.push({ base: purse.y + .01, x: purse.x, y: purse.y + Math.min(1, t / 300) * 0.3, sprite: "Monk", dir: "down", name: "Fogadós", npc: { name: "Fogadós" }, frame: 0,
       bubble: t < 1500 ? "Hé! A borravalód!" : "Viszlát!" });
   }
+  const hz = heraldS && heraldPos(now);   // 12-06: Panni, a céh hírvivője — új kérésnél végigszalad a városon és Gyuri tanyáján
+  if (hz && hz.map === curId && (cur.kind !== "dungeon")) list.push({ base: hz.y + .01, x: hz.x, y: hz.y, sprite: "Child", tint: "hue-rotate(290deg) saturate(1.5)", dir: hz.dir,
+    name: "📣 Panni, a céh hírvivője", npc: { name: "Panni" }, frame: walkFrame, bubble: Math.floor(now / 3000) % 3 < 2 ? "Új kérés érkezett a céhhez!" : heraldS.short });
+  else if (heraldS && !hz) heraldS = null;
   list.sort((p, q) => p.base - q.base);
 
   const tags = [];
@@ -864,7 +931,7 @@ function render(now) {
     }
     const X = Math.round(c.x * T * S - camX), Y = Math.round(c.y * T * S - camY);
     const big = c.mob?.big, en = c.mob && ENEMIES[c.mob.kind];
-    if (en?.tint) ctx.filter = en.tint;
+    if (en?.tint || c.tint) ctx.filter = en?.tint || c.tint;
     if (c.mob && en.boss) {        // főellenség: nagyobb, animált csík (12-06: a 2×2 mezős főellenség 3 mező magas)
       const bo = en.boss, key = "u:boss:" + bo.file;
       if (!(key in IMG)) { IMG[key] = null; loadImg(key, `${A}mobs/${bo.file}`); }

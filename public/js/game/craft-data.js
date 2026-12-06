@@ -4,6 +4,9 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208d";
+export * from "./gear-data.js?v=20261208d";
+
 export const ITEMS = {
   // ── kovács nyersanyagok
   vaserc:   { name: "Vasérc",   icon: "rock.png", value: 4 },
@@ -204,6 +207,16 @@ Object.assign(RECIPES, {
 /* 12-05: sok lett az alapanyag → minden recept ~30%-kal több hozzávalót kér (1-ből 1 marad, 2 → 3, 3 → 4, 4 → 5, 8 → 10…) */
 for (const r of Object.values(RECIPES)) for (const k of Object.keys(r.in)) r.in[k] = Math.max(r.in[k], Math.round(r.in[k] * 1.3));
 
+/* 12-06: felszerelés (gear-data.js): kasztfegyverek, páncélok, ékszerek, szakmai ruha és eszközök, új alapanyagok */
+Object.assign(ITEMS, MATERIALS, GEAR_ITEMS);
+Object.assign(RECIPES, MATERIAL_RECIPES, GEAR_RECIPES);
+RECIPES.acelkard.lvl = 9;                                     // II. fokozat
+Object.assign(RECIPES.runakard, { lvl: 15, in: { ...RECIPES.runakard.in, lelekkristaly: 1 } });   // III. fokozat
+RECIPES.acelvert.lvl = 10;
+/* a túl könnyű recept egyre kevesebb tapasztalatot ad (ne lehessen olcsó dolgok gyártásával egy nap alatt a csúcsra jutni):
+   ha a szinted 4-gyel a recepté fölött van, szintenként −15%, legalább 10% */
+export const xpFalloff = (L, rlvl) => Math.max(0.1, 1 - 0.15 * Math.max(0, L - (rlvl || 1) - 4));
+
 /* ── 12-06: egyórás erősítő ételek, három lépcsőben (alap étel → összerakott tál → lakoma) ──
    buff.kind: "combat" (támadás és védelem +%) vagy "life" (szakmai tapasztalat +%, és pts: + pont minden mini-játékra).
    A csillag erősíti: csillagonként +15%. Egyszerre egy harci és egy szakmai erősítés lehet rajtad (az újabb felülírja). */
@@ -227,8 +240,31 @@ Object.assign(RECIPES, {
   hoslakoma:    { station: "konyha", in: { vadasztal: 2, gulyas: 1, erosito: 1, mez: 2 }, out: 1, stages: ["chop", "cook", "bake", "mix"], mix: { vadasztal: 2, gulyas: 1, mez: 2 }, lvl: 7, xp: 55 },
   mesterlakoma: { station: "konyha", in: { uzsonnakosar: 2, gombaporkolt: 1, tisztanlatas: 1, tej: 2 }, out: 1, stages: ["mix", "cook", "bake", "mix"], mix: { uzsonnakosar: 2, gombaporkolt: 1, tej: 2 }, lvl: 7, xp: 55 },
 });
+/* 12-06 (b): a lakomák a töltődést is gyorsítják — Hősök lakomája: mana +50%, Mesterek lakomája: energia +50% (csillagonként +15%) */
+ITEMS.hoslakoma.buff.mpRegen = 50;
+ITEMS.mesterlakoma.buff.eregen = 50;
 export const buffOf = (item, q) => { const b = ITEMS[item]?.buff; if (!b) return null; const m = 1 + 0.15 * Math.max(0, (q || 1) - 1);
-  return { kind: b.kind, pct: Math.round(b.pct * m), pts: b.pts ? Math.round(b.pts * m) : 0 }; };
+  return { kind: b.kind, pct: Math.round(b.pct * m), pts: b.pts ? Math.round(b.pts * m) : 0,
+           ...(b.mpRegen ? { mpRegen: Math.round(b.mpRegen * m) } : {}), ...(b.eregen ? { eregen: Math.round(b.eregen * m) } : {}) }; };
+/* 12-06 (b): az alap ételek is adnak egy kicsike, félórás bónuszt („kis falat”) — egyszerre egy, a lakomák mellé is.
+   hp/atk/def/mag: %, spd: +, hpRegen/eregen: % gyorsabb töltődés, xp: % szakmai tapasztalat, pts: + pont a mini-játékokra */
+export const SNACK_MINUTES = 30;
+export const SNACKS = {
+  rantotta:     { spd: 1 },
+  palacsinta:   { eregen: 10 },
+  kenyer:       { hpRegen: 25 },
+  lecso:        { def: 4 },
+  gombaporkolt: { mag: 4 },
+  gulyas:       { atk: 4 },
+  almaspite:    { xp: 5 },
+  husgombocs:   { hp: 4 },
+  mezeskalacs:  { pts: 1 },
+};
+export const snackOf = (item, q) => { const e = SNACKS[item]; if (!e) return null; const m = 1 + 0.15 * Math.max(0, (q || 1) - 1);
+  return Object.fromEntries(Object.entries(e).map(([k, v]) => [k, Math.max(1, Math.round(v * m))])); };
+export const SNACK_TEXT = { spd: v => `+${v} gyorsaság`, eregen: v => `${v}%-kal gyorsabban töltődő energia`, hpRegen: v => `${v}%-kal gyorsabban töltődő életerő`,
+  def: v => `+${v}% védelem`, mag: v => `+${v}% varázserő`, atk: v => `+${v}% támadás`, xp: v => `+${v}% szakmai tapasztalat`, hp: v => `+${v}% életerő`,
+  pts: v => `+${v} pont minden mini-játékra`, mpRegen: v => `${v}%-kal gyorsabban töltődő mana` };
 
 /* Szakmák: melyik munkahely melyik szakma (tapasztalat, szint, segéd) */
 export const SKILLS = {
@@ -237,8 +273,9 @@ export const SKILLS = {
   cook:  { name: "Főzés",      icon: "🍳", station: "konyha" },
   wood:  { name: "Asztalosság",icon: "🪚", station: "asztalos" },
   farm:  { name: "Gazdálkodás",icon: "🌾", station: "tanya" },
+  jewel: { name: "Ékszerészet", icon: "💎", station: "ekszeresz" },   // 12-06
 };
-const STATION_SKILL = { kovacsmuhely: "smith", bajitalbolt: "alch", konyha: "cook", asztalos: "wood", tanya: "farm" };
+const STATION_SKILL = { kovacsmuhely: "smith", bajitalbolt: "alch", konyha: "cook", asztalos: "wood", tanya: "farm", ekszeresz: "jewel" };
 
 /* Bútorok: a saját házban elhelyezhetők (kép a TilesetElement.png-ben, méret mezőben) */
 export const FURNITURE = {
@@ -258,6 +295,7 @@ export const SHOP_TYPES = {
   bajital:   { name: "Bájitalbolt", skill: "alch" },
   etkezde:   { name: "Étkezde",     skill: "cook" },
   butor:     { name: "Bútorbolt",   skill: "wood" },
+  ekszer:    { name: "Ékszerbolt",  skill: "jewel" },
 };
 export const SHOP_RENT = 20;   // bronz / nap
 export const HELPER_WAGE = 15; // bronz / nap
@@ -275,14 +313,15 @@ export const SHOPS = {
   // kezdő felszerelés is (★-os, a boltban vett kész áru); jobbat kovácsolással lehet szerezni
   kovacsmuhely: { npc: "kovacs", buy: ["vaserc", "rezerc", "szen", "fa", "kes", "kard", "balta", "pajzs"], markup: 1.4, takes: ["smith"] },
   bajitalbolt:  { npc: "bajitalos", buy: ["levendula", "csalan", "mez", "forrasviz", "uvegcse", "kamilla", "csipkebogyo", "gyogyital", "manaital", "energiaital", "gazdaero"], markup: 1.6, takes: ["alch"] },
-  piac:         { npc: "arus", buy: ["liszt", "tojas", "tej", "hagyma", "paprika", "paradicsom", "krumpli", "hus", "kolbasz", "gomba", "alma", "cukor", "kenyer"], markup: 1.5, takes: ["cook"] },
-  asztalos:     { npc: "asztalos", buy: ["fa", "deszka", "szog"], markup: 1.3, takes: ["wood"] },
-  titkosbolt:   { npc: "arnyarus", buy: ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "szerencse", "tisztanlatas"], markup: 1.2, takes: ["trophy", "rare"] },
+  piac:         { npc: "arus", buy: ["liszt", "tojas", "tej", "hagyma", "paprika", "paradicsom", "krumpli", "hus", "kolbasz", "gomba", "alma", "cukor", "kenyer", "bor"], markup: 1.5, takes: ["cook", "farm"] },
+  asztalos:     { npc: "asztalos", buy: ["fa", "deszka", "szog", "vaszon"], markup: 1.3, takes: ["wood"] },
+  titkosbolt:   { npc: "arnyarus", buy: ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "szerencse", "tisztanlatas", "selyem"], markup: 1.2, takes: ["trophy", "rare"] },
+  ekszeresz:    { npc: "ekszeresz", buy: ["rezrud", "ezusterc", "ezustrud", "szen", "csipesz"], markup: 1.4, takes: ["jewel"] },   // 12-06
 };
 /* Tárgy-kategória (szakma): recept szerint; a nyersanyagokat a boltjuk szerint */
-const RAW_CAT = { vaserc: "smith", rezerc: "smith", szen: "smith", fa: "wood",
+const RAW_CAT = { vaserc: "smith", rezerc: "smith", szen: "smith", fa: "wood", ezusterc: "jewel", aranyrog: "jewel", mithrilerc: "smith",
   levendula: "alch", csalan: "alch", mez: "alch", forrasviz: "alch", uvegcse: "alch", kamilla: "alch", csipkebogyo: "alch" };
-export const catOf = item => ITEMS[item]?.trophy ? "trophy" : ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor"].includes(item) ? "rare"
+export const catOf = item => ITEMS[item]?.trophy ? "trophy" : ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "smaragd", "topaz", "lelekkristaly", "selyem"].includes(item) ? "rare"
   : RECIPES[item] ? STATION_SKILL[RECIPES[item].station] : (RAW_CAT[item] || (SHOPS.piac.buy.includes(item) ? "cook" : "smith"));
 
 /* ── Titkos küldetés: a Holdfény-fenevad ── */
@@ -328,11 +367,12 @@ export const STAGE_NAMES = { heat: "Hevítés", hammer: "Kalapálás", quench: "
    - A műhelyfőnökök (Kovács, Bájitalos, Asztalos) naponta minden receptjükből 1-et elkészítenek a város anyagkészletéből,
      és pénzért bérmunkát vállalnak: a nálad lévő anyagból elkészítik, amit kérsz, az anyag 15%-át adóként megtartják.
    - Amit a kalandozók a kazamatában/erdőben gyűjtenek, azt nem hozza senki más; a többi (liszt, üvegcse…) naponta érkezik. */
-export const STOCKED = ["kovacsmuhely", "bajitalbolt", "piac", "asztalos"];
-export const WORKSHOPS = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", asztalos: "Asztalos" };
+export const STOCKED = ["kovacsmuhely", "bajitalbolt", "piac", "asztalos", "ekszeresz"];
+export const WORKSHOPS = { kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", asztalos: "Asztalos", ekszeresz: "Ékszerész" };
 export const COMMISSION_TAX = 0.15;
 export const GATHERED = new Set(["vaserc", "rezerc", "szen", "fa", "gomba", "csalan", "levendula", "ametiszt", "kamilla", "csipkebogyo",
-  "krumpli", "hagyma", "paprika", "paradicsom", "buza", "cukorrepa", "alma", "tojas", "tej", "mez", "forrasviz", "homok", "gazdaero"]);
+  "krumpli", "hagyma", "paprika", "paradicsom", "buza", "cukorrepa", "alma", "tojas", "tej", "mez", "forrasviz", "homok", "gazdaero",
+  "ezusterc", "aranyrog", "mithrilerc", "smaragd", "topaz", "lelekkristaly", "selyem"]);
 /* A Tanya (12-05: a város keleti kapuján túl, szabad ég alatt) közös gyűjtőhelyei: x, y a tanya térképén */
 export const FARM_SPOTS = {
   krumpli:    { label: "🥔 Krumpli",   x: 27, y: 19 }, hagyma:  { label: "🧅 Hagyma",   x: 29, y: 19 },
@@ -391,7 +431,7 @@ export const MAX_Q = 6;
 export const workYield = (L, score, tool) => {
   const base = 1 + Math.floor((L - 1) / 3);
   const n = score >= 85 ? base + 2 : score >= 60 ? base + 1 : score >= 25 ? base : base - 1;
-  return Math.max(0, n) + (tool && n > 0 ? 1 : 0);
+  return Math.max(0, n) + (n > 0 ? (tool === true ? 1 : (tool | 0)) : 0);   // 12-06: tool = az eszköz hozam-bónusza (I. +1, II. +2, III. +3)
 };
 export const energyMax = L => 100 + 20 * (L - 1);
 export const ENERGY_PER_MIN = 1;
@@ -422,9 +462,9 @@ export const FARM_WORKER_LVL = 3;
 export const FARM_TOWER = { lvl: 5, fee: 300, in: { deszka: 6, vasrud: 4 } };   // víztorony: −25% növekedési idő
 export const farmBeds = L => Math.min(FARM_BEDS.length, 4 + 2 * (L - 1));
 /* növekedési idő percben: locsolókanna a táskában −20%, víztorony −25% */
-export const cropMinutes = (crop, { can = false, tower = false } = {}) => CROPS[crop].grow * (can ? 0.8 : 1) * (tower ? 0.75 : 1);
+export const cropMinutes = (crop, { can = false, tower = false } = {}) => CROPS[crop].grow * (1 - (can === true ? 0.2 : (+can || 0))) * (tower ? 0.75 : 1);   // 12-06: can = a kanna fokozata szerinti csökkentés
 /* termés: alap + szintenként (3-asával) +1, kapa a táskában +1 */
-export const cropYield = (crop, L, hoe = false) => CROPS[crop].yield + Math.floor((L - 1) / 3) + (hoe ? 1 : 0);
+export const cropYield = (crop, L, hoe = false) => CROPS[crop].yield + Math.floor((L - 1) / 3) + (hoe === true ? 1 : (hoe | 0));
 
 /* ── Lakhatás: saját ház ára, fogadói szoba egy éjszakára ── */
 export const HOME_PRICE = 250;
@@ -463,6 +503,16 @@ const STOCK_GROUPS = [
   [[2, 1, 3],    ["kard", "balta", "pajzs", "kapa", "sarlo", "aso", "kalapacs", "csakany", "vodor", "kulcs", "ust", "locsolo", "zsamoly", "szek", "lada", "viragtarto"]],
   [[1, 1, 2],    ["szonyeg", "asztal", "polc", "szekreny", "hosszuasztal", "konyvespolc", "komod"]],
 ];
+/* 12-06: felszerelés — az I. fokozatú kasztfegyverek kaphatók (kezdőknek), a többi páncél/ékszer csak akkor van, ha valaki eladta;
+   a II–IV. fokozatot és a ritka anyagokat csak a kalandozók készítik / hozzák (a céh nem kéri, a Kérések falán lehet kérni) */
+STOCK_GROUPS.push(
+  [[2, 1, 3], ["vadaszij", "tolgybot", "gyogykonyv", "furesz", "csipesz"]],
+  [[5, 2, 8], ["bor", "vaszon", "ezustrud"]],
+  [[8, 3, 10], ["ezusterc"]],
+  [[0, 0, 0], ["aranyrog", "mithrilerc", "aranyrud", "mithrilrud", "smaragd", "topaz", "lelekkristaly", "selyem"]],
+  [[1, 0, 2], Object.keys(GEAR).filter(id => GEAR[id].tier === 1 && GEAR[id].slot !== "eszkoz" && !["kard", "pajzs", "vadaszij", "tolgybot", "gyogykonyv"].includes(id))],
+  [[0, 0, 0], Object.keys(GEAR).filter(id => GEAR[id].tier >= 2 && !["acelkard", "runakard", "acelvert"].includes(id))],
+);
 const STOCK_RULE = Object.fromEntries(STOCK_GROUPS.flatMap(([r, ids]) => ids.map(id => [id, r])));
 const stockRule = item => STOCK_RULE[item] || (isMade(item) ? [3, 1, 4] : [12, 4, 15]);
 export const STOCK_BASE = item => stockRule(item)[0];     // kezdőkészlet
@@ -480,7 +530,7 @@ export const SCROLL_RECIPE = { item: "visszateres", in: { levendulaparlat: 1, sz
    Csillagos (hasQ): ami gyűjtött, termesztett vagy készült. A szög és az üvegcse (kellék), a drágakövek,
    az Erősítőkő és a tekercsek „semlegesek”: nem korlátozzák a készítést. A kész tárgy legfeljebb olyan csillagos lehet, mint a
    leggyengébb csillagos hozzávalója; magas szakmai szinten (8.-tól) 1% eséllyel egy csillaggal jobb sikerül a vártnál. */
-const NEUTRAL_Q = new Set(["szog", "uvegcse", "erositoko", "gazdaero", "visszateres", "rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor"]);
+const NEUTRAL_Q = new Set(["szog", "uvegcse", "erositoko", "gazdaero", "visszateres", "rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "smaragd", "topaz", "lelekkristaly", "selyem"]);
 export const hasQ = it => !!ITEMS[it] && !ITEMS[it].trophy && !NEUTRAL_Q.has(it) && (!!RECIPES[it] || GATHERED.has(it) || !!CROPS[it] || !!FARM_SPOTS[it]);
 /* gyűjtésnél (város, kazamata, bérföld): a szinttel nő a jobb csillag esélye */
 export function gatherQ(L, rnd = Math.random()) {
@@ -502,4 +552,16 @@ export function bestInputQ(recipe, haveFn, mult = 1) {
   const r = RECIPES[recipe]; if (!r) return 0;
   for (let q = 3; q >= 1; q--) if (Object.entries(r.in).every(([it, n]) => haveFn(it, hasQ(it) ? q : 0) >= n * mult)) return q;
   return 0;
+}
+
+/* 12-06: felszerelés tartóssága és ára */
+for (const [id, g] of Object.entries(GEAR)) {
+  if (g.slot === "eszkoz") { if (g.tier > 1) DURABILITY[id] = Math.round((DURABILITY[TOOL_IDS[g.tool][0]] || 40) * [0, 1, 1.6, 2.4][g.tier]); continue; }
+  if (g.set !== "combat" || ["gyuru", "fulbevalo", "nyaklanc", "karkoto"].includes(g.slot) || DURABILITY[id]) continue;
+  DURABILITY[id] = Math.round(TIERS[g.tier].dur * (["fegyver", "pancel", "pajzs"].includes(g.slot) ? 1 : 0.8));
+}
+for (const id of Object.keys(GEAR_ITEMS)) {
+  if (ITEMS[id].value) continue;
+  const r = RECIPES[id];
+  ITEMS[id].value = r ? Math.max(5, Math.round(Object.entries(r.in).reduce((a, [k, n]) => a + (ITEMS[k]?.value || 5) * n, 0) * 1.4 + 10 * (GEAR[id]?.tier || 1))) : 20;
 }

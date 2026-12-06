@@ -245,6 +245,24 @@ export const DIALOGS = {
       pa: { text: "Ne lépj a szögekre!", next: null },
     },
   },
+  ekszeresz: {
+    start: "a",
+    nodes: {
+      a: { text: "Üdv a műhelyemben! Vigyázz, a pulton gyémántpor van. Ékszerész Edit vagyok.", next: "b" },
+      b: { text: "Gyűrűt, fülbevalót, nyakláncot vagy karkötőt készítenél? Vagy vennél valamit?", choices: [
+        { label: "💎 Dolgozom", action: "craft:ekszeresz" },
+        { label: "🛒 Vásárolok / eladok", action: "shop:ekszeresz" },
+        { label: "Mire jók az ékszerek?", next: "mire" },
+        { label: "Honnan szerzek anyagot?", next: "anyag" },
+        { label: "Csak nézelődöm.", next: "pa" },
+      ] },
+      mire: { text: "A harci ékszer erősebbé tesz a harcban: a gyűrű támadást és varázserőt, a fülbevaló manát, a nyaklánc életerőt, a karkötő védelmet ad. Két gyűrűt hordhatsz, kezenként egyet.", next: "mire2" },
+      mire2: { text: "A szakmai ékszer — az Inastól a Nagymesterig — a munkában segít: több tapasztalat, jobb mini-játék, több és gyorsabban töltődő energia, jobb csillagú termés. A Profil → Felszerelés fülön veheted fel.", next: "b" },
+      anyag: { text: "Rézrudat a Kovácstól. Az ezüstér a Mélykazamata 2. szintjétől, az arany a 4.-től, a mithril a 6.-tól található. A drágakövek mélyen vannak, a Lélekkristályt pedig csak a nagy szörnyek hagyják hátra.", next: "anyag2" },
+      anyag2: { text: "Ha valami hiányzik, adj le kérést a boltban: kikerül a Kalandor céh falára, és egy kalandozó elhozza neked.", next: "b" },
+      pa: { text: "Nézelődj nyugodtan — csak a nagyítót ne vidd el!", next: null },
+    },
+  },
   borbely: {
     start: "a",
     nodes: {

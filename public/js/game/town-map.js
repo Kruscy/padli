@@ -1,5 +1,5 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261208b";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208b";
+import { buildDepth } from "./dungeon-gen.js?v=20261208d";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208d";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -44,6 +44,7 @@ const HOUSES = [
   { x: 49, y: 6,  sprite: [128, 0, 64, 48], door: 1, name: "Üzletsor", id: "shop", private: true },
   { x: 57, y: 8,  sprite: [304, 0, 64, 48], door: 2, name: "Lakóház", id: "home", private: true },
   { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
+  { x: 42, y: 23, sprite: [0, 0, 64, 48], door: 1, name: "Ékszerész", id: "ekszeresz" },   // 12-06: a Céhház mellett
   { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },
 ];   // a Mélykazamata: kőboltív a város északi szélén (8 szint). A Tanya (12-05) a keleti kapun túl van, lásd lent.
 for (const hs of HOUSES) {
@@ -80,7 +81,7 @@ for (const [x, y] of [[57, 21], [59, 21]]) set(x, y, "l");
 for (const [x, y] of [[48, 12], [62, 13], [53, 29], [60, 30], [47, 22]]) set(x, y, "t");
 
 // néhány fa a városban
-for (const [x, y] of [[12, 10], [35, 12], [42, 15], [8, 14], [12, 21], [41, 21], [21, 26], [7, 31], [39, 31], [44, 28], [18, 9], [27, 9]]) set(x, y, "t");
+for (const [x, y] of [[12, 10], [35, 12], [42, 15], [8, 14], [12, 21], [21, 26], [7, 31], [39, 31], [44, 28], [18, 9], [27, 9]]) set(x, y, "t");
 
 /* Szereplők (NPC) — sprite: /assets/game/chars/<sprite>.png és faces/<sprite>.png.
    IDEIGLENES szereplők, amíg a valódiak elkészülnek; a párbeszédek a dialogs.js-ben. */
@@ -153,6 +154,10 @@ const ROOM_DEFS = {
       [1, 1, E.WIDESHELF], [3, 1, E.CRATE], [4, 1, E.CRATE], [9, 1, E.CAB], [10, 1, E.DRAWERS], [5, 4, E.LONGTABLE],
       [1, 6, E.CRATE], [11, 5, E.CHEST], [11, 1, E.PLANT]],
     npc: { id: "asztalos", name: "Asztalos", x: 6, y: 3, sprite: "Hunter", color: "#a16207" } },
+  ekszeresz: { wall: "green", floor: "brick", items: [
+      [1, 1, E.WIDESHELF], [3, 1, E.CAB], [8, 1, E.DRAWERS], [9, 1, E.WIDESHELF], [11, 1, E.PLANT], [4, 4, E.COUNTER],
+      [1, 6, E.PLANT], [11, 5, E.CHEST], [9, 4, E.TABLE]],
+    npc: { id: "ekszeresz", name: "Ékszerész Edit", x: 5, y: 3, sprite: "Villager4", color: "#0891b2" } },
 };
 
 function makeRoom(hs, def) {
@@ -271,12 +276,12 @@ MAPS.cehhaz = makeHall("cehhaz", { w: 21, h: 13, wall: "green", floor: "green", 
   items: [[1, 1, E.BIGSHELF], [6, 1, E.DRESSER], [13, 1, E.WIDESHELF], [9, 3, E.LONGTABLE], [16, 1, E.PLANT], [19, 1, STAIRS_UP, true],
           [4, 7, E.LONGTABLE], [13, 7, E.LONGTABLE], [4, 6, E.STOOL], [6, 6, E.STOOL], [13, 6, E.STOOL], [15, 6, E.STOOL],
           [1, 10, E.CHEST], [19, 10, E.PLANT], [1, 6, E.PLANT], [8, 10, E.RUG, true], [12, 10, E.RUG, true],
-          [3, 0, BOARD.szorny, false, "n"], [8, 0, BOARD.megbizas, false, "n"], [11, 0, BOARD.bolt, false, "n"]],
+          [3, 0, BOARD.szorny, false, "n"], [8, 0, BOARD.megbizas, false, "n"], [11, 0, BOARD.bolt, false, "n"], [14, 0, BOARD.megbizas, false, "n"]],
   npcs: [{ id: "cehasszisztens", name: "Ilka, a céh titkára", x: 10, y: 2, dir: "down", sprite: "Woman", color: "#0f766e", talk: "cehasszisztens" },
          merc("brokk", "Brokk", 3, 5, "down"), merc("liora", "Liora", 7, 5, "down"), merc("kael", "Kael", 12, 5, "down"),
          merc("vira", "Vira", 17, 5, "down"), merc("morgana", "Morgana", 4, 9, "right"), merc("drakos", "Drakos", 16, 9, "left")],
   spots: [{ x: 4, y: 1, action: "bounties", label: "🗡️ Szörnytábla", board: true }, { x: 9, y: 1, action: "orders", label: "📜 Megbízások", board: true },
-          { x: 12, y: 1, action: "guildreq", label: "🏪 Bolti kérések", board: true }],
+          { x: 12, y: 1, action: "guildreq", label: "🏪 Bolti kérések", board: true }, { x: 15, y: 1, action: "requests", label: "📌 Kalandorok kérései", board: true }],   // 12-06: a játékosok kérései
   portals: [{ x: 19, y: 1, to: { map: "cehhaz2", x: 10, y: 1, dir: "left" } }] });
 MAPS.cehhaz.name = "Céhház";
 /* Emelet: a Céhmester irodája — különleges megbízások */
@@ -364,6 +369,7 @@ export const WORKSITES = {
   kovacsmuhely: { map: "kovacsmuhely", chest: [10, 5], work: [4, 5], tool: "🔨" },
   bajitalbolt:  { map: "bajitalbolt",  chest: [10, 6], work: [6, 5], tool: "⚗️" },
   asztalos:     { map: "asztalos",     chest: [10, 5], work: [6, 5], tool: "🪚" },
+  ekszeresz:    { map: "ekszeresz",    chest: [10, 5], work: [9, 5], tool: "💎" },
   konyha:       { map: "home",         chest: [5, 3],  work: [2, 2], tool: "🍳" },
   tanya:        { map: "tanya",        chest: [32, 10], work: [29, 10], tool: "🌾" },
 };
