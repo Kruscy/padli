@@ -19,7 +19,7 @@ export const GAME_GUIDE = `
 - Közép: szökőkút, itt áll Padli. A főút kelet–nyugat irányban, egy út észak–dél irányban szeli át a várost.
 - Északnyugat: Könyvtár (Könyvtáros: visszatérés-tekercs írása levendulapárlatból, szárított kamillából és 20 bronzért), Pékség (Pék néni: reggeli műszak mini-játék pénzért és főzés-tapasztalatért), Borbély (külső és pixelfigura átalakítása, saját avatar a profilképből).
 - Észak: Fordítóműhely, Fogadó (Fogadós: felszolgálós memóriajáték, szoba kivétele 15 bronzért egy éjszakára; az emeleten a Rejtélyes kalandor titkos küldetése és egy jelszóval nyíló titkos bolt), a város északi szélén a kőboltív: a Mélykazamata bejárata.
-- Délnyugat: Kovácsműhely (kovácsolás, bolt: érc, szén, fa, kezdő fegyverek; bérmunka; fegyverek/szerszámok javítása és fejlesztése), Bájitalbolt (bájitalfőzés, italok és alapanyagok vásárlása/eladása).
+- Délnyugat: Kovácsműhely (kovácsolás, bolt: érc, szén, fa, kezdő fegyverek; fegyverek/szerszámok javítása és fejlesztése), Bájitalbolt (bájitalfőzés, italok és alapanyagok vásárlása/eladása).
 - Dél–közép: Céhház (Ilka, a céh titkára; táblák: 📜 megbízások, 🗡️ szörnyvadászat, 🏪 bolti kérések; felbérelhető kalandor-társak; az emeleten a Céhmester különleges, főellenséges megbízásai). A város déli részén tó.
 - Keleti negyed: Üzletsor (saját bolt bérlése, segéd felvétele), Lakóház (Irén, az ingatlanos árulja a lakást 250 bronzért), Asztalosműhely (bútorok, fonott kosár), Piac (az árusnál konyhai alapanyagok).
 - A főúton tovább keletre, az erdőn át: Gyuri gazda tanyája.
@@ -28,8 +28,7 @@ export const GAME_GUIDE = `
 ## Szakmák (mindegyiknek saját szintje van: Profil → 🛠️ Szakmák fül)
 - ⚒️ Kovácsolás (Kovácsműhely), ⚗️ Alkímia (Bájitalbolt), 🍳 Főzés (a saját lakásod tűzhelye, vagy a kazamata tábortüze), 🪚 Asztalosság (Asztalosműhely), 💎 Ékszerészet (Ékszerész, a Céhház mellett), 🌾 Gazdálkodás (Gyuri tanyája).
 - Készítéskor mini-játékok jönnek (hevítés, kalapálás, keverés, fűrészelés…); minél jobban megy, annál több csillag: ★ zöld (jó), ★★ kék (ritka), ★★★ lila (epikus), fejlesztve ★★★+1…+3 narancs (legendás).
-- Ha nincs anyagod, a Kovács, a Bájitalos és az Asztalos bérmunkában elkészíti díjért (★1).
-- Kicsi segéd: a készítés-ablakban minden recept mellett „🧒 Segéd” gomb. Megadod, hány adagot készítsen, és ő elkészíti helyetted (akkor is, ha elmész), a kész áru a táskádba kerül. Látod is, ahogy a műhelyben a ládától a munkahelyig szaladgál. Egyszerre csak egy dologra kérheted meg, és ügyetlenke: kétszer annyi anyagot használ el, mint te.
+- Kicsi segéd: a készítés-ablakban minden recept mellett „🧒 Segéd” gomb. Megadod, hány adagot készítsen, és ő elkészíti helyetted (akkor is, ha elmész), a kész áru a táskádba kerül. Látod is, ahogy a műhelyben a ládától a munkahelyig szaladgál. Egyszerre csak egy dologra kérheted meg, és kétszer annyi anyagot kér, mint te: a fele a munkára megy, a másik fele a műhely polcára kerül (konyhai és tanyai munkánál a Piacéra), onnan mások megvehetik. Bérmunka (díjért a műhelyfőnök készíti el) már nincs.
 - Ételek: megenni a táskából lehet; jóllakottan +20% tapasztalat jár, a gyógyító étel életerőt is ad.
 - Az alap ételek fél óráig egy kicsike bónuszt is adnak (kis falat, egyszerre egy): Rántotta +1 gyorsaság, Palacsinta gyorsabb energia, Kenyér gyorsabb életerő-töltődés, Lecsó +4% védelem, Gombapörkölt +4% varázserő, Gulyás +4% támadás, Almás pite +5% szakmai tapasztalat, Húsgombóc +4% életerő, Mézeskalács +1 pont a mini-játékokra. A Hősök lakomája a manát, a Mesterek lakomája az energiát is 50%-kal gyorsabban tölti.
 

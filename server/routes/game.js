@@ -426,7 +426,10 @@ router.post("/guildreq/deliver", handle((req, uid) => {
   });
 }));
 /* bérmunka: a műhelyfőnök a te anyagodból készít (★1), darabonként díjért; az anyag 15%-át adóként megtartja (a boltja készletébe) */
-router.post("/commission", handle((req, uid) => {
+/* 12-06 (f): a bérmunka megszűnt — a műhelyekben a kicsi segéd dolgozik */
+const HELPER_STOCK = { kovacsmuhely: "kovacsmuhely", bajitalbolt: "bajitalbolt", asztalos: "asztalos", ekszeresz: "ekszeresz", konyha: "piac", tanya: "piac" };
+router.post("/commission", handle(() => { throw err(400, "A műhelyek már nem vállalnak bérmunkát — a készítés-ablakban a „🧒 Segéd” gombbal a kicsi segéd elkészíti helyetted (az anyagtöbblet a műhely polcára kerül)."); }));
+router.post("/commission-old", handle((req, uid) => {
   const sid = shopHere(uid), id = String(req.body.recipe || ""), r = RECIPES[id];
   if (!WORKSHOPS[sid]) throw err(400, "Itt nem vállalnak bérmunkát.");
   if (!r || r.station !== sid) throw err(400, "Ezt itt nem készítik.");
@@ -2083,7 +2086,15 @@ async function jobTick(c, pl) {
           if (s < n * cm) { ok = false; note = `Elfogyott: ${ITEMS[it].name}`; break; }
         }
         if (!ok) { status = "stopped"; break; }
-        j.cap = await takeInputs(c, pl.user_id, r, cm);
+        // 12-06 (f): az egyik adag anyag a munkára megy, a többlet (a „kétszeres költség” fele) a műhely polcára kerül, nem vész el
+        j.cap = await takeInputs(c, pl.user_id, r, 1);
+        if (cm > 1) {
+          const dest = HELPER_STOCK[r.station];
+          for (const [it, n] of Object.entries(r.in)) {
+            const tk = await takeItem(c, pl.user_id, it, n * (cm - 1));
+            if (dest) for (const [q, k] of tk) await stockAdd(c, dest, it, k, q);
+          }
+        }
         t = start + dur;
       }
       if (t > now) break;
@@ -2132,7 +2143,7 @@ router.post("/jobs/add", handle((req, uid) => {
 router.post("/jobs/cancel", handle((req, uid) => tx(uid, async (c, pl) => {
   const { rows: [j] } = await c.query(`SELECT * FROM game_jobs WHERE id = $1 AND user_id = $2 AND status = 'run' FOR UPDATE`, [parseInt(req.body.id), uid]);
   if (!j) throw err(400, "Ez a gyártás már nem fut.");
-  if (j.next_at && new Date(j.next_at) > new Date()) for (const [it, n] of Object.entries(RECIPES[j.recipe]?.in || {})) await addItem(c, uid, it, 0, n * (j.cost_mult || 1));   // a félkész adag anyaga visszajár
+  if (j.next_at && new Date(j.next_at) > new Date()) for (const [it, n] of Object.entries(RECIPES[j.recipe]?.in || {})) await addItem(c, uid, it, 0, n);   // a félkész adag anyaga visszajár (12-06: a többlet már a műhely polcán van)
   await c.query(`UPDATE game_jobs SET status = 'stopped', note = 'Leállítottad', next_at = NULL, updated_at = now() WHERE id = $1`, [j.id]);
   return { ...(await state(c, pl)), msg: "Leállítva; a félkész adag hozzávalóit visszakaptad." };
 })));

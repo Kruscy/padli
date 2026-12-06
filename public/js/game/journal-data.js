@@ -32,7 +32,7 @@ export const NPC_INFO = {
   konyvtaros: { name: "Könyvtáros", where: "konyvtar", desc: "Csendet kér, és visszatérés-tekercset ír." },
   pek: { name: "Pék néni", where: "pekseg", desc: "Reggeli műszakot ad a pékségben." },
   forditomester: { name: "Fordítómester", where: "forditomuhely", desc: "A régi szövegek tudója." },
-  kovacs: { name: "Kovács", where: "kovacsmuhely", desc: "Kovácsolás, bolt, bérmunka, javítás és fejlesztés." },
+  kovacs: { name: "Kovács", where: "kovacsmuhely", desc: "Kovácsolás, bolt, javítás és fejlesztés." },
   bajitalos: { name: "Bájitalos", where: "bajitalbolt", desc: "Bájitalfőzés és italok. Vigyázz, a lila üveg harap." },
   borbely: { name: "Borbély", where: "borbely", desc: "Új külsőt ad, és a pixelfigurádat is átalakítja." },
   asztalos: { name: "Asztalos", where: "asztalos", desc: "Bútorok és faáru." },
