@@ -1,5 +1,5 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261208t";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208t";
+import { buildDepth } from "./dungeon-gen.js?v=20261208u";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208u";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -46,7 +46,7 @@ const HOUSES = [
   { x: 50, y: 24, sprite: [304, 304, 48, 48], door: 1, name: "Asztalosműhely", id: "asztalos" },
   { x: 42, y: 23, sprite: [0, 0, 64, 48], door: 1, name: "Ékszerész", id: "ekszeresz" },   // 12-06: a Céhház mellett
   { x: 33, y: 2,  sprite: [0, 112, 48, 48], door: 1, name: "Szabó", id: "szabo" },
-  { x: 27, y: 28, sprite: [48, 112, 48, 48], door: 1, name: "Gyakorlótér", id: "gyakorloter" },   // 12-06: bent a gyakorlóárnyak (a városban szaggatták a mozgást)          // 12-06: a Fordítóműhely és a Fogadó között
+  { x: 46, y: 2,  sprite: [48, 112, 48, 48], door: 1, name: "Gyakorlótér", id: "gyakorloter" },   // 12-06: a Mélykazamata mellett; bent a gyakorlóárnyak (a városban szaggatták a mozgást)          // 12-06: a Fordítóműhely és a Fogadó között
   { x: 42, y: 2,  sprite: [464, 320, 48, 48], door: 1, name: "Mélykazamata", id: "melyseg1" },
 ];   // a Mélykazamata: kőboltív a város északi szélén (8 szint). A Tanya (12-05) a keleti kapun túl van, lásd lent.
 for (const hs of HOUSES) {
@@ -70,7 +70,10 @@ set(W - 3, 16, "s");
 // tó délen sziklákkal, bokros kert délkeleten
 rect(14, 26, 6, 5, "w");
 for (const [x, y] of [[13, 28], [20, 29], [16, 32]]) set(x, y, "x");
-// 12-06: a bokros kert helyén a Gyakorlótér kunyhója áll (lásd HOUSES)
+for (let x = 26; x < 32; x++) { set(x, 27, "n"); set(x, 32, "n"); }
+for (let y = 27; y <= 32; y++) { set(26, y, "n"); set(31, y, "n"); }
+set(28, 27, "g"); set(29, 27, "g");
+rect(27, 28, 4, 4, "f");
 
 // piac a keleti negyedben: standok hordókkal és ládákkal, előtte kövezett tér
 rect(55, 21, 7, 5, "p");

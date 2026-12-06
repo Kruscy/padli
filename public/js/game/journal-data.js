@@ -8,7 +8,7 @@ export const PLACE_INFO = {
   bajitalbolt: { icon: "⚗️", name: "Bájitalbolt", desc: "Bájitalfőzés, italok és alapanyagok. Itt kapható a Gazdaerő-főzet is." },
   borbely: { icon: "💇", name: "Borbély", desc: "Új külső, pixelfigura-alakítás, saját avatar a profilképedből." },
   asztalos: { icon: "🪚", name: "Asztalosműhely", desc: "Bútorok, deszka, fonott kosár. A kész bútort otthon helyezheted el." },
-  gyakorloter: { icon: "⚔️", name: "Gyakorlótér", desc: "A főtértől délre, egy kunyhóban: kockázat nélküli gyakorlóharc árnyak ellen." },
+  gyakorloter: { icon: "⚔️", name: "Gyakorlótér", desc: "A Mélykazamata bejárata mellett, egy kunyhóban: kockázat nélküli gyakorlóharc árnyak ellen." },
   szabo: { icon: "🧵", name: "Szabó", desc: "Bőrpáncél, talár, munkaruha és vászon. A Fordítóműhely és a Fogadó között." },
   ekszeresz: { icon: "💎", name: "Ékszerész", desc: "Gyűrűk, fülbevalók, nyakláncok, karkötők — harcra és munkára. A Céhház mellett." },
   home: { icon: "🏠", name: "A lakásod", desc: "Irén, az ingatlanos adja el. Tűzhely a főzéshez, ágy, ahol bármikor kialhatod magad, és saját bútorok." },

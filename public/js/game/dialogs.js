@@ -23,7 +23,7 @@ export const DIALOGS = {
       h2: { text: "A mágus és a gyógyító a képességével sebez igazán, nem a botjával! A Profil → Tulajdonságok fülön oszd ki a pontjaidat: mágusnak Ész, harcosnak Erő és Kitartás, vadásznak Erő és Ügyesség.", next: "h3" },
       h3: { text: "A fejük fölött látod, mire készülnek. A nagy támadás előtt védekezz! Az I. árny kezdőknek való, a II. a 3., a III. az 5. szint körül.", next: "b" },
       n1: { text: "Tapasztalatot — az 5. szintig teljeset, utána egyre kevesebbet. Pénzt és zsákmányt nem adnak, de ha kikapsz, nem veszítesz semmit: felállsz, és újra próbálhatod.", next: "n2" },
-      n2: { text: "Ha már megy, a Mélykazamata 1. szintjén vár a valódi harc — a kapuőröknél kérhetsz alap felszerelést is.", next: "b" },
+      n2: { text: "Ha már megy, a szomszédban, a Mélykazamata 1. szintjén vár a valódi harc — a kapuőröknél kérhetsz alap felszerelést is.", next: "b" },
       pa: { text: "Sok sikert! Gyere vissza bátran.", next: null },
     },
   },
