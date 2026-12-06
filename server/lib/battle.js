@@ -149,7 +149,7 @@ function levelScale(b) {
    Csak az 1. körben változhat (csatlakozni is csak akkor lehet), így a sérült szörny nem gyógyul meg. */
 function partyScale(b) {
   if (b.mob?.quest && !b.mob.hunt) return;   // a fenevad egyedül vívott párbaj; a vadászatok a csapathoz igazodnak
-  const n = Math.max(1, b.party.filter(f => !f.fled).length), hm = 1 + 0.6 * (n - 1), am = 1 + 0.1 * (n - 1);
+  const n = Math.max(1, b.party.filter(f => !f.fled).length), hm = 1 + 0.5 * (n - 1), am = 1 + 0.45 * (n - 1);   // 12-06 (d): +10%/fő volt — 4 fős csapatnál (társakkal) alig sebeztek
   for (const e of b.enemies) {
     e.base ??= { maxhp: e.maxhp, atk: e.atk, mag: e.mag };
     const ratio = e.hp / e.maxhp;
@@ -423,7 +423,7 @@ async function resolveRound(b) {
       const d = Math.max(1, Math.round(f.maxhp * dot * (f.side === "enemy" && isBig(b, f) ? 0.5 : 1))); f.hp = Math.max(0, f.hp - d);   // a nagy életerejű főellenségnek fele
       events.push({ actor: fighterView(f).id, kind: "dot", target: fighterView(f).id, dmg: d, status: sid, text: `${f.name}: ${d} sebzés (${sid === "eges" ? "égés" : "méreg"})` });
     }
-    if (f.status.aldott && f.side === "party") { const h = Math.round(f.maxhp * 0.06); f.hp = Math.min(f.maxhp, f.hp + h); events.push({ kind: "heal", target: fighterView(f).id, heal: h }); }
+    if (f.status.aldott && f.side === "party") { const h = Math.round(f.maxhp * 0.04); /* 12-06 (d): 6% volt */ f.hp = Math.min(f.maxhp, f.hp + h); events.push({ kind: "heal", target: fighterView(f).id, heal: h }); }
     for (const k of Object.keys(f.status)) if (--f.status[k] <= 0) delete f.status[k];
   }
   for (const e of alive(b.enemies)) if (PASSIVES[e.kind] && !e.spawned) PASSIVES[e.kind](b, e, events);

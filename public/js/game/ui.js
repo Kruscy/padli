@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff } from "./craft-data.js?v=20261208g";
-import { runStages } from "./minigames.js?v=20261208g";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208g";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208g";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208g";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208g";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff } from "./craft-data.js?v=20261208h";
+import { runStages } from "./minigames.js?v=20261208h";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208h";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208h";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208h";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208h";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -87,7 +87,7 @@ function skillBar(label, sk) {
   return `<div class="gskill"><b>${label}</b> ${sk.lvl}. szint <div class="gxp"><span style="width:${Math.round((sk.xp - lo) / (hi - lo) * 100)}%"></span></div><small>${sk.xp - lo} / ${hi - lo} XP</small></div>`;
 }
 /* Tárgyleírás: mire jó (fegyver, páncél, ital, étel, szerszám, hozzávaló) */
-const STATUS_DESC = { erositett: "30%-kal nagyobbat ütsz", aldott: "20%-kal kisebbet kapsz, és körönként 6% életerőt töltesz" };
+const STATUS_DESC = { erositett: "30%-kal nagyobbat ütsz", aldott: "20%-kal kisebbet kapsz, és körönként 4% életerőt töltesz" };
 export function itemInfo(id) {
   const it = ITEMS[id]; if (!it) return [];
   const out = [], b = BATTLE_ITEMS[id];
@@ -1481,7 +1481,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208g").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208g").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261208h").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261208h").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
