@@ -3,8 +3,8 @@
    Ékszerész: precíz kőfoglalás — forgó foglalaton a köveket pontosan a csipesz alá kell illeszteni (nagyítóval lassítható).
    Asztalos:  hátsó műhely — futkosás a faraktár, a fűrészgép és a munkaasztalok között a megadott sorrendben.
    A kész darabok fele a mester polcára kerül (onnan bárki megveheti); a tapasztalat és a bér a tiéd. */
-import { toast, closePanel, loadState } from "./ui.js?v=20261209f";
-import { ITEMS } from "./craft-data.js?v=20261209f";
+import { toast, closePanel, loadState } from "./ui.js?v=20261209g";
+import { ITEMS } from "./craft-data.js?v=20261209g";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,7 +28,7 @@ const TITLES = { szabo: "🧵 Bedolgozás a Szabónál", ekszeresz: "💎 Bedolg
 export async function startShift(station) {
   let st;
   try { st = await api("appr/start", { station }); } catch (e) { return toast(e.message, true); }
-  $("gpTitle").innerHTML = `${TITLES[station]} · ma még ${st.left} műszak`;
+  $("gpTitle").innerHTML = `${TITLES[station]} · itt ma még ${st.left} műszak`;
   $("gpBody").onclick = null; $("gpBody").onpointerdown = null;
   $("gpClose").hidden = true; $("gPanel").hidden = false;
   let res;
@@ -46,7 +46,7 @@ export async function startShift(station) {
       <p>+${r.xp} szakmai tapasztalat · +${r.payText}</p>
       ${r.shelf.length ? `<p class="gmuted">A mester polcára került (fele): ${r.shelf.map(m => `${ico(m.item, 18)} ${esc(ITEMS[m.item]?.name)} ${stars(m.q)}`).join(", ")}</p>` : ""}
       ${r.fall ? `<p class="gmuted">Ez már könnyű neked: a tapasztalat ${r.fall}%-a jár.</p>` : ""}
-      <p class="gmuted">Ma még ${r.left} műszakot vállalhatsz.</p></div>
+      <p class="gmuted">Ebben a műhelyben ma még ${r.left} műszakot vállalhatsz (a többi mesternél külön számít).</p></div>
       <div class="gbtns">${r.left > 0 ? `<button type="button" id="wsAgain">Még egy műszak</button>` : ""}</div>`;
     const again = $("wsAgain"); if (again) again.onclick = () => startShift(station);
     loadState();

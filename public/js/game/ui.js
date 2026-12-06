@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY, maxTargetQ, starUnits, WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive } from "./craft-data.js?v=20261209f";
-import { runStages } from "./minigames.js?v=20261209f";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261209f";
-import { MOBS, MAPS as GMAPS, PORTRAIT_V } from "./town-map.js?v=20261209f";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261209f";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261209f";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY, maxTargetQ, starUnits, WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive } from "./craft-data.js?v=20261209g";
+import { runStages } from "./minigames.js?v=20261209g";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261209g";
+import { MOBS, MAPS as GMAPS, PORTRAIT_V } from "./town-map.js?v=20261209g";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261209g";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261209g";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -355,7 +355,7 @@ export async function openCraft(station, field = false, appr = false) {   // app
   const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === station).sort((a, b) => RECIPES[a].lvl - RECIPES[b].lvl);
   const T = { kovacsmuhely: "⚒️ Kovácsolás", bajitalbolt: "⚗️ Bájitalfőzés", konyha: "🍳 Főzés", asztalos: "🪚 Asztalosmunka", tanya: "🌾 Gazdálkodás", ekszeresz: "💎 Ékszerkészítés", szabo: "🧵 Szabómunka" };
   const body = panel(T[station] || "Készítés", `<p class="gmuted">${SKILLS[skill].name}: ${L}. szint · ${money(S.coins)}${S.fedUntil && new Date(S.fedUntil) > new Date() ? " · 😋 +20% XP" : ""}</p>${buffLine()}
-    ${appr ? `<div class="greq-card"><div><b>🧑‍🔧 Segédmunka a mesternél</b><p class="gmuted">A mester adja az anyagot, te dolgozol: szakmai tapasztalatot (a szokásos 60%-át) és egy kis bért kapsz, a kész áru az ő polcára kerül. Ma még <b>${S.apprLeft ?? 0}</b> munkát vállalhatsz.</p></div></div>` : ""}
+    ${appr ? `<div class="greq-card"><div><b>🧑‍🔧 Segédmunka a mesternél</b><p class="gmuted">A mester adja az anyagot, te dolgozol: szakmai tapasztalatot (a szokásos 60%-át) és egy kis bért kapsz, a kész áru az ő polcára kerül. Ma még <b>${S.apprLeft?.[station] ?? 0}</b> munkát vállalhatsz.</p></div></div>` : ""}
     <div class="gqsel" ${appr ? "hidden" : ""}>Célcsillag: ${[0, 1, 2, 3].map(q => `<button type="button" data-mq="${q}" class="${craftMinQ === q ? "on" : ""}">${q ? "★".repeat(q) : "a legjobb, ami kijön"}</button>`).join("")}</div>
     <p class="gmuted" style="font-size:12px">Válaszd ki, hány csillagos legyen: a célcsillagú (vagy jobb) alapanyagból annyi kell, amennyit a recept ír, eggyel gyengébből háromszor annyi, kettővel gyengébből kilencszer annyi (pl. ★★★-hoz 2 helyett 6 db ★★ vagy 18 db ★). A mini-játékon is múlik.${L >= LUCKY_LVL ? " Mesterként 1% eséllyel egy csillaggal jobb sikerül!" : ` ${LUCKY_LVL}. szinttől 1% eséllyel egy csillaggal jobb sikerül.`}</p>`);
   const list = document.createElement("div"); body.appendChild(list);
@@ -380,7 +380,7 @@ export async function openCraft(station, field = false, appr = false) {   // app
     const gi = GEAR[id] && GEAR[id].slot !== "eszkoz" ? ` <small style="display:inline" class="gmuted">· ${TIERS[GEAR[id].tier].name} ${GEAR[id].cls ? GEAR[id].cls.map(k => CLASS_HU[k]).join("/") : GEAR[id].set === "life" ? "szakmai" : "bárki"}</small>` : "";
     return `<div class="grow gclick ${locked ? "locked" : ""}" data-info="${id}">${icon(id)}<div class="gname">${esc(r.title || ITEMS[id].name)}${r.out > 1 ? ` ×${r.out}` : ""} <span class="gmore">ⓘ</span>${gi}${best ? ` <small style="display:inline">· legfeljebb ${stars(mq <= best ? mq : best)}</small>` : ""}
       <small>${ins}</small><small class="gstages">${r.stages.map(s => STAGE_NAMES[s]).join(" → ")}</small></div>
-      ${locked ? `<span class="gprice">🔒 ${r.lvl}. szint</span>` : appr ? `<button type="button" data-craft="${id}" ${(S.apprLeft ?? 0) > 0 ? "" : "disabled"}>Megcsinálom</button>`
+      ${locked ? `<span class="gprice">🔒 ${r.lvl}. szint</span>` : appr ? `<button type="button" data-craft="${id}" ${(S.apprLeft?.[station] ?? 0) > 0 ? "" : "disabled"}>Megcsinálom</button>`
         : `<button type="button" data-craft="${id}" ${ok ? "" : "disabled"}>Elkészítem</button>${field ? "" : `<button type="button" class="gsec" data-helper="${id}" title="A kicsi segéd elkészíti helyetted (dupla anyagból)">🧒 Segéd</button>`}`}</div>`;
   })() })), craftCat);
   body.querySelector(".gqsel").addEventListener("click", e => { const b = e.target.closest("button[data-mq]"); if (b) { craftMinQ = +b.dataset.mq; openCraft(station, field); } });
@@ -1585,7 +1585,7 @@ export function runAction(action) {
   else if (action === "farmtower") openTower();
   else if (action === "forge") openForge();
   else if (action === "padli:ask") openAsk();
-  else if (kind === "appr") import("./workshops.js?v=20261209f").then(m => m.startShift(arg));   // 12-06 (g): bedolgozás mini-játékkal
+  else if (kind === "appr") import("./workshops.js?v=20261209g").then(m => m.startShift(arg));   // 12-06 (g): bedolgozás mini-játékkal
   else if (action === "arena:heal") api("arena/heal", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
   else if (action === "guard:kit") api("guard/kit", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
   else if (action === "guard:ok") api("guard/ok", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
@@ -1610,7 +1610,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261209f").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261209f").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261209g").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261209g").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });

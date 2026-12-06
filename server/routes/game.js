@@ -1159,10 +1159,14 @@ router.post("/bounties/claim", handle((req, uid) => { at(uid, "cehhaz"); return 
 /* Készítés: start → (mini-játékok a böngészőben) → finish */
 /* 12-06: segédmunka a mesternél (Ékszerész, Asztalos, Szabó) — a mester adja az anyagot, te dolgozol; tapasztalatot és egy kis bért kapsz,
    a kész áru a mester polcára kerül. Naponta legfeljebb APPR_DAILY munka (összesen). */
-const APPR_STATIONS = new Set(["ekszeresz", "asztalos", "szabo"]), APPR_DAILY = 4;   // 12-06 (g): naponta 4 bedolgozós műszak (összesen)
-async function apprLeft(c, pl) {
+const APPR_STATIONS = new Set(["ekszeresz", "asztalos", "szabo"]), APPR_DAILY = 4;   // 12-06 (h): műhelyenként naponta 4 bedolgozós műszak
+/* 12-06 (h): műhelyenként külön számolja (pl.appr = { day, by: { szabo: n, … } }); station nélkül mindhárom */
+const apprDone = (pl, day, st) => pl.appr?.day === day && pl.appr.by ? pl.appr.by[st] || 0 : 0;
+const apprNext = (pl, day, st) => ({ day, by: { ...(pl.appr?.day === day && pl.appr.by ? pl.appr.by : {}), [st]: apprDone(pl, day, st) + 1 } });
+async function apprLeft(c, pl, station) {
   const { rows: [d] } = await c.query(`SELECT current_date::text AS d`);
-  return APPR_DAILY - (pl.appr?.day === d.d ? pl.appr.n || 0 : 0);
+  if (!station) return Object.fromEntries([...APPR_STATIONS].map(st => [st, APPR_DAILY - apprDone(pl, d.d, st)]));
+  return APPR_DAILY - apprDone(pl, d.d, station);
 }
 /* 12-06 (g): bedolgozás mini-játékkal (workshops.js) — Szabó: varróműhely-műszak, Ékszerész: precíz kőfoglalás, Asztalos: hátsó műhely.
    A tapasztalat a teljesítménytől függ (egy jó műszak ~2,5 kézi készítésnyi), a kész darabok fele a mester polcára kerül. */
@@ -1193,8 +1197,8 @@ router.post("/appr/start", handle((req, uid) => {
   if (!cfg) throw err(400, "Itt nem lehet bedolgozni.");
   atStation(uid, station);
   return tx(uid, async (c, pl) => {
-    const left = await apprLeft(c, pl);
-    if (left <= 0) throw err(400, `Mára elég volt a bedolgozásból (naponta ${APPR_DAILY} műszak). Holnap újra várnak!`);
+    const left = await apprLeft(c, pl, station);
+    if (left <= 0) throw err(400, `Ebben a műhelyben mára elég volt a bedolgozásból (műhelyenként naponta ${APPR_DAILY} műszak). Holnap újra várnak — vagy próbáld egy másik mesternél!`);
     const skill = Object.keys(SKILLS).find(k => SKILLS[k].station === station), L = lvl(pl, skill);
     const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === station && RECIPES[id].lvl <= L).sort((a, b) => RECIPES[b].lvl - RECIPES[a].lvl).slice(0, 4);
     if (!ids.length) throw err(400, "Még semmit nem tudsz itt elkészíteni.");
@@ -1223,13 +1227,13 @@ router.post("/appr/finish", handle((req, uid) => {
     const served = Math.max(0, Math.min(made.length, parseInt(req.body.served) || 0));
     const pay = Math.min(400, Math.round(made.reduce((a, m) => a + ITEMS[m.item].value * (RECIPES[m.item].out || 1) * 0.08 * (1 + 0.25 * (m.q - 1)), 0) + served * 3));
     const { rows: [d] } = await c.query(`SELECT current_date::text AS d`);
-    const appr = { day: d.d, n: (pl.appr?.day === d.d ? pl.appr.n || 0 : 0) + 1 };
+    const appr = apprNext(pl, d.d, sh.station);
     await c.query(`UPDATE game_players SET ${col} = ${col} + $2, coins = coins + $3, appr = $4 WHERE user_id = $1`, [uid, xp, pay, appr]);
     pl[col] += xp; pl.coins += pay; pl.appr = appr;
     const shelf = made.filter((_, i) => i % 2 === 1);   // a kész darabok fele (minden második) a mester polcára
     if (shelf.length) { await npcDaily(c); for (const m of shelf) await stockAdd(c, sh.station, m.item, RECIPES[m.item].out || 1, m.q); }
     if (made.length) { await goal(c, pl, "appr", 1); await goal(c, pl, "craft", made.length); }
-    return { ...(await state(c, pl)), result: { made, shelf, xp, pay, payText: moneyText(pay), left: APPR_DAILY - appr.n, fall: fall < 1 ? Math.round(fall * 100) : null } };
+    return { ...(await state(c, pl)), result: { made, shelf, xp, pay, payText: moneyText(pay), left: APPR_DAILY - appr.by[sh.station], fall: fall < 1 ? Math.round(fall * 100) : null } };
   });
 }));
 router.post("/craft/start", handle((req, uid) => {
@@ -1241,7 +1245,7 @@ router.post("/craft/start", handle((req, uid) => {
   return tx(uid, async (c, pl) => {
     if (lvl(pl, skillOf(id)) < r.lvl) throw err(400, `Ehhez ${r.lvl}. szint kell.`);
     if (appr) {
-      if (await apprLeft(c, pl) <= 0) throw err(400, `Mára elég volt a segédmunkából (naponta ${APPR_DAILY}). Holnap újra várnak!`);
+      if (await apprLeft(c, pl, r.station) <= 0) throw err(400, `Mára elég volt a segédmunkából (naponta ${APPR_DAILY}). Holnap újra várnak!`);
       for (const [t, v] of crafts) if (v.uid === uid || Date.now() - v.start > 15 * 60e3) crafts.delete(t);
       const token = crypto.randomBytes(12).toString("hex");
       crafts.set(token, { uid, recipe: id, start: Date.now(), appr: true });
@@ -1277,12 +1281,12 @@ router.post("/craft/finish", handle((req, uid) => {
     const xp = q ? Math.max(1, Math.round(r.xp * 0.6 * (1 + lb.xp / 100) * fall)) : 1;
     const pay = q ? Math.max(1, Math.round(ITEMS[job.recipe].value * r.out * 0.1)) : 0;
     const { rows: [d] } = await c.query(`SELECT current_date::text AS d`);
-    const appr = { day: d.d, n: (pl.appr?.day === d.d ? pl.appr.n || 0 : 0) + 1 };
+    const appr = apprNext(pl, d.d, r.station);
     await c.query(`UPDATE game_players SET ${col} = ${col} + $2, coins = coins + $3, appr = $4 WHERE user_id = $1`, [uid, xp, pay, appr]);
     pl[col] += xp; pl.coins += pay; pl.appr = appr;
     if (q) { await npcDaily(c); await stockAdd(c, r.station, job.recipe, r.out, q); await goal(c, pl, "appr", 1); await goal(c, pl, "craft", 1); }
     const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
-    return { ...(await state(c, pl)), result: { item: job.recipe, q, qty: q ? r.out : 0, xp, avg, appr: true, pay, left: APPR_DAILY - appr.n, fall: fall < 1 ? Math.round(fall * 100) : null } };
+    return { ...(await state(c, pl)), result: { item: job.recipe, q, qty: q ? r.out : 0, xp, avg, appr: true, pay, left: APPR_DAILY - appr.by[r.station], fall: fall < 1 ? Math.round(fall * 100) : null } };
   });
   return tx(uid, async (c, pl) => {
     // 12-06: szakmai szett + étel + a munkahelyhez illő felszerelt eszköz (kalapács, üst, kés, fűrész, csipesz) pontot ad minden mini-játékra
