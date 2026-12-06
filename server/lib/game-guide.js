@@ -93,6 +93,7 @@ export const GAME_GUIDE = `
 - Bármelyik boltban (Vásárlás fül → „📜 Kérést adok le”) kérhetsz bármit (pl. 5 gyógyital, egy ★★ acélkard), és megadod, mennyit fizetsz darabjáért. A jutalmat előre leteszed, a céh őrzi.
 - A kérés kikerül a Céhház falára („📌 Kalandorok kérései”, a menüből is megnézhető). Aki elhozza, a Céhházban adja át, a jutalom az övé; a tárgyat a kis futár kiviszi a kérőnek, amint az a városban van (ha a kazamatában van vagy nincs fent, megvárja). 7 nap után lejár, a maradék pénz visszajár. Egyszerre 6 kérésed lehet.
 - Új kérésnél Panni, a céh hírvivője végigszalad a városon és Gyuri tanyáján, és kiabál.
+- Anyagos megrendelés: ha valamit el tudsz készíteni, de hiányzik hozzá egy drága anyag (pl. Lélekkristály), a Kérések falán a kérésnél „🧵 Elkészítem, ha adsz anyagot” — megadod, melyik hozzávalót kéred a kérőtől, és zálogot teszel le (legalább a kért anyag értékét), határidővel (12–72 óra). Ha a kérő elfogadja, a futár elviszi neked az anyagot. Ha határidőn belül átadod a kész tárgyat a Céhházban, megkapod a jutalmat és visszakapod a zálogot; ha nem, a zálog a kérőé. Az el nem fogadott ajánlat 24 óra után lejár, a zálog visszajár.
 
 ## Csillagjavítás, segédmunka, Pék néni, wiki
 - Csillagjavítás (a táskában a tárgynál, bárhol): 3 db ★ → 1 db ★★, 3 db ★★ → 1 db ★★★; felszerelésből 2 db is elég. A felvett darab nem számít.

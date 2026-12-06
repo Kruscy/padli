@@ -364,8 +364,90 @@ async function requestList(c, uid) {
   await expireRequests(c);
   const { rows } = await c.query(`SELECT r.id, r.user_id, u.username AS name, r.shop, r.item, r.minq, r.qty, r.filled, r.reward, r.note, r.created_at, r.expires_at
     FROM game_requests r JOIN users u ON u.id = r.user_id WHERE r.status = 'open' ORDER BY r.created_at DESC LIMIT 200`);
-  return rows.filter(r => ITEMS[r.item]).map(r => ({ ...r, mine: r.user_id === uid }));
+  const { rows: ks } = await c.query(`SELECT k.*, u.username AS crafter_name FROM game_req_contracts k JOIN users u ON u.id = k.crafter_id
+    WHERE k.status IN ('offer', 'active') AND k.request_id = ANY($1)`, [rows.map(r => r.id)]);
+  return rows.filter(r => ITEMS[r.item]).map(r => ({ ...r, mine: r.user_id === uid,
+    contracts: ks.filter(k => k.request_id === r.id && (r.user_id === uid || k.crafter_id === uid || k.status === "active"))
+      .map(k => ({ id: k.id, crafter: k.crafter_name, mineAsCrafter: k.crafter_id === uid, mats: k.mats, qty: k.qty, delivered: k.delivered, pledge: k.pledge, hours: k.hours, status: k.status, due_at: k.due_at })) }));
 }
+/* ══ 12-06: anyagos megrendelés zálogszerződéssel ══
+   A szakmázó a Kérések falán ajánlatot tesz: „elkészítem, ha adsz hozzá anyagot” (a recept hozzávalóiból), és zálogot zárol (legalább a kért anyag értékét).
+   A kérő elfogadja → az anyagot a kis futár elviszi a készítőnek, indul a határidő. Ha a készítő határidőn belül átadja a kért tárgyat (Céhház),
+   megkapja a jutalmat és visszakapja a zálogot; ha nem, a zálog a kérőé (a nem teljesítés miatt). */
+const CONTRACT_HOURS = [12, 24, 48, 72], OFFER_HOURS = 24;
+const matsValue = mats => Object.entries(mats).reduce((a, [k, n]) => a + (ITEMS[k]?.value || 0) * n, 0);
+const matsText = mats => Object.entries(mats).map(([k, n]) => `${n} ${ITEMS[k]?.name || k}`).join(", ");
+async function refundPledge(c, k, why) {
+  await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [k.crafter_id, k.pledge]);
+  await c.query(`UPDATE game_req_contracts SET status = $2, closed_at = now() WHERE id = $1`, [k.id, why]);
+}
+router.post("/requests/offer", handle((req, uid) => tx(uid, async (c, pl) => {
+  const { rows: [r] } = await c.query(`SELECT * FROM game_requests WHERE id = $1 AND status = 'open' FOR UPDATE`, [parseInt(req.body.id)]);
+  if (!r) throw err(400, "Ez a kérés már nincs a falon.");
+  if (r.user_id === uid) throw err(400, "A saját kérésedre nem tehetsz ajánlatot.");
+  const rc = RECIPES[r.item]; if (!rc) throw err(400, "Ezt nem lehet elkészíteni — csak hozni.");
+  if (lvl(pl, skillOf(r.item)) < rc.lvl) throw err(400, `Ehhez ${SKILLS[skillOf(r.item)].name} ${rc.lvl}. szint kell.`);
+  const qty = r.qty - r.filled, batches = Math.ceil(qty / (rc.out || 1)), mats = {};
+  for (const [k, n] of Object.entries(req.body.mats || {})) {
+    const m = Math.max(0, parseInt(n) || 0); if (!m) continue;
+    if (!rc.in[k]) throw err(400, `${ITEMS[k]?.name || k} nem hozzávalója ennek.`);
+    if (m > rc.in[k] * batches) throw err(400, `${ITEMS[k].name}-ból legfeljebb ${rc.in[k] * batches} kérhető.`);
+    mats[k] = m;
+  }
+  if (!Object.keys(mats).length) throw err(400, "Jelöld meg, milyen anyagot kérsz a kérőtől.");
+  const hours = CONTRACT_HOURS.includes(parseInt(req.body.hours)) ? parseInt(req.body.hours) : 24;
+  const minPledge = Math.max(20, matsValue(mats)), pledge = Math.max(minPledge, parseInt(req.body.pledge) || 0);
+  if (pl.coins < pledge) throw err(400, `A zálog ${moneyText(pledge)} — ennyi nincs nálad.`);
+  const { rows: [{ n }] } = await c.query(`SELECT count(*)::int n FROM game_req_contracts WHERE request_id = $1 AND crafter_id = $2 AND status IN ('offer', 'active')`, [r.id, uid]);
+  if (n) throw err(400, "Erre a kérésre már tettél ajánlatot.");
+  await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, pledge]); pl.coins -= pledge;
+  await c.query(`INSERT INTO game_req_contracts (request_id, crafter_id, requester_id, mats, qty, pledge, hours) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [r.id, uid, r.user_id, mats, qty, pledge, hours]);
+  sendToUser(r.user_id, { t: "g:note", text: `🧵 ${req.session.user.username} elkészítené: ${qty} × ${ITEMS[r.item].name}, ha adsz hozzá: ${matsText(mats)} (zálog: ${moneyText(pledge)}, ${hours} óra). Nézd meg a Kérések falán!` });
+  return { ...(await state(c, pl)), list: await requestList(c, uid), msg: `🧵 Ajánlat elküldve. A zálogot (${moneyText(pledge)}) a céh őrzi; ha a kérő ${OFFER_HOURS} órán belül nem fogadja el, visszakapod.` };
+})));
+router.post("/requests/offer/accept", handle((req, uid) => tx(uid, async (c, pl) => {
+  const { rows: [k] } = await c.query(`SELECT * FROM game_req_contracts WHERE id = $1 AND requester_id = $2 AND status = 'offer' FOR UPDATE`, [parseInt(req.body.id), uid]);
+  if (!k) throw err(400, "Ez az ajánlat már nem él.");
+  const { rows: [r] } = await c.query(`SELECT * FROM game_requests WHERE id = $1 AND status = 'open'`, [k.request_id]);
+  if (!r) throw err(400, "A kérés már nincs a falon.");
+  const { rows: [act] } = await c.query(`SELECT 1 FROM game_req_contracts WHERE request_id = $1 AND status = 'active'`, [r.id]);
+  if (act) throw err(400, "Erre a kérésre már van elfogadott megrendelés.");
+  for (const [it, n] of Object.entries(k.mats)) {
+    const taken = await takeItem(c, uid, it, n);
+    for (const [q, m] of taken) await c.query(`INSERT INTO game_deliveries (user_id, item, q, qty, from_name) VALUES ($1, $2, $3, $4, $5)`, [k.crafter_id, it, q, m, req.session.user.username]);
+  }
+  courierPending.add(k.crafter_id);
+  await c.query(`UPDATE game_req_contracts SET status = 'active', accepted_at = now(), due_at = now() + make_interval(hours => $2) WHERE id = $1`, [k.id, k.hours]);
+  const { rows: others } = await c.query(`SELECT * FROM game_req_contracts WHERE request_id = $1 AND status = 'offer' AND id <> $2`, [r.id, k.id]);
+  for (const o of others) { await refundPledge(c, o, "declined"); sendToUser(o.crafter_id, { t: "g:note", text: `🧵 A kérő mást választott (${ITEMS[r.item].name}) — a zálogod (${moneyText(o.pledge)}) visszajárt.` }); }
+  sendToUser(k.crafter_id, { t: "g:note", text: `🧵 Elfogadták a megrendelésed: ${k.qty} × ${ITEMS[r.item].name}, ${k.hours} órád van. Az anyagot (${matsText(k.mats)}) a futár hozza, amint a városban vagy. A kész tárgyat a Céhházban add át!` });
+  return { ...(await state(c, pl)), list: await requestList(c, uid), msg: `🧵 Elfogadva: az anyagot a futár viszi a készítőnek. Ha ${k.hours} órán belül nem hozza el, a zálogja (${moneyText(k.pledge)}) a tiéd.` };
+})));
+router.post("/requests/offer/decline", handle((req, uid) => tx(uid, async (c, pl) => {
+  const { rows: [k] } = await c.query(`SELECT * FROM game_req_contracts WHERE id = $1 AND status = 'offer' AND (requester_id = $2 OR crafter_id = $2) FOR UPDATE`, [parseInt(req.body.id), uid]);
+  if (!k) throw err(400, "Ez az ajánlat már nem él.");
+  await refundPledge(c, k, "declined");
+  if (k.crafter_id === uid) pl.coins += k.pledge;
+  sendToUser(k.crafter_id === uid ? k.requester_id : k.crafter_id, { t: "g:note", text: k.crafter_id === uid ? "🧵 A készítő visszavonta az ajánlatát." : `🧵 A kérő nem fogadta el az ajánlatodat — a zálogod (${moneyText(k.pledge)}) visszajárt.` });
+  return { ...(await state(c, pl)), list: await requestList(c, uid), msg: k.crafter_id === uid ? `Visszavontad; a zálog (${moneyText(k.pledge)}) visszajárt.` : "Elutasítottad az ajánlatot." };
+})));
+/* lejárat: elfogadatlan ajánlat (24 óra) → zálog vissza; lejárt megrendelés → zálog a kérőé */
+setInterval(async () => {
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    const { rows: old } = await c.query(`SELECT * FROM game_req_contracts WHERE status = 'offer' AND created_at < now() - make_interval(hours => $1) FOR UPDATE`, [OFFER_HOURS]);
+    for (const k of old) { await refundPledge(c, k, "expired"); sendToUser(k.crafter_id, { t: "g:note", text: `🧵 Az ajánlatodat nem fogadták el időben — a zálogod (${moneyText(k.pledge)}) visszajárt.` }); }
+    const { rows: late } = await c.query(`SELECT k.*, r.item FROM game_req_contracts k JOIN game_requests r ON r.id = k.request_id WHERE k.status = 'active' AND k.due_at < now() FOR UPDATE OF k`);
+    for (const k of late) {
+      await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [k.requester_id, k.pledge]);
+      await c.query(`UPDATE game_req_contracts SET status = 'failed', closed_at = now() WHERE id = $1`, [k.id]);
+      sendToUser(k.requester_id, { t: "g:note", text: `🧵 A készítő nem hozta el időben (${ITEMS[k.item]?.name || k.item}) — a zálogja (${moneyText(k.pledge)}) a tiéd. A kérésed a falon maradt.` });
+      sendToUser(k.crafter_id, { t: "g:note", text: `🧵 Lejárt a határidő (${ITEMS[k.item]?.name || k.item}) — a zálogod (${moneyText(k.pledge)}) a kérőé lett.` });
+    }
+    await c.query("COMMIT");
+  } catch (e) { await c.query("ROLLBACK").catch(() => {}); console.error("[megrendelés]", e.message); } finally { c.release(); }
+}, 60e3).unref();
 /* a hírvivő kislány: új kérésnél végigszalad a városon és Gyuri tanyáján, és kiabál (mindenki látja, aki fent van) */
 let herald = null;
 function heraldRun(text) {
@@ -436,6 +518,8 @@ router.post("/requests/cancel", handle((req, uid) => tx(uid, async (c, pl) => {
   const { rows: [r] } = await c.query(`UPDATE game_requests SET status = 'cancel' WHERE id = $2 AND user_id = $1 AND status = 'open' RETURNING (qty - filled) * reward AS back`, [uid, parseInt(req.body.id)]);
   if (!r) throw err(400, "Ez a kérés már nincs a falon.");
   if (r.back > 0) { await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, r.back]); pl.coins += r.back; }
+  const { rows: ks } = await c.query(`SELECT * FROM game_req_contracts WHERE request_id = $1 AND status IN ('offer', 'active') FOR UPDATE`, [parseInt(req.body.id)]);
+  for (const k of ks) { await refundPledge(c, k, "cancelled"); sendToUser(k.crafter_id, { t: "g:note", text: `🧵 A kérő levette a kérést — a zálogod (${moneyText(k.pledge)}) visszajárt.` }); }
   return { ...(await state(c, pl)), list: await requestList(c, uid), msg: `Levetted a kérést.${r.back > 0 ? ` Visszakaptad: ${moneyText(r.back)}` : ""}` };
 })));
 router.post("/requests/fill", handle((req, uid) => {
@@ -456,6 +540,15 @@ router.post("/requests/fill", handle((req, uid) => {
     const done = r.filled + n >= r.qty;
     await c.query(`UPDATE game_requests SET filled = filled + $2, status = CASE WHEN $3 THEN 'done' ELSE status END WHERE id = $1`, [r.id, n, done]);
     const name = ITEMS[r.item].name, who = req.session.user.username;
+    // 12-06: megrendelés — ha ő a készítője, beszámít (ha megvan mind, visszakapja a zálogot); ha más hozta el az egészet, a készítő zálogja visszajár
+    const { rows: ks } = await c.query(`SELECT * FROM game_req_contracts WHERE request_id = $1 AND status = 'active' FOR UPDATE`, [r.id]);
+    for (const k of ks) {
+      if (k.crafter_id === uid) {
+        const dl = k.delivered + n;
+        if (dl >= k.qty || done) { await refundPledge(c, k, "done"); pl.coins += k.pledge; sendToUser(r.user_id, { t: "g:note", text: `🧵 A megrendelés teljesült: ${who} elkészítette és elhozta (${name}).` }); }
+        else await c.query(`UPDATE game_req_contracts SET delivered = $2 WHERE id = $1`, [k.id, dl]);
+      } else if (done) { await refundPledge(c, k, "cancelled"); sendToUser(k.crafter_id, { t: "g:note", text: `🧵 A kérést más teljesítette (${name}) — a zálogod (${moneyText(k.pledge)}) visszajárt; az anyag nálad marad.` }); }
+    }
     sendToUser(r.user_id, { t: "g:note", text: `📌 ${who} elhozta a kérésed: ${n} × ${name} — a kis futár kiviszi neked, amint a városban vagy!${done ? " (A kérés teljesült.)" : ` (Még ${r.qty - r.filled - n} hiányzik.)`}` });
     return { ...(await state(c, pl)), list: await requestList(c, uid), msg: `Átadtad: ${n} × ${name} → +${moneyText(pay)}` };
   });

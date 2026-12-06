@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY } from "./craft-data.js?v=20261208z";
-import { runStages } from "./minigames.js?v=20261208z";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208z";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208z";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208z";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208z";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY } from "./craft-data.js?v=20261209a";
+import { runStages } from "./minigames.js?v=20261209a";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261209a";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261209a";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261209a";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261209a";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -1386,6 +1386,40 @@ export async function openRequestForm(shopId, pick = null, all = false, rcat = "
   };
 }
 const REQ_DAYS_UI = 7;
+/* 12-06: anyagos megrendelés zálogszerződéssel */
+const matsLine = m => Object.entries(m).map(([k, n]) => `${icon(k, 16)} ${n} ${esc(ITEMS[k]?.name || k)}`).join(", ");
+const dueTxt = d => new Date(d).toLocaleString("hu-HU", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+function contractRow(q, k) {
+  if (k.status === "active") return `<div class="greq-card"><div>🧵 <b>${k.mineAsCrafter ? "Te készíted" : `${esc(k.crafter)} készíti`}</b> az anyagból (${matsLine(k.mats)}) · átadva ${k.delivered}/${k.qty} · határidő: <b>${dueTxt(k.due_at)}</b> · zálog: ${money(k.pledge)}
+    <small class="gmuted">${k.mineAsCrafter ? "A kész tárgyat a Céhházban add át; ha lejár a határidő, a zálog a kérőé." : "Ha nem hozza el időben, a zálog a kérőé."}</small></div></div>`;
+  if (q.mine) return `<div class="greq-card"><div>🧵 <b>${esc(k.crafter)}</b> elkészíti (${k.qty} db), ha adsz hozzá: ${matsLine(k.mats)} · zálog: <b>${money(k.pledge)}</b> · ${k.hours} óra
+    <div class="gbtns" style="justify-content:flex-start"><button type="button" data-kacc="${k.id}">Elfogadom, küldöm az anyagot</button><button type="button" class="gsecondary" data-kdec="${k.id}">Nem kérem</button></div></div></div>`;
+  return `<div class="greq-card"><div>🧵 Az ajánlatod: ${matsLine(k.mats)} · zálog: ${money(k.pledge)} · ${k.hours} óra <small class="gmuted">— a kérő válaszára vár (24 óráig)</small>
+    <div class="gbtns" style="justify-content:flex-start"><button type="button" class="gsecondary" data-kdec="${k.id}">Visszavonom</button></div></div></div>`;
+}
+async function openOfferForm(q) {
+  await loadState();
+  const rc = RECIPES[q.item], left = q.qty - q.filled, batches = Math.ceil(left / (rc.out || 1));
+  const ins = Object.entries(rc.in);
+  const body = panel("🧵 Elkészítem, ha adsz anyagot", `<div class="greq-card">${icon(q.item, 40)}<div><b>${left} × ${esc(ITEMS[q.item].name)}</b> — kéri: ${esc(q.name)}, ${money(q.reward)}/db
+      <p class="gmuted">Írd be, melyik hozzávalóból mennyit kérsz a kérőtől (0 = nem kérem, abból megvan neked). A zálogot most leteszed (legalább a kért anyag értéke):
+      ha a határidőn belül elhozod a Céhházba a kész tárgyat, visszakapod a jutalommal együtt; ha nem, a kérőé lesz.</p></div></div>
+    <div class="gform">${ins.map(([k, n]) => `<label>${icon(k, 18)} ${esc(ITEMS[k].name)} <small class="gmuted">(a recepthez ${n * batches} kell, nálad: ${have(k)})</small>
+        <input type="number" class="gnum" min="0" max="${n * batches}" value="${["lelekkristaly", "smaragd", "topaz", "rubin", "ametiszt", "erositoko", "selyem", "mithrilrud", "aranyrud"].includes(k) ? n * batches : 0}" data-mat="${k}"></label>`).join("")}
+      <label>Zálog (bronz) <input type="number" class="gnum" id="ofPledge" style="width:8em"></label>
+      <label>Határidő <select id="ofHours"><option value="12">12 óra</option><option value="24" selected>24 óra</option><option value="48">48 óra</option><option value="72">72 óra</option></select></label>
+      <p id="ofSum" class="gmuted"></p>
+      <div class="gbtns"><button type="button" id="ofGo">🧵 Elküldöm az ajánlatot</button></div></div>`);
+  const pledge = body.querySelector("#ofPledge");
+  const mats = () => Object.fromEntries([...body.querySelectorAll("[data-mat]")].map(i => [i.dataset.mat, Math.max(0, +i.value || 0)]).filter(([, n]) => n > 0));
+  const minP = () => Math.max(20, Object.entries(mats()).reduce((a, [k, n]) => a + ITEMS[k].value * n, 0));
+  const upd = (force) => { const m = minP(); if (force || +pledge.value < m) pledge.value = m; body.querySelector("#ofSum").innerHTML = `Kért anyag értéke: ${money(m)} · a zálog legalább ennyi · nálad: ${money(S.coins)}`; };
+  body.querySelectorAll("[data-mat]").forEach(i => i.oninput = () => upd(false)); pledge.oninput = () => upd(false); upd(true);
+  body.querySelector("#ofGo").onclick = async () => {
+    try { const j = await api("requests/offer", { id: q.id, mats: mats(), pledge: +pledge.value, hours: +body.querySelector("#ofHours").value }); toast(j.msg); openRequestsWall(); }
+    catch (er) { toast(er.message, true); }
+  };
+}
 export async function openRequestsWall() {
   await loadState();
   let r;
@@ -1396,7 +1430,9 @@ export async function openRequestsWall() {
         <small>${q.mine ? "<b>a te kérésed</b>" : `kéri: <b>${esc(q.name)}</b>`} · még kell: <b>${left}</b>/${q.qty} · ${days} nap van hátra${q.note ? ` · „${esc(q.note)}”` : ""}${q.mine ? "" : ` · nálad: ${mine}`}</small></div>
       <span class="gprice">${money(q.reward)}/db</span>
       ${q.mine ? `<button type="button" data-cancel="${q.id}" class="gsecondary">Visszavonom</button>`
-        : n > 0 ? (r.atGuild ? `<button type="button" data-fill="${q.id}" data-n="${n}">Átadom (${n})</button>` : `<span class="gprice">a Céhházban adhatod át</span>`) : ""}</div>`;
+        : n > 0 ? (r.atGuild ? `<button type="button" data-fill="${q.id}" data-n="${n}">Átadom (${n})</button>` : `<span class="gprice">a Céhházban adhatod át</span>`) : ""}
+      ${!q.mine && RECIPES[q.item] && !(q.contracts || []).some(k => k.status === "active" || k.mineAsCrafter) ? `<button type="button" class="gsecondary" data-offer="${q.id}" title="Te elkészíted, ha a kérő ad hozzá anyagot (zálogot teszel le)">🧵 Elkészítem, ha adsz anyagot</button>` : ""}</div>
+      ${(q.contracts || []).map(k => contractRow(q, k)).join("")}`;
   });
   const body = panel("📌 Kalandorok kérései", `<p class="gmuted">Amit a kalandozók keresnek. Hozd el a Céhházba, add át, és megkapod a jutalmat (a céh őrzi, biztosan kifizeti).
       Kérést bármelyik boltban leadhatsz (Vásárlás fül → 📜 Kérést adok le).</p>${rows.join("") || '<p class="gmuted">Most üres a fal. Adj le te egy kérést valamelyik boltban!</p>'}`);
@@ -1407,6 +1443,9 @@ export async function openRequestsWall() {
     try {
       if (b.dataset.cancel) { if (!confirm("Leveszed a kérést? A maradék jutalom visszajár.")) return; const j = await api("requests/cancel", { id: +b.dataset.cancel }); toast(j.msg); }
       if (b.dataset.fill) { const j = await api("requests/fill", { id: +b.dataset.fill, n: +b.dataset.n }); toast(j.msg); }
+      if (b.dataset.offer) return openOfferForm(r.list.find(x => x.id === +b.dataset.offer));
+      if (b.dataset.kacc) { if (!confirm("Elküldöd a kért anyagot a készítőnek? Ha nem hozza el időben a kész tárgyat, a zálogja a tiéd.")) return; const j = await api("requests/offer/accept", { id: +b.dataset.kacc }); toast(j.msg); }
+      if (b.dataset.kdec) { const j = await api("requests/offer/decline", { id: +b.dataset.kdec }); toast(j.msg); }
       openRequestsWall();
     } catch (er) { toast(er.message, true); }
   };
@@ -1562,7 +1601,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208z").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208z").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261209a").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261209a").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
