@@ -361,6 +361,35 @@ function heraldRun(text) {
     sendToUser(p.id, { t: "g:herald", start: herald.start, now, text });
   }
 }
+/* 12-06: a kis futár — a Kérések falán teljesített tárgyakat kiviszi a címzettnek, amint az a városban van (nem harcol);
+   kb. 6 mp-ig szalad (a böngészőben látszik), aztán átadja: ekkor kerül a táskába. Aki nincs fent vagy a kazamatában van, annak megvárja. */
+const courierPending = new Set(), courierBusy = new Set();
+pool.query(`SELECT DISTINCT user_id FROM game_deliveries WHERE delivered_at IS NULL`).then(r => r.rows.forEach(x => courierPending.add(x.user_id))).catch(() => {});
+const COURIER_MS = 6000;
+setInterval(async () => {
+  for (const uid of [...courierPending]) {
+    if (courierBusy.has(uid)) continue;
+    const p = playerObj(uid); if (!p || p.map !== "town" || p.inBattle) continue;
+    courierBusy.add(uid);
+    try {
+      const { rows } = await pool.query(`SELECT id, item, q, qty, from_name FROM game_deliveries WHERE user_id = $1 AND delivered_at IS NULL ORDER BY id LIMIT 30`, [uid]);
+      if (!rows.length) { courierPending.delete(uid); courierBusy.delete(uid); continue; }
+      const from = [...new Set(rows.map(r => r.from_name).filter(Boolean))].join(", ");
+      sendToUser(uid, { t: "g:courier", ms: COURIER_MS, from, items: rows.map(r => ({ item: r.item, q: r.q, qty: r.qty })) });
+      setTimeout(async () => {
+        const c = await pool.connect();
+        try {
+          await c.query("BEGIN");
+          const { rows: d } = await c.query(`UPDATE game_deliveries SET delivered_at = now() WHERE id = ANY($1) AND delivered_at IS NULL RETURNING item, q, qty`, [rows.map(r => r.id)]);
+          for (const r of d) await addItem(c, uid, r.item, r.q, r.qty);
+          await c.query("COMMIT");
+          if (d.length) sendToUser(uid, { t: "g:courier_done", text: `📦 Megjött a csomagod${from ? ` (${from} küldte)` : ""}: ${d.map(r => `${r.qty} × ${ITEMS[r.item]?.name || r.item}`).join(", ")} — a táskádban van!` });
+        } catch (e) { await c.query("ROLLBACK").catch(() => {}); console.error("[futár]", e.message); }
+        finally { c.release(); courierBusy.delete(uid); }
+      }, COURIER_MS);
+    } catch (e) { courierBusy.delete(uid); console.error("[futár]", e.message); }
+  }
+}, 4000).unref();
 router.get("/herald", handle(() => ({ herald: herald && Date.now() - herald.start < 240e3 ? { ...herald, now: Date.now() } : null })));
 router.get("/requests", handle((req, uid) => tx(uid, async c => ({ list: await requestList(c, uid), atGuild: ["cehhaz", "cehhaz2"].includes(wherePlayer(uid)?.map) }))));
 router.post("/requests/new", handle((req, uid) => {
@@ -371,6 +400,8 @@ router.post("/requests/new", handle((req, uid) => {
   const reward = Math.max(1, Math.min(200000, parseInt(req.body.reward) || 0)), note = String(req.body.note || "").replace(/[<>]/g, "").trim().slice(0, 80) || null;
   if (reward < Math.ceil(it.value * 0.5)) throw err(400, `Ennyiért senki nem hozza el — legalább ${moneyText(Math.ceil(it.value * 0.5))} darabonként.`);
   return tx(uid, async (c, pl) => {
+    const g = GEAR[item], cls = pl.class || "harcos";   // 12-06: felszerelést csak a saját kasztodnak kérhetsz
+    if (g?.set === "combat" && g.cls && !g.cls.includes(cls)) throw err(400, `Ez ${g.cls.map(k => CLASS_HU[k]).join(" / ")} felszerelés — csak a saját kasztodnak (${CLASS_HU[cls]}) való felszerelést kérheted.`);
     await expireRequests(c);
     const { rows: [{ n }] } = await c.query(`SELECT count(*)::int n FROM game_requests WHERE user_id = $1 AND status = 'open'`, [uid]);
     if (n >= REQ_MAX_OPEN) throw err(400, `Egyszerre legfeljebb ${REQ_MAX_OPEN} kérésed lehet a falon.`);
@@ -399,13 +430,15 @@ router.post("/requests/fill", handle((req, uid) => {
     if (r.user_id === uid) throw err(400, "A saját kérésedet nem teljesítheted.");
     const n = Math.max(1, Math.min(r.qty - r.filled, parseInt(req.body.n) || 1));
     const taken = await takeItem(c, uid, r.item, n, r.minq);
-    for (const [q, k] of taken) await addItem(c, r.user_id, r.item, q, k);
+    // 12-06: nem egyből a táskájába kerül — a kis futár viszi ki neki, amint a városban van
+    for (const [q, k] of taken) await c.query(`INSERT INTO game_deliveries (user_id, item, q, qty, from_name) VALUES ($1, $2, $3, $4, $5)`, [r.user_id, r.item, q, k, req.session.user.username]);
+    courierPending.add(r.user_id);
     const pay = n * r.reward;
     await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, pay]); pl.coins += pay;
     const done = r.filled + n >= r.qty;
     await c.query(`UPDATE game_requests SET filled = filled + $2, status = CASE WHEN $3 THEN 'done' ELSE status END WHERE id = $1`, [r.id, n, done]);
     const name = ITEMS[r.item].name, who = req.session.user.username;
-    sendToUser(r.user_id, { t: "g:note", text: `📌 ${who} elhozta a kérésed: ${n} × ${name} — a táskádba került!${done ? " (A kérés teljesült.)" : ` (Még ${r.qty - r.filled - n} hiányzik.)`}` });
+    sendToUser(r.user_id, { t: "g:note", text: `📌 ${who} elhozta a kérésed: ${n} × ${name} — a kis futár kiviszi neked, amint a városban vagy!${done ? " (A kérés teljesült.)" : ` (Még ${r.qty - r.filled - n} hiányzik.)`}` });
     return { ...(await state(c, pl)), list: await requestList(c, uid), msg: `Átadtad: ${n} × ${name} → +${moneyText(pay)}` };
   });
 }));

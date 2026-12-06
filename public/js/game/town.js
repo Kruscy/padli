@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208o";
-import { DIALOGS } from "./dialogs.js?v=20261208o";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208o";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208o";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208o";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208o";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208o";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208o";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208p";
+import { DIALOGS } from "./dialogs.js?v=20261208p";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208p";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208p";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208p";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208p";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208p";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208p";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -257,6 +257,11 @@ function connect() {
     else if (m.t === "g:mobs") { if (m.map === curId) mobs = m.mobs; }
     else if (m.t === "g:toast") { toast(m.text, true); waitPortal = 0; }
     else if (m.t === "g:note") toast(m.text);
+    else if (m.t === "g:courier" && me) {   // 12-06: a kis futár a Céhház ajtajától hozzád szalad
+      courier = { t0: performance.now(), ms: m.ms || 6000, from: [37, 26], to: [me.x, me.y], items: m.items || [] };
+      toast(`📦 Csomagod jött${m.from ? ` (${m.from})` : ""} — a futár már szalad hozzád!`);
+    }
+    else if (m.t === "g:courier_done") { toast(m.text); courier = null; loadState(); }
     else if (m.t === "g:guard") {   // 12-06: a kazamata őrei megállítanak
       const g = cur.npcs.find(n => n.talk === "kazamataor");
       toast(`🛡️ Az őrök megállítanak — nincs ${(m.missing || []).join(", ")}.`, true);
@@ -343,7 +348,7 @@ const HERALD_ROUTE = [
   { map: "town", pts: [[65, 18], [34, 18], [34, 26], [37, 26]] },
 ];
 const HERALD_SPEED = 2.4;
-let heraldS = null;
+let heraldS = null, courier = null;
 function startHerald(m) {
   const fresh = !heraldS;
   heraldS = { t0: performance.now() - Math.max(0, (m.now || 0) - (m.start || 0)), text: m.text, short: (m.text || "").replace(/^Új kérés a céhnél! /, "").slice(0, 46) };
@@ -949,6 +954,14 @@ function render(now) {
     const t = now - purse.t0;
     if (t > 0 && t < 2600) list.push({ base: purse.y + .01, x: purse.x, y: purse.y + Math.min(1, t / 300) * 0.3, sprite: "Monk", dir: "down", name: "Fogadós", npc: { name: "Fogadós" }, frame: 0,
       bubble: t < 1500 ? "Hé! A borravalód!" : "Viszlát!" });
+  }
+  if (courier && curId === "town") {   // a futár: előbb vízszintesen, aztán függőlegesen (a célnál vár, amíg átadja)
+    const tt = Math.min(1, (now - courier.t0) / (courier.ms * 0.85)), [fx, fy] = courier.from, tx = me.x, ty = me.y;
+    const dx = Math.abs(tx - fx), dy = Math.abs(ty - fy), d = (dx + dy) * tt;
+    const cx = d <= dx ? fx + Math.sign(tx - fx) * d : tx, cy = d <= dx ? fy : fy + Math.sign(ty - fy) * (d - dx);
+    const ax = tt >= 1 ? tx + (tx > 2 ? -1 : 1) : cx;
+    list.push({ base: cy + .01, x: ax, y: cy, sprite: "Boy", tint: "hue-rotate(160deg) saturate(1.3)", dir: d <= dx ? (tx > fx ? "right" : "left") : (ty > fy ? "down" : "up"),
+      name: "📦 Futár", npc: { name: "Futár" }, frame: tt < 1 ? walkFrame : 0, bubble: tt >= 1 ? "Csomagod jött!" : "📦" });
   }
   const hz = heraldS && heraldPos(now);   // 12-06: Panni, a céh hírvivője — új kérésnél végigszalad a városon és Gyuri tanyáján
   if (hz && hz.map === curId && (cur.kind !== "dungeon")) list.push({ base: hz.y + .01, x: hz.x, y: hz.y, sprite: "Child", tint: "hue-rotate(290deg) saturate(1.5)", dir: hz.dir,

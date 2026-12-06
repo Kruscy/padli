@@ -89,7 +89,7 @@ export const GAME_GUIDE = `
 
 ## Kérések fala (Kalandor céh)
 - Bármelyik boltban (Vásárlás fül → „📜 Kérést adok le”) kérhetsz bármit (pl. 5 gyógyital, egy ★★ acélkard), és megadod, mennyit fizetsz darabjáért. A jutalmat előre leteszed, a céh őrzi.
-- A kérés kikerül a Céhház falára („📌 Kalandorok kérései”, a menüből is megnézhető). Aki elhozza, a Céhházban adja át: a tárgy egyből a kérő táskájába kerül, a jutalom az övé. 7 nap után lejár, a maradék pénz visszajár. Egyszerre 6 kérésed lehet.
+- A kérés kikerül a Céhház falára („📌 Kalandorok kérései”, a menüből is megnézhető). Aki elhozza, a Céhházban adja át, a jutalom az övé; a tárgyat a kis futár kiviszi a kérőnek, amint az a városban van (ha a kazamatában van vagy nincs fent, megvárja). 7 nap után lejár, a maradék pénz visszajár. Egyszerre 6 kérésed lehet.
 - Új kérésnél Panni, a céh hírvivője végigszalad a városon és Gyuri tanyáján, és kiabál.
 
 ## Csapat
