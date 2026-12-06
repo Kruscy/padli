@@ -8,6 +8,25 @@
 const soon = "Még pakolok, de hamarosan kezdhetsz! Nézz vissza pár nap múlva.";
 
 export const DIALOGS = {
+  /* 12-06: a Mélykazamata őrei */
+  kazamataor: {
+    start: "a",
+    nodes: {
+      a: { text: "Állj, kalandor! Lent a Mélykazamatában nem sétálni járnak. Fegyver, páncél és társ nélkül a szörnyek percek alatt kiterítenek.", next: "b" },
+      b: { text: "Mielőtt lemész, hallgass meg. Vagy kérsz tőlünk valamit?", choices: [
+        { label: "Mit kell tudnom odalentről?", next: "i1" },
+        { label: "🗡️ Kérek alap fegyvert és páncélt", action: "guard:kit" },
+        { label: "⚔️ Értem, vállalom — lemegyek", action: "guard:ok" },
+        { label: "Inkább visszafordulok.", next: "pa" },
+      ] },
+      i1: { text: "Nyolc szint van, lefelé egyre erősebb szörnyekkel. Az első szint kezdőknek való, a második a 9. szinttől, a harmadik a 13.-tól ajánlott — a szörnyek fölött látod, hányas szintre valók.", next: "i2" },
+      i2: { text: "Csak a felvett fegyver és páncél számít, nem az, ami a táskádban lapul: a Profil → Felszerelés fülön veheted fel. Minden kasztnak más való: harcosnak kard és pajzs, vadásznak íj és tőr, mágusnak bot és pálca, gyógyítónak könyv és amulett.", next: "i3" },
+      i3: { text: "Egyedül ne menj! A Céhházban társakat bérelhetsz — egy erős harcos elveszi rólad a csapásokat —, vagy hívj magad mellé más kalandozót a csapatodba.", next: "i4" },
+      i4: { text: "Vigyél gyógyitalt, azt a Bájitalbolt árulja. Lent eldugott tábortüzeknél pihenhetsz, és a Könyvtáros Visszatérés-tekercse egy pillanat alatt hazahoz.", next: "i5" },
+      i5: { text: "A főellenség elől nincs menekvés, és ha elesel, a pénzed egy részét ott hagyod. Na, mit mondasz?", next: "b" },
+      pa: { text: "Bölcs döntés. Szerelkezz fel, aztán gyere vissza!", next: null },
+    },
+  },
   padli: {
     start: "a",
     nodes: {

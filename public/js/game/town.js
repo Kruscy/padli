@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208n";
-import { DIALOGS } from "./dialogs.js?v=20261208n";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208n";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208n";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208n";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208n";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208n";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208n";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208o";
+import { DIALOGS } from "./dialogs.js?v=20261208o";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208o";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208o";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208o";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208o";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208o";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208o";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -257,6 +257,11 @@ function connect() {
     else if (m.t === "g:mobs") { if (m.map === curId) mobs = m.mobs; }
     else if (m.t === "g:toast") { toast(m.text, true); waitPortal = 0; }
     else if (m.t === "g:note") toast(m.text);
+    else if (m.t === "g:guard") {   // 12-06: a kazamata őrei megállítanak
+      const g = cur.npcs.find(n => n.talk === "kazamataor");
+      toast(`🛡️ Az őrök megállítanak — nincs ${(m.missing || []).join(", ")}.`, true);
+      if (g) { me.dir = "down"; openDialog(g); }
+    }
     else if (m.t === "g:fstep" && me) {   // 12-06: csapat — a vezető után lépünk
       myAnim = { fromX: me.x, fromY: me.y, t0: performance.now() }; me.x = m.x; me.y = m.y; me.dir = m.dir; path = []; talkAfter = null; playerAfter = null; portalAfter = null;
     }

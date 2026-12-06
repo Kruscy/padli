@@ -87,6 +87,7 @@ export function attachGame(ws, getUser) {
         // zárt ajtó (pl. titkos bolt jelszó nélkül)
         if (roomHooks.canEnter) {
           const deny = await roomHooks.canEnter(target, p.id).catch(() => "Zárva.");
+          if (deny?.guard) { send(ws, { t: "g:guard", missing: deny.missing }); return send(ws, { t: "g:pos", x: p.x, y: p.y }); }   // 12-06: a kazamata őrei megállítanak
           if (deny) { send(ws, { t: "g:toast", text: deny }); return send(ws, { t: "g:pos", x: p.x, y: p.y }); }
         }
         if (roomHooks.onEnter) await roomHooks.onEnter(target, p.id).catch(e => console.error("[város] szoba betöltése:", e.message));

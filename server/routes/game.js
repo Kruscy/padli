@@ -8,7 +8,7 @@ import crypto from "crypto";
 import fs from "fs";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
-import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, playerObj, allPlayers, sendToUser } from "../lib/game-town.js";
+import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, playerObj, allPlayers, sendToUser, partyMembers } from "../lib/game-town.js";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import "../lib/battle.js";
@@ -1555,6 +1555,15 @@ const setQuest = (c, uid, q, stage, data = {}) => c.query(`INSERT INTO game_ques
   ON CONFLICT (user_id, quest) DO UPDATE SET stage = $3, data = game_quests.data || $4, updated_at = now()`, [uid, q, stage, data]);
 roomHooks.canEnter = async (target, uid) => {
   const base = String(target).split(":")[0];
+  if (base === "melyseg1") {   // 12-06: az őrök megállítják, aki fegyver, páncél vagy társ nélkül menne le (ha meghallgatta őket és vállalja, 2 óráig mehet)
+    const p = playerObj(uid);
+    if (p?.guardOk && Date.now() - p.guardOk < 2 * 3600e3) return null;
+    const { rows: [pl] } = await pool.query(`SELECT * FROM game_players WHERE user_id = $1`, [uid]);
+    if (!pl) return null;
+    const eq = validCombat(pl), { rows: [m] } = await pool.query(`SELECT count(*)::int n FROM game_mercs WHERE user_id = $1 AND hired_until > now()`, [uid]);
+    const missing = [!eq.fegyver && "fegyver", !eq.pancel && "páncél", !m.n && partyMembers(uid).length < 2 && "társ"].filter(Boolean);
+    return missing.length ? { guard: true, missing } : null;
+  }
   if (base === "home") {
     const { rows: [h] } = await pool.query(`SELECT home_bought FROM game_players WHERE user_id = $1`, [uid]);
     return h?.home_bought ? null : `Ez a lakás még eladó (${moneyText(HOME_PRICE)}). Irén, az ingatlanos itt áll a ház mellett — tőle veheted meg.`;
@@ -1567,6 +1576,27 @@ roomHooks.canEnter = async (target, uid) => {
   const { rows: [r] } = await pool.query(`SELECT stage FROM game_quests WHERE user_id = $1 AND quest = 'fenevad'`, [uid]);
   return (r?.stage || 0) >= 2 ? null : LOCKED[target];
 };
+/* 12-06: a kazamata őrei — egyszer ingyen alap fegyver és páncél a kasztodhoz (ha még nincs), és „vállalom” után 2 óráig beengednek */
+const GUARDS = MAPS.town.npcs.filter(n => n.talk === "kazamataor");
+const atGuards = uid => { const w = at(uid, "town"); if (!GUARDS.some(g => Math.abs(w.x - g.x) + Math.abs(w.y - g.y) <= 3)) throw err(400, "Menj oda a kazamata őreihez."); };
+const KIT = { harcos: ["kard", "vasvert"], vadasz: ["vadaszij", "bormelleny"], magus: ["tolgybot", "vaszontalar"], gyogyito: ["gyogykonyv", "vaszontalar"] };
+router.post("/guard/kit", handle((req, uid) => { atGuards(uid); return tx(uid, async (c, pl) => {
+  const cls = pl.class || "harcos";
+  if (pl.guard_kit) throw err(400, "Már kaptál tőlünk felszerelést. Jobbat a Kovácsnál, az Asztalosnál vagy a Bájitalosnál találsz.");
+  const { rows: items } = await c.query(`SELECT item FROM game_items WHERE user_id = $1 AND qty > 0`, [uid]);
+  const owns = slot => items.some(r => fitsSlot("combat", slot, r.item, cls));
+  const eq = { combat: { ...(pl.equip?.combat || {}) }, life: { ...(pl.equip?.life || {}) } }, got = [];
+  for (const [slot, item] of [["fegyver", KIT[cls][0]], ["pancel", KIT[cls][1]]]) {
+    if (owns(slot)) continue;
+    await addItem(c, uid, item, 1, 1); got.push(ITEMS[item].name);
+    if (!eq.combat[slot]) eq.combat[slot] = { item, q: 1 };
+  }
+  if (!got.length) throw err(400, "Van már neked fegyvered és páncélod — csak vedd fel őket (Profil → Felszerelés)!");
+  await c.query(`UPDATE game_players SET guard_kit = true, equip = $2 WHERE user_id = $1`, [uid, eq]);
+  pl.guard_kit = true; pl.equip = eq;
+  return { ...(await state(c, pl)), msg: `🗡️ Az őrök a kezedbe nyomták: ${got.join(" és ")} (★, már rajtad is van). Vigyázz magadra odalent!` };
+}); }));
+router.post("/guard/ok", handle((req, uid) => { atGuards(uid); const p = playerObj(uid); if (p) p.guardOk = Date.now(); return { msg: "⚔️ Rendben, a te felelősséged. Mehetsz — lépj az ajtóra!" }; }));
 const KALANDOR = MAPS.kalandorszoba.npcs[0];
 const atKalandor = uid => { const w = at(uid, "kalandorszoba"); if (Math.abs(w.x - KALANDOR.x) + Math.abs(w.y - KALANDOR.y) > 2) throw err(400, "Menj közelebb a kalandorhoz."); };
 router.post("/quest/fenevad/accept", handle((req, uid) => { atKalandor(uid); return tx(uid, async (c, pl) => {

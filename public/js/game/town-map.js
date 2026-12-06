@@ -1,5 +1,5 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261208n";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208n";
+import { buildDepth } from "./dungeon-gen.js?v=20261208o";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208o";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -89,6 +89,9 @@ const NPCS = [
   { id: "padli", name: "Padli", x: 24, y: 21, dir: "down", sprite: "Padli", color: "#7c3aed", talk: "padli" },
   { id: "arus", name: "Piaci árus", x: 58, y: 22, dir: "down", sprite: "Villager4", color: "#16a34a", talk: "arus" },
   { id: "ingatlanos", name: "Irén, az ingatlanos", x: 61, y: 12, dir: "down", sprite: "Noble", color: "#0369a1", talk: "ingatlanos" },
+  // 12-06: őrök a Mélykazamata bejáratánál — megállítják, aki fegyver, páncél vagy társ nélkül menne le
+  { id: "orbalint", name: "Bálint, a kazamata őre", x: 42, y: 6, dir: "right", sprite: "Knight", color: "#b91c1c", talk: "kazamataor" },
+  { id: "orvazul", name: "Vazul, a kazamata őre", x: 44, y: 6, dir: "left", sprite: "Knight", color: "#b91c1c", talk: "kazamataor" },
 ];
 
 // játékos-kinézetek (a szerver: felhasználó-azonosító % 8)
