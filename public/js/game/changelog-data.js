@@ -1,6 +1,20 @@
 /* ── PadliQuest frissítések (12-06): a wiki „📰 Frissítések” füle ebből dolgozik ──
    Új verziónál a lista ELEJÉRE kerül az új bejegyzés. new = újdonságok, fix = javítások, balance = egyensúly/hangolás. */
 export const CHANGELOG = [
+  { v: "0.10", date: "2026-12-06", title: "Bedolgozás mini-játékkal, saját műhelysarok",
+    new: [
+      "Bedolgozás a Szabónál: varróműhely-műszak — vevők a pultnál, varrógépek; ha elszakad a cérna, koppints rá, ha kész a ruha, vedd le gyorsan.",
+      "Bedolgozás az Ékszerésznél: precíz kőfoglalás — a forgó foglalatot pontosan a csipesz alá kell illeszteni (≤2° tökéletes), a nagyító lassít, de fogy az ereje.",
+      "Bedolgozás az Asztalosnál: a mester hátravisz a műhelybe — a megrendelés sorrendjében kell szaladgálni a faraktár, a fűrészgép és a munkaasztalok között; a fűrésznél a zöld sávban engedd el.",
+      "A bedolgozással elkészített darabok fele a mester polcára kerül; naponta 4 műszak vállalható.",
+      "Saját műhelysarok bérelhető (Kovács, Bájitalos, Asztalos, Ékszerész, Szabó): +5 pont minden mini-játékra, a kicsi segéd 30%-kal gyorsabb, és kétszeres helyett csak másfélszeres anyagot használ. Napidíj 25–60 bronz a szinttől függően.",
+    ],
+    balance: [
+      "A bérföld ára ágyásonként napi 4 bronz (eddig összesen napi 15): 4 ágyásnál 16, 16 ágyásnál 64 bronz.",
+      "Feri, a béres bére ágyásonként napi 8 bronz (eddig összesen napi 20) — teli földön napi 400–700 termést hozott 35 bronzért.",
+      "A már kifizetett bérletek és Feri szerződése a régi áron futnak le; a hosszabbítás már az új áron megy.",
+    ],
+    fix: [] },
   { v: "0.9", date: "2026-12-06", title: "Megrendelések és célcsillag",
     new: [
       "Anyagos megrendelés a Kérések falán: ha el tudod készíteni a kért tárgyat, de hiányzik egy drága hozzávaló (pl. Lélekkristály), „🧵 Elkészítem, ha adsz anyagot” — megadod, mit kérsz a kérőtől, határidőt (12–72 óra) és zálogot teszel le. Időben átadva megkapod a jutalmat és visszakapod a zálogot; ha lejár a határidő, a zálog a kérőé.",

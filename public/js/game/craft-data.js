@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261209b";
-export * from "./gear-data.js?v=20261209b";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261209d";
+export * from "./gear-data.js?v=20261209d";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -512,8 +512,8 @@ for (const [id, c] of Object.entries(CROPS)) c.seed = Math.max(1, Math.round(ITE
 /* 16 ágyás a bérföldön (4×4, kettesével) */
 export const FARM_BEDS = [];
 for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) FARM_BEDS.push({ x: 8 + 2 * k, y: 18 + 2 * r });
-export const FARM_RENT = 15;          // bronz / nap
-export const FARM_WORKER_WAGE = 20;   // béres: bronz / nap (3. szinttől)
+export const FARM_RENT = 4;           // 12-06 (g): bronz / ágyás / nap (volt: 15 / nap összesen)
+export const FARM_WORKER_WAGE = 8;    // 12-06 (g): béres: bronz / ágyás / nap, 3. szinttől (volt: 20 / nap — napi 400–700 termést hozott)
 export const FARM_WORKER_LVL = 3;
 export const WORKER_DAILY = 8;        // 12-06 (e): a béres naponta ágyásonként legfeljebb ennyiszer arat (éjjel-nappal ezreket termelt)
 export const FARM_TOWER = { lvl: 5, fee: 300, in: { deszka: 6, vasrud: 4 } };   // víztorony: −25% növekedési idő
@@ -532,6 +532,11 @@ export const INN_ROOM_PRICE = 15;
    Minőség: a mini-játékaid átlaga szerint (nem fele, mint a segédé); a tapasztalat a kézi készítés fele. */
 export const JOB_MIN_LVL = 1;   // 12-05: a „kicsi segéd” bárkinek dolgozik, de kétszeres anyagköltséggel
 export const JOB_COST_MULT = 2;
+/* 12-06 (g): saját műhelysarok — napidíjas bérlés a munkahelyen: +5 pont minden mini-játékra, a kicsi segéd 30%-kal gyorsabb és csak másfélszeres anyagot használ */
+export const WORKSHOP_STATIONS = ["kovacsmuhely", "bajitalbolt", "asztalos", "ekszeresz", "szabo"];
+export const workshopFee = L => Math.min(60, 25 + 2 * L);
+export const WORKSHOP_FX = { pts: 5, speed: 0.7, costMult: 1.5 };
+export const workshopActive = (ws, station) => !!ws?.[station] && new Date(ws[station]) > new Date();
 export const jobMax = L => 10 * L;
 export const jobMinutes = (recipe, L) => RECIPES[recipe].stages.length * 3 * Math.max(0.4, 1 - 0.06 * (L - 1));
 /* melyik városi bolt veszi át (a készletébe): ahol árulják, különben ahol a kategóriáját felvásárolják */

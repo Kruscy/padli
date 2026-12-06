@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY, maxTargetQ, starUnits } from "./craft-data.js?v=20261209b";
-import { runStages } from "./minigames.js?v=20261209b";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261209b";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261209b";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261209b";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261209b";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY, maxTargetQ, starUnits, WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive } from "./craft-data.js?v=20261209d";
+import { runStages } from "./minigames.js?v=20261209d";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261209d";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261209d";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261209d";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261209d";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -361,6 +361,14 @@ export async function openCraft(station, field = false, appr = false) {   // app
   const list = document.createElement("div"); body.appendChild(list);
   const resQ = reservedOf(S.equip || {});
   const byQ = it => { const o = {}; for (const x of S.items || []) if (x.item === it) { const k = x.qty - (resQ.get(`${x.item}|${x.q}`) || 0); if (k > 0) o[x.q] = (o[x.q] || 0) + k; } return o; };
+  if (!field && !appr && WORKSHOP_STATIONS.includes(station)) {   // 12-06 (g): saját műhelysarok
+    const on = workshopActive(S.workshops, station), fee = workshopFee(L), hrs = on ? Math.round((new Date(S.workshops[station]) - Date.now()) / 3.6e6) : 0;
+    list.insertAdjacentHTML("beforebegin", `<div class="greq-card"><div><b>🔧 Saját műhelysarok</b> ${on ? `<span class="gprice">✅ még ${hrs >= 24 ? `${Math.floor(hrs / 24)} nap ${hrs % 24} óra` : `${hrs} óra`}</span>` : ""}
+      <p class="gmuted" style="margin:2px 0">Saját munkahely itt: +${WORKSHOP_FX.pts} pont minden mini-játékra, a kicsi segéd ${Math.round((1 - WORKSHOP_FX.speed) * 100)}%-kal gyorsabb, és kétszeres helyett csak másfélszeres anyagot használ. Napidíj: ${money(fee)} (a szinteddel nő).</p>
+      <div class="gbtns" style="justify-content:flex-start">${[1, 3, 7].map(d => `<button type="button" class="gsecondary" data-wsrent="${d}">${on ? "+" : ""}${d} nap (${moneyText(fee * d)})</button>`).join("")}</div></div></div>`);
+    list.previousElementSibling.addEventListener("click", async e => { const b = e.target.closest("button[data-wsrent]"); if (!b) return;
+      try { const j = await api("workshop/rent", { station, days: +b.dataset.wsrent }); toast(j.msg); openCraft(station, field); } catch (er) { toast(er.message, true); } });
+  }
   const stTool = STATION_TOOL[station] && toolOf(S.equip, STATION_TOOL[station]);   // 12-06: a munkahely eszköze
   if (STATION_TOOL[station]) list.insertAdjacentHTML("beforebegin", `<p class="gmuted" style="font-size:12px">${stTool ? `🔧 Felszerelt eszköz: ${esc(ITEMS[stTool.item].name)} — +${TOOL_FX.pts[stTool.tier]} pont minden lépésre.` : `💡 Egy felszerelt ${esc(TOOL_KINDS[STATION_TOOL[station]].name.toLowerCase())} (Profil → Felszerelés → Szakmai) minden lépésre pontot ad.`}</p>`);
   list.innerHTML = catView(ids.map(id => ({ id, html: (() => {
@@ -1048,10 +1056,10 @@ async function openPlant(i) {
 export async function openFarm() {
   await loadState(); if (!S) return;
   const f = S.farm, L = S.skills?.farm?.lvl || 1, live = f && new Date(f.rented_until) > new Date();
-  const rentBtns = [1, 3, 7].map(d => `<button type="button" data-rent="${d}">${d} nap (${moneyText(FARM_RENT * d)})</button>`).join("");
+  const rentBtns = [1, 3, 7].map(d => `<button type="button" data-rent="${d}">${d} nap (${moneyText(FARM_RENT * farmBeds(L) * d)})</button>`).join("");   // 12-06 (g): ágyásonként
   if (!live) {
     const body = panel("🧑‍🌾 Bérföld", `<p>${f ? "Lejárt a bérleted. " : ""}„Van itt egy szép darab föld a sövényen belül, kiadom neked! Te veted, amit akarsz, a termés a tiéd. Vetőmagot tőlem kapsz, olcsón.”</p>
-      <p class="gmuted">Most ${farmBeds(L)} ágyás járna neked (a Gazdálkodás szintjével több, legfeljebb ${FARM_BEDS.length}). ${FARM_WORKER_LVL}. szinttől bérest is fogadhatsz, aki magától arat és újravet, akkor is, ha nem vagy itt.</p>
+      <p class="gmuted">Most ${farmBeds(L)} ágyás járna neked (a Gazdálkodás szintjével több, legfeljebb ${FARM_BEDS.length}); a bérleti díj ágyásonként napi ${moneyText(FARM_RENT)}. ${FARM_WORKER_LVL}. szinttől bérest is fogadhatsz, aki magától arat és újravet, akkor is, ha nem vagy itt.</p>
       <div class="gbtns">${rentBtns}</div><p class="gmuted">Nálad: ${money(S.coins)}</p>`);
     body.onclick = async e => { const b = e.target.closest("button[data-rent]"); if (!b) return; try { const j = await api("farm/rent", { days: +b.dataset.rent }); toast(j.msg); openFarm(); } catch (er) { toast(er.message, true); } };
     return;
@@ -1076,7 +1084,7 @@ export async function openFarm() {
     <label class="gcheck"><input type="checkbox" id="gReplant" ${f.replant ? "checked" : ""}> Aratás után ugyanazt vetem újra (a vetőmag árát levonja)</label>
     <h4>👨‍🌾 Béres</h4>${L < FARM_WORKER_LVL ? `<p class="gmuted">${FARM_WORKER_LVL}. szintű Gazdálkodástól fogadhatsz bérest: magától arat és újravet, akkor is, ha nem vagy itt (a termés a táskádba kerül, a tapasztalat fele jár).</p>`
       : `<p class="gmuted">${worker ? `Feri még ${Math.round((new Date(f.worker_until) - Date.now()) / 3.6e6)} óráig dolgozik neked: amit beérik, learatja és újraveti.` : "Feri, a béres magától arat és újravet, akkor is, ha nem vagy itt."} Ő lassabban gondozza: amit ő vet újra, 2,5-ször annyi idő alatt érik.</p>
-        <div class="gbtns">${[1, 3, 7].map(d => `<button type="button" data-worker="${d}">${worker ? "+" : ""}${d} nap (${moneyText(FARM_WORKER_WAGE * d)})</button>`).join("")}</div>`}
+        <div class="gbtns">${[1, 3, 7].map(d => `<button type="button" data-worker="${d}">${worker ? "+" : ""}${d} nap (${moneyText(FARM_WORKER_WAGE * farmBeds(L) * d)})</button>`).join("")}</div>`}
     <h4>💧 Víztorony</h4>${f.tower && f.tower_broken ? `<p class="miss">💥 Elromlott a víztorony — javításig nem gyorsít. Nézd meg a toronynál!</p>` : f.tower ? `<p class="gmuted">✅ Áll a víztornyod: minden 25%-kal gyorsabban nő. (Néha elromlik — akkor meg kell javítani.)</p>` : L < twr.lvl ? `<p class="gmuted">${twr.lvl}. szinttől építhetsz víztornyot: minden 25%-kal gyorsabban nő.</p>`
       : `<p class="gmuted">Ára: ${money(twr.fee)} + ${twNeed}</p><div class="gbtns"><button type="button" id="gTower">Megépíttetem</button></div>`}
     <h4>📒 Napló</h4>${(f.log || []).map(l => `<div class="glog">${hhmm(l.at)} · ${esc(l.text)}</div>`).join("") || '<p class="gmuted">Még üres.</p>'}
@@ -1577,7 +1585,7 @@ export function runAction(action) {
   else if (action === "farmtower") openTower();
   else if (action === "forge") openForge();
   else if (action === "padli:ask") openAsk();
-  else if (kind === "appr") openCraft(arg, false, true);   // 12-06: segédmunka a mesternél
+  else if (kind === "appr") import("./workshops.js?v=20261209d").then(m => m.startShift(arg));   // 12-06 (g): bedolgozás mini-játékkal
   else if (action === "arena:heal") api("arena/heal", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
   else if (action === "guard:kit") api("guard/kit", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
   else if (action === "guard:ok") api("guard/ok", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
@@ -1602,7 +1610,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261209b").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261209b").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261209d").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261209d").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
