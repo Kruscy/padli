@@ -150,16 +150,16 @@ family({ skill: "smith", slot: "csizma", cls: ["harcos"], lvlOff: 2,
 const L4 = ["Bőr", "Edzett bőr", "Árnybőr", "Főnixbőr"];
 family({ skill: "wood", slot: "pancel", cls: ["vadasz"],
   items: ["armorninja", "armorninjacopper", "armorninjadark", "armorninjagold"].map((f, i) => [["bormelleny", "edzettmelleny", "arnymelleny", "fonixmelleny"][i], `${L4[i]} mellény`, `a-${f}.png`]),
-  st: { def: [20, 35, 55, 80], spd: [1, 1, 2, 3] }, mat: LEATHER_MAT });
+  st: { def: [26, 45, 70, 100], spd: [1, 1, 2, 3] }, mat: LEATHER_MAT });
 family({ skill: "wood", slot: "sisak", cls: ["vadasz"], lvlOff: 1,
   items: ["hoodleather", "hoodninjaleather", "hoodshinobidark", "hoodsnowred"].map((f, i) => [["borcsuklya", "edzettcsuklya", "arnycsuklya", "fonixcsuklya"][i], `${L4[i]} csuklya`, `h-${f}.png`]),
-  st: { def: [4, 7, 11, 16], crit: [0.01, 0.02, 0.03, 0.04] }, mat: LEATHER_MAT });
+  st: { def: [5, 9, 14, 20], crit: [0.01, 0.02, 0.03, 0.04] }, mat: LEATHER_MAT });
 family({ skill: "wood", slot: "kesztyu", cls: ["vadasz"], lvlOff: 1,
   items: ["glovesleather", "gloves", "glovesyellow", "glovesiron"].map((f, i) => [["borkesztyu", "edzettkesztyu", "arnykesztyu", "fonixkesztyu"][i], `${L4[i]} kesztyű`, `g-${f}.png`]),
   st: { atk: [5, 8, 12, 18], crit: [0.01, 0.01, 0.02, 0.03] }, mat: LEATHER_MAT });
 family({ skill: "wood", slot: "csizma", cls: ["vadasz"], lvlOff: 2,
   items: ["bootsleather", "boots", "shoesninjaleather", "bootswinged"].map((f, i) => [["borcsizma", "edzettcsizma", "arnycsizma", "fonixcsizma"][i], `${L4[i]} csizma`, `s-${f}.png`]),
-  st: { def: [3, 6, 9, 13], spd: [1, 2, 3, 4] }, mat: LEATHER_MAT });
+  st: { def: [4, 8, 12, 17], spd: [1, 2, 3, 4] }, mat: LEATHER_MAT });
 const C4 = ["Vászon", "Bűvös", "Holdselyem", "Csillagszövet"];
 family({ skill: "alch", slot: "pancel", cls: ["magus", "gyogyito"],
   items: ["kimonoblue", "kimonopurple", "kimonodark", "kimonoyellow"].map((f, i) => [["vaszontalar", "buvostalar", "holdtalar", "csillagtalar"][i], `${C4[i]} talár`, `a-${f}.png`]),
@@ -257,7 +257,9 @@ export const MATERIAL_SOURCE = {
   ezusterc: "Mélykazamata 2. szintjétől (ezüstér)", aranyrog: "Mélykazamata 4. szintjétől (aranyér)", mithrilerc: "Mélykazamata 6. szintjétől (mithrilér)",
   smaragd: "Mélykazamata 3. szintjétől (ritka zöld kristály)", topaz: "Mélykazamata 5. szintjétől (ritka napkő)",
   lelekkristaly: "a kazamata szintjeinek főellenségei és a kalandor vadászatainak szörnyei hagyják hátra",
-  selyem: "a Mélykazamata 3. szintjétől a szörnyektől (néha a Titkos boltban is)", bor: "Gyuri gazda munkapadján cserzed, és a kazamatai szörnyektől is akad",
+  selyem: "a Mélykazamata 3. szintjétől a szörnyektől (néha a Titkos boltban is)",
+  kigyohus: "a Mélykazamata kígyóitól", deneverszarny: "a Mélykazamata denevéreitől", langmag: "a Lánglidércektől, a Mélykazamata 2. szintjétől",
+  kisertetfeny: "a Kísértetektől, a Mélykazamata 2. szintjétől", csontvelo: "a Csontvázaktól, a Mélykazamata 3. szintjétől", oriascomb: "a Küklopszoktól, a Mélykazamata 4. szintjétől", bor: "Gyuri gazda munkapadján cserzed, és a kazamatai szörnyektől is akad",
 };
 
 /* ── Számolás ── */

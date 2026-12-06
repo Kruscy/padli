@@ -25,8 +25,12 @@ const BOSSES = { 1: ["gombakiraly", "gomba", "slime"], 2: ["oriasslime", "slime"
   5: ["csonthadur", "csontvaz", "kisertet"], 6: ["tengu", "denever", "denever"], 7: ["demonkuklopsz", "kuklopsz", "kisertet"], 8: ["oriasszellem", "kisertet", "kisertet"] };
 /* 12-06: a szintek ereje. A 2. szintre átlagosan 10. szint körül érnek le a kalandozók (harcnapló), addigra a régi szörnyek
    alig sebeztek (harconként 3–15 életerő). Mostantól: rec = ajánlott szint, hp/atk = szorzó a régi értékekre; a jutalom is nagyobb. */
-const FLOOR_REC = { 2: 10, 3: 11, 4: 13, 5: 14, 6: 16, 7: 17, 8: 19 };
-export const floorPower = n => n <= 1 ? { rec: 0, hpF: 1, atkF: 1, rewardF: 1 } : { rec: FLOOR_REC[n] || 10, hpF: 1.4, atkF: 1.4, rewardF: 1.5 };
+/* 12-06 (c): újratervezve — a 3. szint 20. szinten túl könnyű volt (2–3 kör, ~18% életerő harconként egy 4 fős csapatnak).
+   Ajánlott szint és szorzók szintenként; a sima szörnyek is erősödnek, ha az ajánlottnál magasabb szintű vagy (battle.js levelScale).
+   Mérve (szimuláció): az ajánlott szintű, a szintjéhez illő felszerelésű egyedüli harcos/vadász ~10–15 szörnyenként szorul italra. */
+export const FLOOR_REC = { 2: 9, 3: 13, 4: 16, 5: 19, 6: 22, 7: 25, 8: 28 };
+const FLOOR_F = { 2: [1.4, 1.4, 1.5], 3: [2.2, 1.1, 2.0], 4: [2.8, 1.55, 2.5], 5: [3.0, 1.7, 3.0], 6: [3.4, 2.1, 3.6], 7: [3.6, 2.6, 4.2], 8: [3.6, 3.0, 5.0] };
+export const floorPower = n => n <= 1 ? { rec: 0, hpF: 1, atkF: 1, rewardF: 1 } : { rec: FLOOR_REC[n] || 10, hpF: FLOOR_F[n][0], atkF: FLOOR_F[n][1], rewardF: FLOOR_F[n][2] };
 export const NODES = {
   o: { name: "Vasérc-ér",    item: "vaserc", skill: "smith" },
   r: { name: "Rézérc-ér",    item: "rezerc", skill: "smith" },

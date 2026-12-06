@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208e";
-export * from "./gear-data.js?v=20261208e";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261208f";
+export * from "./gear-data.js?v=20261208f";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -242,6 +242,31 @@ Object.assign(RECIPES, {
 });
 /* 12-06 (b): a lakomák a töltődést is gyorsítják — Hősök lakomája: mana +50%, Mesterek lakomája: energia +50% (csillagonként +15%) */
 ITEMS.hoslakoma.buff.mpRegen = 50;
+/* ── 12-06 (c): a kazamata kincsei a konyhának és az alkímiának — csak a szörnyektől szerezhetők (a mélyebb szinteken jobb csillagúak).
+   A lakomákhoz a 2. szintről (vagy mélyebbről) kell hozni, így a szakmázók a kalandozóktól kérik (Kérések fala). ── */
+Object.assign(ITEMS, {
+  kigyohus:      { name: "Kígyóhús",       icon: "meat.png", filter: "hue-rotate(60deg) saturate(1.3)", value: 8 },
+  deneverszarny: { name: "Denevérszárny",  icon: "meat.png", filter: "saturate(.3) brightness(.7)", value: 7 },
+  langmag:       { name: "Lángmag",        icon: "pepper.png", filter: "hue-rotate(15deg) saturate(2.5) brightness(1.2)", value: 14 },
+  kisertetfeny:  { name: "Kísértetfény",   icon: "pot-empty.png", filter: "hue-rotate(160deg) saturate(3) brightness(1.4)", value: 18 },
+  csontvelo:     { name: "Csontvelő",      icon: "meat.png", filter: "saturate(0) brightness(1.5)", value: 16 },
+  oriascomb:     { name: "Küklopszcomb",   icon: "meat.png", filter: "saturate(1.6) brightness(.8)", value: 24 },
+});
+export const DUNGEON_DROPS = {
+  kigyohus:      { from: ["kigyo", "kiralykigyo", "kigyoanya", "oriasbeka"], ch: 0.4, floor: 1 },
+  deneverszarny: { from: ["denever", "verszivo", "denevervezer", "tengu"], ch: 0.35, floor: 1 },
+  langmag:       { from: ["lang", "liderckiraly", "langur"], ch: 0.3, floor: 2 },
+  kisertetfeny:  { from: ["kisertet", "kisertetur", "oriasszellem"], ch: 0.25, floor: 2 },
+  csontvelo:     { from: ["csontvaz", "csontlovag", "csontkiraly", "csonthadur"], ch: 0.35, floor: 3 },
+  oriascomb:     { from: ["kuklopsz", "pokolkuklopsz", "demonkuklopsz"], ch: 0.45, floor: 4 },
+};
+Object.assign(RECIPES.vadasztal.in, { kigyohus: 2 });
+Object.assign(RECIPES.hoslakoma.in, { langmag: 2, deneverszarny: 2 });
+Object.assign(RECIPES.mesterlakoma.in, { langmag: 1, kisertetfeny: 1 });
+Object.assign(RECIPES.nagy_gyogyital.in, { kisertetfeny: 1 });
+Object.assign(RECIPES.eletelixir.in, { kisertetfeny: 2, csontvelo: 1 });
+Object.assign(RECIPES.manaelixir.in, { kisertetfeny: 2 });
+Object.assign(RECIPES.eros_manaital.in, { langmag: 1 });
 ITEMS.mesterlakoma.buff.eregen = 50;
 export const buffOf = (item, q) => { const b = ITEMS[item]?.buff; if (!b) return null; const m = 1 + 0.15 * Math.max(0, (q || 1) - 1);
   return { kind: b.kind, pct: Math.round(b.pct * m), pts: b.pts ? Math.round(b.pts * m) : 0,
@@ -515,7 +540,7 @@ STOCK_GROUPS.push(
   [[0, 0, 0], Object.keys(GEAR).filter(id => GEAR[id].tier >= 2 && !["acelkard", "runakard", "acelvert"].includes(id))],
 );
 const STOCK_RULE = Object.fromEntries(STOCK_GROUPS.flatMap(([r, ids]) => ids.map(id => [id, r])));
-const stockRule = item => STOCK_RULE[item] || (isMade(item) ? [3, 1, 4] : [12, 4, 15]);
+const stockRule = item => DUNGEON_DROPS[item] ? [0, 0, 0] : STOCK_RULE[item] || (isMade(item) ? [3, 1, 4] : [12, 4, 15]);
 export const STOCK_BASE = item => stockRule(item)[0];     // kezdőkészlet
 export const STOCK_LOW  = item => stockRule(item)[1];     // ez alatt kér a céhtől
 export const STOCK_WANT = item => stockRule(item)[2];     // eddig kér
@@ -566,3 +591,5 @@ for (const id of Object.keys(GEAR_ITEMS)) {
   const r = RECIPES[id];
   ITEMS[id].value = r ? Math.max(5, Math.round(Object.entries(r.in).reduce((a, [k, n]) => a + (ITEMS[k]?.value || 5) * n, 0) * 1.4 + 10 * (GEAR[id]?.tier || 1))) : 20;
 }
+
+for (const id of Object.keys(DUNGEON_DROPS)) GATHERED.add(id);   // 12-06 (c): a kazamatai zsákmány csillagos, a boltok nem hozzák be

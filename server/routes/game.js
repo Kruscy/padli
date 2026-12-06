@@ -729,7 +729,7 @@ async function profileView(c, pl) {
            stats: st, alloc: pl.stat_alloc || {}, ranks: pl.skill_ranks || {}, free: pointsFree(L, pl.stat_alloc || {}, pl.skill_ranks || {}),
            skills: Object.keys(CSKILLS).filter(id => CSKILLS[id].cls === cls || CSKILLS[id].cls === "*"), unlocked: skillsFor(cls, L),
            weapon: weapon && { ...weapon, bonus: st.atk - fs.base.atk }, armor: armor && { ...armor, bonus: st.def - fs.base.def },
-           base: fs.base, gear: fs.gear, equip: pl.equip, life: lifeBonus(pl), energy: energyNow(pl),
+           base: fs.base, gear: fs.gear, respecFree: !!pl.respec_free, respecFee: pl.respec_free ? 0 : 100 * L, critRaw: fs.st.critRaw, equip: pl.equip, life: lifeBonus(pl), energy: energyNow(pl),
            bag: items.filter(r => GEAR[r.item]).map(r => ({ item: r.item, q: r.q, qty: r.qty })), wear: wearRows };
 }
 router.get("/profile", handle((req, uid) => tx(uid, async (c, pl) => ({ profile: await profileView(c, pl) }))));
@@ -778,6 +778,15 @@ router.get("/player/:id", handle(async (req, uid) => {
   return { player: { id, name: pl.username, level: L, cls, race: pl.race, el: RACE_ELEMENT[pl.race || "ember"], art: art?.file || null,
     weapon, armor, equip: eqv, skills, since: pl.created_at } };
 }));
+/* 12-06: tulajdonságpontok újraosztása — egyszer ingyen (az Ügyesség kritikus esélye megváltozott), utána szintenként 100 bronz */
+router.post("/profile/reset", handle((req, uid) => tx(uid, async (c, pl) => {
+  const L = combatLevel(pl.combat_xp), fee = pl.respec_free ? 0 : 100 * L;
+  if (!Object.values(pl.stat_alloc || {}).some(n => n > 0)) throw err(400, "Még nem osztottál ki pontot.");
+  if (pl.coins < fee) throw err(400, `Az újraosztás ára ${moneyText(fee)}.`);
+  await c.query(`UPDATE game_players SET stat_alloc = '{}'::jsonb, respec_free = false, coins = coins - $2 WHERE user_id = $1`, [uid, fee]);
+  Object.assign(pl, { stat_alloc: {}, respec_free: false, coins: pl.coins - fee });
+  return { profile: await profileView(c, pl), msg: `Minden tulajdonságpontodat visszakaptad${fee ? ` (${moneyText(fee)})` : " (ingyen)"} — oszd ki újra!` };
+})));
 router.post("/profile/stat", handle((req, uid) => {
   const k = String(req.body.stat || "");
   if (!ATTRS[k]) throw err(400, "Ismeretlen tulajdonság.");

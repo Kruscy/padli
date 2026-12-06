@@ -25,7 +25,7 @@ export const RACE_ELEMENT = { ember: "feny", tunde: "szel", felork: "fold", roka
 export const CLASS_STATS = {
   harcos:   { hp: [62, 12], mp: [10, 2], atk: [9, 2.5], mag: [3, 1],   def: [7, 2],   spd: [5, 1],   crit: 0.08 },
   magus:    { hp: [40, 7],  mp: [32, 6], atk: [4, 1],   mag: [10, 3],  def: [3, 1],   spd: [6, 1],   crit: 0.06 },
-  vadasz:   { hp: [48, 9],  mp: [16, 3], atk: [8, 2.2], mag: [5, 1.5], def: [4, 1.5], spd: [9, 1.5], crit: 0.18 },
+  vadasz:   { hp: [50, 10],  mp: [16, 3], atk: [8, 2.2], mag: [5, 1.5], def: [4, 1.5], spd: [9, 1.5], crit: 0.18 },
   gyogyito: { hp: [46, 8],  mp: [28, 5], atk: [5, 1.2], mag: [8, 2.5], def: [5, 1.5], spd: [6, 1],   crit: 0.06 },
 };
 export function statsFor(cls, lvl) {
@@ -198,9 +198,11 @@ export const ATTRS = {
   ero:       { name: "Erő",       desc: "+2 támadás (csapás, fizikai képességek)", apply: s => { s.atk += 2; } },
   esz:       { name: "Ész",       desc: "+2 varázserő és +3 mana", apply: s => { s.mag += 2; s.mp += 3; } },
   kitartas:  { name: "Kitartás",  desc: "+9 életerő", apply: s => { s.hp += 9; } },
-  ugyesseg:  { name: "Ügyesség",  desc: "+1 gyorsaság és +1% kritikus esély", apply: s => { s.spd += 1; s.crit += 0.01; } },
+  ugyesseg:  { name: "Ügyesség",  desc: "+1 gyorsaság és +0,5% kritikus esély", apply: s => { s.spd += 1; s.crit += 0.005; } },   // 12-06: +1% volt — 20. szinten 50% kritikus is kijött
   vedelem:   { name: "Védelem",   desc: "+1,5 védekezés", apply: s => { s.def += 1.5; } },
 };
+/* 12-06: a kritikus esély 25% fölött csak félig számít, legfeljebb 45% (kaszt + Ügyesség + felszerelés + szerencse együtt) */
+export const critCap = c => Math.min(0.45, c <= 0.25 ? c : 0.25 + (c - 0.25) * 0.5);
 export function applyAlloc(st, alloc = {}) {
   for (const [k, n] of Object.entries(alloc)) for (let i = 0; i < (n | 0); i++) ATTRS[k]?.apply(st);
   st.def = Math.round(st.def); return st;

@@ -7,9 +7,10 @@ import crypto from "crypto";
 import { pool } from "../db.js";
 import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap } from "./game-town.js";
 import { MOBS, FENEVAD, MAPS } from "../../public/js/game/town-map.js";
-import { ITEMS, hasQ } from "../../public/js/game/craft-data.js";
+import { ITEMS, hasQ, DUNGEON_DROPS, gatherQ } from "../../public/js/game/craft-data.js";
 import { addWear } from "./game-gear.js";
 import { fullStats, vitalsOf, pruneEquip } from "./game-stats.js";
+import { critCap } from "../../public/js/game/combat-data.js";
 import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS, SPECIAL, HUNTS, HUNT_MAP, healOf, manaOf } from "../../public/js/game/combat-data.js";
 
 const ROUND_MS = 60e3, MAX_PARTY = 4;   // 12-06: 1 perces körök (a társakat is irányítani kell); ha mindenki választott, azonnal megy
@@ -103,7 +104,7 @@ async function loadFighter(uid, name) {
   // a harcban kopó darabok (az ékszer nem kopik)
   const worn = ["fegyver", "masod", "sisak", "pancel", "kesztyu", "csizma"].map(k => combat[k]).filter(Boolean);
   return { side: "party", uid, name, cls, race, lvl, el: RACE_ELEMENT[race], art: pl.art, sprite: pl.sprite_file,
-    maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, v.hp), mp: v.mp, atk: st.atk, mag: st.mag, def: st.def, spd: st.spd, crit: st.crit + (luck ? 0.1 : 0), luck,
+    maxhp: st.hp, maxmp: st.mp, hp: Math.max(1, v.hp), mp: v.mp, atk: st.atk, mag: st.mag, def: st.def, spd: st.spd, crit: critCap(st.critRaw + (luck ? 0.1 : 0)), luck,
     weapon: combat.fegyver || null, armor: combat.pancel || combat.pajzs || null, worn, status: {}, skills: skillsFor(cls, lvl), ranks: pl.skill_ranks || {}, xpNow: pl.combat_xp };
 }
 /* a játékos felbérelt társai: a játékos harci szintjén, saját életerővel (game_mercs) */
@@ -139,7 +140,7 @@ function levelScale(b) {
   const over = Math.max(0, L - rec), o = big ? over : Math.min(15, over);
   b.rewardF = (mob.rewardF || 1) * (1 + (big ? 0.1 : 0.05) * o); b.overLvl = big ? over : 0;
   if (!o) return;
-  const hf = 1 + (big ? 0.1 : 0.06) * o, df = 1 + (big ? 0.08 : 0.05) * o;
+  const hf = 1 + (big ? 0.1 : 0.08) * o, df = 1 + (big ? 0.08 : 0.07) * o;   // 12-06 (c): a sima szörnyeknél is meredekebb (6%/5% volt)
   b.lvlHF = hf; b.lvlDF = df;
   for (const e of b.enemies) { e.maxhp = Math.round(e.maxhp * hf); e.hp = e.maxhp; e.atk = Math.round(e.atk * df); e.mag = Math.round(e.mag * df); }
 }
@@ -350,7 +351,7 @@ const threatOf = f => (f.threat ??= THREAT_BASE[f.cls] ?? 12);
 function damage(attacker, target, { stat, pow, el, crit = 0, score = null }) {
   const base = (stat === "mag" ? attacker.mag : attacker.atk) * pow * rand(0.9, 1.1);
   const swing = score == null ? 1 : 0.7 + 0.7 * score / 100;                       // időzített csapás: 0,7–1,4×
-  const isCrit = Math.random() < (attacker.crit || 0) + crit + (score != null && score >= 90 ? 0.25 : 0);
+  const isCrit = Math.random() < Math.min(0.6, (attacker.crit || 0) + crit + (score != null && score >= 90 ? 0.25 : 0));   // 12-06: legfeljebb 60% (képességgel, jó ütéssel együtt)
   let d = base * swing * (isCrit ? 1.6 : 1);
   d *= elemMult(el, target.el);
   if (attacker.side === "party" && el && el !== "fizikai" && el === attacker.el) d *= 1.15;   // faji kötődés
@@ -764,6 +765,12 @@ async function finish(b, result, events) {
     // 12-06: a felszereléshez — bőr (2. szinttől), Holdselyem (3. szinttől); Lélekkristály a főellenségektől és a vadászatok szörnyeitől (mindenkinek)
     if (depth >= 2 && winners.length && Math.random() < 0.25) rewards[pick(winners).uid].items.push("bor");
     if (depth >= 3 && winners.length && Math.random() < 0.12 + 0.02 * (depth - 3)) rewards[pick(winners).uid].items.push("selyem");
+    // 12-06 (c): a kazamata kincsei (hús, fűszer, kísértetfény…) — csak innen, a mélyebb szinteken jobb csillaggal
+    if (depth && winners.length) for (const e of b.enemies) for (const [it, d] of Object.entries(DUNGEON_DROPS)) {
+      if (depth < d.floor || !d.from.includes(e.kind) || Math.random() >= (lk.length ? Math.min(0.95, d.ch * 1.5) : d.ch)) continue;
+      const w = pick(lk.length ? lk : winners), q = gatherQ(4 * depth + (w.luck ? 5 : 0));
+      rewards[w.uid].items.push(it); (rewards[w.uid].q ||= {})[it] = Math.max(rewards[w.uid].q?.[it] || 0, q);
+    }
     const soul = mob.big ? (depth >= 2 ? Math.max(1, Math.floor(depth / 2)) : 0) : b.enemies.some(e => e.hunt) || mob.hunt ? 1 : 0;   // a főellenség 15 percenként éled újra
     if (soul) for (const w of winners) for (let k = 0; k < soul; k++) rewards[w.uid].items.push("lelekkristaly");
     if (!mob.quest) mobState.set(mob.id, { deadUntil: Date.now() + (mob.respawn || 90) * 1000 });
@@ -801,7 +808,7 @@ async function finish(b, result, events) {
       await c.query(`UPDATE game_players SET hp = $2, mp = $3, hp_at = now(), combat_xp = combat_xp + $4, coins = coins + $5 - $6 WHERE user_id = $1`,
         [f.uid, Math.max(1, hp), f.mp, r?.xp || 0, r?.gold || 0, coinsLost]);
       for (const it of r?.items || []) await c.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1, $2, $3, 1)
-        ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid, it, hasQ(it) ? 1 : 0]);
+        ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid, it, hasQ(it) ? (r.q?.[it] || 1) : 0]);
       // a használt fegyver és pajzs kopik (harconként 1); ha eltörik, szólunk
       for (const g of f.worn || [f.weapon, f.armor]) {
         if (!g) continue;

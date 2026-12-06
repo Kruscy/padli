@@ -1,7 +1,7 @@
 /* ── 12-06: a játékos értékei egy helyen — kaszt + szint + elosztott pontok + FELSZERELÉS + étel-erősítések ──
    A harcmotor (battle.js), a profil, az életerő/mana-töltődés, az energia és a gyűjtés/készítés is ezt használja,
    így mindenhol ugyanannyi a támadás, az életerő, a szakmai bónusz. */
-import { statsFor, applyAlloc, combatLevel } from "../../public/js/game/combat-data.js";
+import { statsFor, applyAlloc, combatLevel, critCap } from "../../public/js/game/combat-data.js";
 import { setBonus, fitsSlot, wearLevel, energyMax, ENERGY_PER_MIN, levelOf, toolOf, reservedOf, GEAR, TOOL_FX } from "../../public/js/game/craft-data.js";
 
 /* érvényes étel-erősítések: { combat, life, luck, snack } */
@@ -26,7 +26,7 @@ export function fullStats(pl) {
   const st = {
     hp: Math.round(base.hp * pct("hp")), mp: Math.round(base.mp * pct("mp")),
     atk: Math.round(base.atk * pct("atk") * fb), mag: Math.round(base.mag * pct("mag")), def: Math.round(base.def * pct("def") * fb),
-    spd: base.spd + (gb.spd || 0) + (sn.spd || 0), crit: Math.round((base.crit + (gb.crit || 0)) * 1000) / 1000,
+    spd: base.spd + (gb.spd || 0) + (sn.spd || 0), crit: Math.round(critCap(base.crit + (gb.crit || 0)) * 1000) / 1000, critRaw: base.crit + (gb.crit || 0),
   };
   const regen = { hp: 1 + (sn.hpRegen || 0) / 100, mp: 1 + ((B.combat?.mpRegen || 0) + (sn.mpRegen || 0)) / 100 };
   return { L, cls, base, st, gear: gb, combat, regen };
