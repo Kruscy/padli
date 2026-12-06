@@ -93,6 +93,10 @@ export const GAME_GUIDE = `
 - A kérés kikerül a Céhház falára („📌 Kalandorok kérései”, a menüből is megnézhető). Aki elhozza, a Céhházban adja át: a tárgy egyből a kérő táskájába kerül, a jutalom az övé. 7 nap után lejár, a maradék pénz visszajár. Egyszerre 6 kérésed lehet.
 - Új kérésnél Panni, a céh hírvivője végigszalad a városon és Gyuri tanyáján, és kiabál.
 
+## Csapat
+- Más játékost a karakterlapján (vagy a felső „👥 Ki van itt?” listában a 🤝 gombbal) csapatba hívhatsz; legfeljebb 4-en lehettek. Aki elfogadja, onnantól a vezetőt követi (lépésről lépésre, ajtón és lépcsőn át is), és a vezető (vagy bármelyik tag) harcába magától beszáll ugyanazon a helyszínen.
+- A követő maga nem léphet; felül a csapat-sávon a „Leválok” gombbal bármikor kiléphet. Ha a vezető lép ki, a következő tag vezet. Privát házba/boltba a csapat nem megy be, kint vár. A párbajokba (vadászat, Céhmester) nem lehet beszállni.
+
 ## Chat
 - A 💬 gombbal nyílik: két fül, „Beszélgetés” (alap) és „Rendszer” (érkezések, a játék üzenetei, hírek); visszagörgethető.
 

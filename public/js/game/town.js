@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208f";
-import { DIALOGS } from "./dialogs.js?v=20261208f";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208f";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208f";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208f";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208f";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208f";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208f";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES } from "./town-map.js?v=20261208g";
+import { DIALOGS } from "./dialogs.js?v=20261208g";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261208g";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261208g";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261208g";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261208g";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261208g";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261208g";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -248,7 +248,7 @@ function connect() {
       clearInterval(farmPoll); farmPoll = null;
       if (curId === "tanya" || Object.values(WORKSITES).some(w => w.map === curId.split(":")[0])) { loadState(); farmPoll = setInterval(loadState, 15000); }
       if (curId.startsWith("shop:")) { resetShopEvents(); pollShop(); shopPoll = setInterval(async () => { for (const e of await pollShop()) spawnCustomer(e); }, 4000); }
-      if (m.t === "g:welcome") { ensureCharacter(); initBattle(o => ws?.readyState === 1 && ws.send(JSON.stringify(o)), m.you.id); }
+      if (m.t === "g:welcome") { ensureCharacter(); initBattle(o => ws?.readyState === 1 && ws.send(JSON.stringify(o)), m.you.id); wsSend({ t: "g:p_state" }); }
       updateCount();
     }
     else if (m.t === "g:join") { addOther(m.p); updateCount(); log(`${m.p.name} ${cur.kind === "town" ? "megérkezett" : "bejött"}.`, true); }
@@ -257,6 +257,11 @@ function connect() {
     else if (m.t === "g:mobs") { if (m.map === curId) mobs = m.mobs; }
     else if (m.t === "g:toast") { toast(m.text, true); waitPortal = 0; }
     else if (m.t === "g:note") toast(m.text);
+    else if (m.t === "g:fstep" && me) {   // 12-06: csapat — a vezető után lépünk
+      myAnim = { fromX: me.x, fromY: me.y, t0: performance.now() }; me.x = m.x; me.y = m.y; me.dir = m.dir; path = []; talkAfter = null; playerAfter = null; portalAfter = null;
+    }
+    else if (m.t === "g:party") { party = m.party; renderParty(); }
+    else if (m.t === "g:p_invite") pInvite(m);
     else if (m.t === "g:herald") startHerald(m);
     else if (m.t === "g:purse") { purse = { x: m.x, y: m.y, amount: m.amount, t0: performance.now() + 250 }; }
     else if (m.t === "g:look") {
@@ -297,9 +302,34 @@ $("gCount").addEventListener("click", async () => {
   const d = await fetchWho(); if (!d) return;
   const body = panel(`👥 Ki van itt? · ${d.count} fő`, `<p class="gmuted">${esc(d.title)} · összesen ${d.online} játékos van fent.</p>` +
     d.list.map(p => `<div class="grow ${p.me ? "me" : ""}"><div class="gname"><b>${esc(p.name)}</b>${p.me ? " (te)" : ""}${p.battle ? " ⚔️" : ""}<small>📍 ${esc(p.place)}${p.here && !p.me ? " · itt melletted" : ""}</small></div>
-      ${p.me || !p.here ? "" : `<button type="button" data-card="${p.id}">Karakterlap</button>`}</div>`).join(""));
-  body.onclick = e => { const b = e.target.closest("button[data-card]"); if (b) openPlayerCard(+b.dataset.card); };
+      ${p.me ? "" : `<button type="button" data-inv="${p.id}" title="Csapatba hívom: követ, és a harcaidba beszáll">🤝</button>`}${p.me || !p.here ? "" : `<button type="button" data-card="${p.id}">Karakterlap</button>`}</div>`).join(""));
+  body.onclick = e => {
+    const iv = e.target.closest("button[data-inv]"); if (iv) { wsSend({ t: "g:p_invite", id: +iv.dataset.inv }); return; }
+    const b = e.target.closest("button[data-card]"); if (b) openPlayerCard(+b.dataset.card);
+  };
 });
+/* 12-06: csapat — a tagok a vezetőt követik, a harcaiba magunktól beszállnak; bármikor le lehet válni */
+let party = null;
+const following = () => !!(party && me && party.leader !== me.id);
+export const wsSend = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
+window.__gWs = wsSend;
+function renderParty() {
+  const el = $("gParty");
+  if (!party) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<div>🤝 <b>Csapat</b> (${party.members.length})</div>${party.members.map(m => `<div>${m.id === party.leader ? "👑" : "·"} ${esc(m.name)}${me && m.id === me.id ? " (te)" : ""}</div>`).join("")}
+    <button type="button" id="gPartyLeave">${me && party.leader === me.id ? "Feloszlatom / kilépek" : "Leválok"}</button>`;
+  $("gPartyLeave").onclick = () => { wsSend({ t: "g:p_leave" }); party = null; renderParty(); };
+}
+function pInvite(m) {
+  const el = $("gPInvite");
+  el.innerHTML = `🤝 <b>${esc(m.name)}</b> a csapatába hív: követnéd, és a harcaiba magadtól beszállnál. <button type="button" id="gPAcc">Megyek</button><button type="button" id="gPDec">Most nem</button>`;
+  el.hidden = false;
+  $("gPAcc").onclick = () => { wsSend({ t: "g:p_accept", from: m.from }); el.hidden = true; };
+  $("gPDec").onclick = () => { wsSend({ t: "g:p_decline", from: m.from }); el.hidden = true; };
+  clearTimeout(pInvite.t); pInvite.t = setTimeout(() => { el.hidden = true; }, 60000);
+}
+
 /* 12-06: Panni, a hírvivő — útvonal a Céhház ajtajától: a főúton nyugatra a Könyvtárig, vissza keletre, fel a kazamata bejáratáig,
    ki a keleti kapun Gyuri tanyájára (a háza elé, a földekhez), majd vissza a céhhez. Nem siet: ~2,4 mező/mp. */
 const HERALD_ROUTE = [
@@ -380,6 +410,7 @@ const onMob = (q, x, y) => q.big ? x >= q.x && x <= q.x + 1 && y >= q.y && y <= 
 const blocked = (x, y) => cur.blocked(x, y) || (curId.startsWith("home:") && homeTiles().has(`${x},${y}`)) || (x === HELPER_POS[0] && y === HELPER_POS[1] && helperHere()) || (cur.kind === "dungeon" && mobs.some(q => onMob(q, x, y)));   // élő szörny elállja az utat (a főellenség 2×2 mezőt)
 const spotAt = (x, y) => (cur.spots || []).find(p => p.x === x && p.y === y);
 function tryStep(dir) {
+  if (following()) { if (performance.now() - (tryStep.hint || 0) > 4000) { tryStep.hint = performance.now(); toast(`Követed a csapatod vezetőjét. Ha magad mennél, nyomd meg felül: „Leválok”.`); } return false; }
   const [dx, dy] = DIRS[dir];
   me.dir = dir;
   const nx = me.x + dx, ny = me.y + dy;

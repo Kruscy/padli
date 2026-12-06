@@ -364,6 +364,12 @@
   .bt-menu button small { display: block; font-size: 11px; color: #c4b5fd; }
   .bt-menu button:disabled { opacity: .4; }
   .bt-invite { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 22; background: #7f1d1d; border: 2px solid #fca5a5; color: #fff; padding: 8px 12px; border-radius: 12px; font-size: 14px; }
+  .gp-invite { background: #1e3a8a; border-color: #93c5fd; top: 140px; }
+  /* 12-06: csapat-sáv */
+  .gparty { position: fixed; top: 56px; left: 10px; z-index: 5; background: rgba(10,10,20,.82); border: 1px solid rgba(147,197,253,.5); border-radius: 10px; padding: 6px 8px; font-size: 13px; color: #fff; max-width: 220px; }
+  .gparty b { color: #93c5fd; }
+  .gparty div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gparty button { margin-top: 4px; background: #475569; color: #fff; border: 0; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
   .bt-invite button { margin-left: 8px; background: #fbbf24; color: #000; border: 0; border-radius: 8px; padding: 6px 10px; font-weight: 800; cursor: pointer; }
   .merc { display: flex; gap: 10px; background: #2a1f17; border: 2px solid #4a3520; border-radius: 12px; padding: 8px; margin-bottom: 8px; }
   .merc.hired { border-color: #16a34a; } .merc.focus { box-shadow: 0 0 0 2px #fbbf24; }
@@ -409,6 +415,8 @@
 <div id="gPanel" hidden><div class="gp"><header><span id="gpTitle"></span><button type="button" id="gpClose" aria-label="Bezárás">✕</button></header><div id="gpBody"></div></div></div>
 <div id="gInn" class="inn-hud" hidden></div>
 <div id="btInvite" class="bt-invite" hidden></div>
+<div id="gPInvite" class="bt-invite gp-invite" hidden></div>
+<div id="gParty" class="gparty" hidden></div>
 <div id="gBattle" hidden>
   <div class="bt-top"><span id="btRound"></span><span id="btTimer"></span></div>
   <div class="bt-enemies" id="btEnemies"></div>
@@ -450,6 +458,6 @@
     <div id="vnMore" hidden>▼</div>
   </div>
 </div>
-<script type="module" src="/js/game/town.js?v=20261208f"></script>
+<script type="module" src="/js/game/town.js?v=20261208g"></script>
 </body>
 </html>

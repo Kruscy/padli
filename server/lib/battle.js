@@ -5,7 +5,7 @@
    cselekszik mindenki. A böngésző a „g:b_state”-ből (események listája) animál. Győzelem: tapasztalat, pénz, zsákmány. */
 import crypto from "crypto";
 import { pool } from "../db.js";
-import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap } from "./game-town.js";
+import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap, partyMembers } from "./game-town.js";
 import { MOBS, FENEVAD, MAPS } from "../../public/js/game/town-map.js";
 import { ITEMS, hasQ, DUNGEON_DROPS, gatherQ } from "../../public/js/game/craft-data.js";
 import { addWear } from "./game-gear.js";
@@ -236,6 +236,7 @@ async function start(p, mobId) {
   schedule(b);
   broadcast(b, [{ kind: "start", text: `${mob.boss ? "Főellenség! " : ""}${b.enemies.map(e => e.name).join(", ")} támad!${b.overLvl ? ` (⚔️ ${b.overLvl} szinttel az ajánlott fölött vagy — erősebb lett, de többet is ér!)` : ""}` }]);
   announceMobs(p.map);
+  pullParty(p, b);
   // a közelben állók meghívást kapnak
   for (const o of playersInMap(p.map)) if (o.id !== p.id && !o.inBattle && Math.abs(o.x - p.x) + Math.abs(o.y - p.y) <= 8)
     sendToUser(o.id, { t: "g:b_invite", id: b.id, by: p.name, foes: b.enemies.map(e => e.name).join(", ") });
@@ -280,6 +281,16 @@ async function join(p, id) {
   for (const x of b.party) x.hp0 ??= x.hp;
   partyScale(b);
   broadcast(b, [{ kind: "join", text: swapped ? `${p.name} beállt ${swapped.name} helyére!` : `${p.name} csatlakozott a harchoz!` }]);
+  pullParty(p, b);
+}
+/* 12-06: csapat — aki harcba kezd vagy beszáll, a csapattársai (ugyanazon a helyszínen) magától beszállnak */
+function pullParty(p, b) {
+  if (b.solo) return;
+  for (const id of partyMembers(p.id)) {
+    if (id === p.id) continue;
+    const q = playerObj(id);
+    if (q && !q.inBattle && q.map === b.map) join(q, b.id).catch(e => console.error("[harc] csapat-beszállás:", e.message));
+  }
 }
 
 /* ── akciók ── */

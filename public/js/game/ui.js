@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff } from "./craft-data.js?v=20261208f";
-import { runStages } from "./minigames.js?v=20261208f";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208f";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208f";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208f";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208f";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff } from "./craft-data.js?v=20261208g";
+import { runStages } from "./minigames.js?v=20261208g";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208g";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208g";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208g";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208g";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -1157,7 +1157,9 @@ export async function openPlayerCard(id) {
     <div class="glog">🗡️ ${eq(P.weapon, "nincs fegyvere")}</div>
     <div class="glog">🛡️ ${eq(P.armor, "nincs pajzsa")}</div>
     <h4>Mesterségek</h4>
-    <div class="pf-stats">${Object.entries(SKILLS).map(([k, s]) => `<div>${s.icon} ${esc(s.name)} <b>${P.skills[k] || 1}. szint</b></div>`).join("")}</div>`);
+    <div class="pf-stats">${Object.entries(SKILLS).map(([k, s]) => `<div>${s.icon} ${esc(s.name)} <b>${P.skills[k] || 1}. szint</b></div>`).join("")}</div>
+    <div class="gbtns"><button type="button" id="gPInv">🤝 Csapatba hívom</button></div>`);
+  const ib = document.getElementById("gPInv"); if (ib) ib.onclick = () => { window.__gWs?.({ t: "g:p_invite", id: P.id ?? id }); closePanel(); };
 }
 /* 12-06: egy tárgy értékei szövegesen („+35% támadás, +3% kritikus esély”) */
 export function gearText(item, q) {
@@ -1479,7 +1481,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208f").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208f").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261208g").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261208g").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
