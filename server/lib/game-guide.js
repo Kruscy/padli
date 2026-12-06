@@ -94,6 +94,12 @@ export const GAME_GUIDE = `
 - A kérés kikerül a Céhház falára („📌 Kalandorok kérései”, a menüből is megnézhető). Aki elhozza, a Céhházban adja át, a jutalom az övé; a tárgyat a kis futár kiviszi a kérőnek, amint az a városban van (ha a kazamatában van vagy nincs fent, megvárja). 7 nap után lejár, a maradék pénz visszajár. Egyszerre 6 kérésed lehet.
 - Új kérésnél Panni, a céh hírvivője végigszalad a városon és Gyuri tanyáján, és kiabál.
 
+## Gyakorlótér
+- A főtértől délre, az elkerített kertben. Gábor, a gyakorlómester a bejáratnál elmagyarázza a harcot, és ingyen meggyógyít (téged és a társaidat).
+- Három Gyakorlóárny (I. kezdőknek, II. kb. 3., III. kb. 5. szinthez): nem támadnak maguktól, rájuk kell kattintani. Ha kikapsz, nem veszítesz semmit (se pénzt, se tartósságot), teljes életerővel állsz fel. Pénzt és zsákmányt nem adnak; a tapasztalat 5. szintig teljes, utána egyre kevesebb.
+- Kezdő mágusnak/gyógyítónak: a képességükkel sebeznek igazán (mana), a bot ütése gyenge — osszák ki a pontjaikat (Ész).
+- Aki a Mélykazamatában elesik, azt az őrök kihozzák a bejárathoz.
+
 ## Csapat
 - Más játékost a karakterlapján (vagy a felső „👥 Ki van itt?” listában a 🤝 gombbal) csapatba hívhatsz; legfeljebb 4-en lehettek. Aki elfogadja, onnantól a vezetőt követi (lépésről lépésre, ajtón és lépcsőn át is), és a vezető (vagy bármelyik tag) harcába magától beszáll ugyanazon a helyszínen.
 - A követő maga nem léphet; felül a csapat-sávon a „Leválok” gombbal bármikor kiléphet. Ha a vezető lép ki, a következő tag vezet. Privát házba/boltba a csapat nem megy be, kint vár. A párbajokba (vadászat, Céhmester) nem lehet beszállni.

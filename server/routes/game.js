@@ -1629,6 +1629,19 @@ router.post("/guard/kit", handle((req, uid) => { atGuards(uid); return tx(uid, a
   pl.guard_kit = true; pl.equip = eq;
   return { ...(await state(c, pl)), msg: `🗡️ Az őrök a kezedbe nyomták: ${got.join(" és ")} (★, már rajtad is van). Vigyázz magadra odalent!` };
 }); }));
+/* 12-06: Gyakorlótér — a mester ingyen meggyógyít (téged és a társaidat) */
+const ARENA_MASTER = MAPS.town.npcs.find(n => n.id === "gyakorlomester");
+router.post("/arena/heal", handle((req, uid) => {
+  const w = at(uid, "town");
+  if (Math.abs(w.x - ARENA_MASTER.x) + Math.abs(w.y - ARENA_MASTER.y) > 3) throw err(400, "Menj oda a gyakorlómesterhez.");
+  if (playerObj(uid)?.inBattle) throw err(400, "Harc közben nem.");
+  return tx(uid, async (c, pl) => {
+    await c.query(`UPDATE game_players SET hp = NULL, mp = NULL, hp_at = now() WHERE user_id = $1`, [uid]);
+    await c.query(`UPDATE game_mercs SET hp = NULL, mp = NULL, hp_at = now() WHERE user_id = $1`, [uid]);
+    Object.assign(pl, { hp: null, mp: null, hp_at: new Date() });
+    return { ...(await state(c, pl)), msg: "❤️ Gábor rád teszi a kezét: teljes életerő és mana — a társaidnak is." };
+  });
+}));
 router.post("/guard/ok", handle((req, uid) => { atGuards(uid); const p = playerObj(uid); if (p) p.guardOk = Date.now(); return { msg: "⚔️ Rendben, a te felelősséged. Mehetsz — lépj az ajtóra!" }; }));
 const KALANDOR = MAPS.kalandorszoba.npcs[0];
 const atKalandor = uid => { const w = at(uid, "kalandorszoba"); if (Math.abs(w.x - KALANDOR.x) + Math.abs(w.y - KALANDOR.y) > 2) throw err(400, "Menj közelebb a kalandorhoz."); };

@@ -1,5 +1,5 @@
-import { buildDepth } from "./dungeon-gen.js?v=20261208r";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208r";
+import { buildDepth } from "./dungeon-gen.js?v=20261208s";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261208s";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -90,6 +90,8 @@ const NPCS = [
   { id: "padli", name: "Padli", x: 24, y: 21, dir: "down", sprite: "Padli", color: "#7c3aed", talk: "padli" },
   { id: "arus", name: "Piaci árus", x: 58, y: 22, dir: "down", sprite: "Villager4", color: "#16a34a", talk: "arus" },
   { id: "ingatlanos", name: "Irén, az ingatlanos", x: 61, y: 12, dir: "down", sprite: "Noble", color: "#0369a1", talk: "ingatlanos" },
+  // 12-06: a Gyakorlótér mestere (az elkerített kert bejáratánál)
+  { id: "gyakorlomester", name: "Gábor, a gyakorlómester", x: 27, y: 26, dir: "down", sprite: "Master", color: "#ca8a04", talk: "gyakorlomester" },
   // 12-06: őrök a Mélykazamata bejáratánál — megállítják, aki fegyver, páncél vagy társ nélkül menne le
   { id: "orbalint", name: "Bálint, a kazamata őre", x: 42, y: 6, dir: "right", sprite: "Knight", color: "#b91c1c", talk: "kazamataor" },
   { id: "orvazul", name: "Vazul, a kazamata őre", x: 44, y: 6, dir: "left", sprite: "Knight", color: "#b91c1c", talk: "kazamataor" },
@@ -306,6 +308,12 @@ Object.assign(MAPS, DEPTH.maps);
 ROOM_SPAWN.melyseg1 = { x: DEPTH.maps.melyseg1.spawn[0], y: DEPTH.maps.melyseg1.spawn[1] };
 export const MOBS = {
   ...DEPTH.mobs,
+  // 12-06: Gyakorlótér a főtértől délre (az elkerített kertben) — nem támadnak maguktól (passive), a vereség nem büntet (practice)
+  town: [
+    { id: "arena1", kind: "gyakorlo1", x: 27, y: 29, pack: ["gyakorlo1"], passive: true, practice: true, respawn: 4 },
+    { id: "arena2", kind: "gyakorlo2", x: 30, y: 29, pack: ["gyakorlo2", "gyakorlo1"], passive: true, practice: true, respawn: 4 },
+    { id: "arena3", kind: "gyakorlo3", x: 29, y: 31, pack: ["gyakorlo3", "gyakorlo2"], passive: true, practice: true, respawn: 4 },
+  ],
 };
 
 /* ── Tanya (12-05): Gyuri gazda birtoka a keleti kapun túl — szabad ég alatt, a város grafikájával ──

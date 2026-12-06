@@ -30,7 +30,8 @@ const BOSSES = { 1: ["gombakiraly", "gomba", "slime"], 2: ["oriasslime", "slime"
    Mérve (szimuláció): az ajánlott szintű, a szintjéhez illő felszerelésű egyedüli harcos/vadász ~10–15 szörnyenként szorul italra. */
 export const FLOOR_REC = { 2: 9, 3: 13, 4: 16, 5: 19, 6: 22, 7: 25, 8: 28 };
 const FLOOR_F = { 2: [1.4, 1.4, 1.5], 3: [2.2, 1.1, 2.0], 4: [2.8, 1.55, 2.5], 5: [3.0, 1.7, 3.0], 6: [3.4, 2.1, 3.6], 7: [3.6, 2.6, 4.2], 8: [3.6, 3.0, 5.0] };
-export const floorPower = n => n <= 1 ? { rec: 0, hpF: 1, atkF: 1, rewardF: 1 } : { rec: FLOOR_REC[n] || 10, hpF: FLOOR_F[n][0], atkF: FLOOR_F[n][1], rewardF: FLOOR_F[n][2] };
+export const floorPower = n => n <= 1 ? { rec: 0, hpF: 0.7, atkF: 0.85, rewardF: 1 } :   // 12-06: az 1. szint szelídebb (egy 1. szintű mágus 3 slime ellen sorra kikapott)
+   { rec: FLOOR_REC[n] || 10, hpF: FLOOR_F[n][0], atkF: FLOOR_F[n][1], rewardF: FLOOR_F[n][2] };
 export const NODES = {
   o: { name: "Vasérc-ér",    item: "vaserc", skill: "smith" },
   r: { name: "Rézérc-ér",    item: "rezerc", skill: "smith" },
@@ -120,7 +121,7 @@ export function genFloor(n) {
   const occupied = new Set([`${up}`, `${down}`]);
   const free = (x, y) => (grid[y]?.[x] === "." || grid[y]?.[x] === ",") && !occupied.has(`${x},${y}`);
   const mobs = [], pool = POOLS[n], scale = 1 + 0.22 * (n - 1), fp = floorPower(n);
-  const pw = n <= 1 ? {} : { rec: fp.rec, hpF: fp.hpF, atkF: fp.atkF, rewardF: fp.rewardF };
+  const pw = n <= 1 ? { hpF: fp.hpF, atkF: fp.atkF } : { rec: fp.rec, hpF: fp.hpF, atkF: fp.atkF, rewardF: fp.rewardF };
   // folyosó-őrök: minden legalább 5 hosszú folyosó közepén áll egy csapat — elállja az utat
   for (const cells of corridors) {
     if (cells.length < 5) continue;

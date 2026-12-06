@@ -124,6 +124,10 @@ export const HUNT_MAP = "melyseg1";
 
 /* Ellenségek. sheet: 64×64-es lap (16×16 kockák, mint a figuráké) vagy boss: idle csík (frames × size) */
 export const ENEMIES = {
+  // 12-06: a Gyakorlótér árnyai — a gyakorlómester idézi meg őket; a vereség nem büntet, a tapasztalat 5. szintig teljes
+  gyakorlo1:{ name: "Gyakorlóárny I.",   sheet: "kisertet.png", tint: "hue-rotate(80deg) saturate(.6) brightness(1.3)", el: "fizikai", lvl: 1, hp: 22, atk: 4, mag: 3, def: 1, spd: 3, xp: 6,  gold: 0, practice: true },
+  gyakorlo2:{ name: "Gyakorlóárny II.",  sheet: "kisertet.png", tint: "hue-rotate(180deg) saturate(1.4)", el: "fizikai", lvl: 3, hp: 34, atk: 6, mag: 4, def: 3, spd: 5, xp: 12, gold: 0, practice: true },
+  gyakorlo3:{ name: "Gyakorlóárny III.", sheet: "kisertet.png", tint: "hue-rotate(-40deg) saturate(1.8)", el: "fizikai", lvl: 5, hp: 50, atk: 9, mag: 6, def: 5, spd: 6, xp: 20, gold: 0, practice: true },
   slime:    { name: "Slime",          sheet: "slime.png",    el: "viz",    lvl: 1, hp: 26,  atk: 6,  mag: 4,  def: 2,  spd: 4,  xp: 8,   gold: 4,  drops: { kamilla: 0.3 } },
   gomba:    { name: "Mérges gomba",   sheet: "gomba.png",    el: "fold",   lvl: 1, hp: 30,  atk: 7,  mag: 5,  def: 3,  spd: 3,  xp: 9,   gold: 5,  drops: { gomba: 0.5 }, status: { id: "mergezett", turns: 2, chance: 0.25 } },
   denever:  { name: "Denevér",        sheet: "denever.png",  el: "szel",   lvl: 2, hp: 24,  atk: 9,  mag: 3,  def: 2,  spd: 10, xp: 10,  gold: 5,  drops: {} },

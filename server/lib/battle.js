@@ -5,7 +5,7 @@
    cselekszik mindenki. A böngésző a „g:b_state”-ből (események listája) animál. Győzelem: tapasztalat, pénz, zsákmány. */
 import crypto from "crypto";
 import { pool } from "../db.js";
-import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap, partyMembers } from "./game-town.js";
+import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap, partyMembers, teleport } from "./game-town.js";
 import { MOBS, FENEVAD, MAPS } from "../../public/js/game/town-map.js";
 import { ITEMS, hasQ, DUNGEON_DROPS, gatherQ } from "../../public/js/game/craft-data.js";
 import { addWear } from "./game-gear.js";
@@ -65,7 +65,7 @@ roomHooks.onMove = async p => {
   }
   if (p.inBattle || (p.calmUntil || 0) > now) return;
   for (const m of list) {
-    if (!near(p, m)) continue;
+    if (m.passive || !near(p, m)) continue;   // 12-06: a gyakorlóárnyak nem támadnak maguktól
     const st = mobState.get(m.id);
     if (st?.deadUntil > now) continue;
     if (st?.battle) {
@@ -120,7 +120,7 @@ async function loadMercs(owner) {
 }
 /* 12-05: a harc túl egyoldalú volt (7. szinten minden egy ütés) → a sima szörnyek 2,5×, a főellenségek 1,6× életerőt kapnak, és 20%-kal nagyobbat ütnek */
 /* a kalandor vadászatainak szörnyei (hunt) mini-főellenségek: 3× életerő, 35%-kal nagyobb ütés (12-05: a Mocsárkirály gyengébb volt egy denevérnél) */
-const HP_MULT = e => e.hunt ? 3 : e.quest ? 1 : e.boss || e.bigSprite ? 1.6 : 2.5, HIT_MULT = e => e.hunt ? 1.35 : e.quest ? 1 : 1.2;
+const HP_MULT = e => e.practice ? 1 : e.hunt ? 3 : e.quest ? 1 : e.boss || e.bigSprite ? 1.6 : 2.5, HIT_MULT = e => e.practice ? 1 : e.hunt ? 1.35 : e.quest ? 1 : 1.2;
 function makeEnemy(kind, i, scale = 1, hpF = 1, atkF = 1) {
   const e = ENEMIES[kind], sc = v => Math.round(v * scale);   // a mélyebb szinteken erősebbek; 12-06: + a szint ereje (hpF, atkF)
   const hp = Math.round(sc(e.hp) * HP_MULT(e) * hpF);
@@ -768,6 +768,8 @@ async function finish(b, result, events) {
     const winners = members.filter(f => !f.fled && !f.comp);
     const each = { xp: Math.round(xp / Math.sqrt(winners.length)), gold: Math.ceil(gold / winners.length) };
     for (const f of winners) rewards[f.uid] = { xp: each.xp, gold: each.gold, items: [] };
+    // 12-06: Gyakorlótér — pénz és zsákmány nincs, a tapasztalat 5. szintig teljes, utána szintenként −30% (legalább 10%)
+    if (mob.practice) for (const f of winners) Object.assign(rewards[f.uid], { gold: 0, xp: Math.max(1, Math.round(each.xp * (f.lvl <= 5 ? 1 : Math.max(0.1, 1 - 0.3 * (f.lvl - 5))))) });
     const lk = winners.filter(w => w.luck);   // Szerencsefőzet: dupla esély, és a szerencsésé lesz
     for (const e of b.enemies) for (const [it, ch] of Object.entries(ENEMIES[e.kind].drops || {})) if (Math.random() < (lk.length ? Math.min(0.95, ch * 2) : ch)) rewards[pick(lk.length ? lk : winners).uid].items.push(it);
     // a Mélykazamata mélyén (4. szinttől) Erősítőkő is akadhat
@@ -808,11 +810,11 @@ async function finish(b, result, events) {
   for (const f of members.filter(x => !x.comp)) {
     const r = rewards[f.uid];
     let hp = f.hp, coinsLost = 0;
-    if (result === "lose" && !f.fled) { hp = Math.round(f.maxhp * 0.25); }
+    if (result === "lose" && !f.fled) { hp = mob.practice ? f.maxhp : Math.round(f.maxhp * 0.25); }   // a gyakorlóharcból teljes életerővel állsz fel
     const c = await pool.connect();
     try {
       await c.query("BEGIN");
-      if (result === "lose" && !f.fled) {
+      if (result === "lose" && !f.fled && !mob.practice) {
         const { rows: [pl] } = await c.query(`SELECT coins FROM game_players WHERE user_id = $1 FOR UPDATE`, [f.uid]);
         coinsLost = Math.min(50, Math.floor((pl?.coins || 0) * 0.1));
       }
@@ -821,7 +823,7 @@ async function finish(b, result, events) {
       for (const it of r?.items || []) await c.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1, $2, $3, 1)
         ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid, it, hasQ(it) ? (r.q?.[it] || 1) : 0]);
       // a használt fegyver és pajzs kopik (harconként 1); ha eltörik, szólunk
-      for (const g of f.worn || [f.weapon, f.armor]) {
+      for (const g of mob.practice ? [] : f.worn || [f.weapon, f.armor]) {   // gyakorláskor nem kopik
         if (!g) continue;
         const w = await addWear(c, f.uid, g.item, g.q, 1);
         if (w?.broke) gearMsgs.push([f.uid, `💥 Eltört a(z) ${ITEMS[g.item].name.toLowerCase()}! A Kovácsnál csináltathatsz újat.`]);
@@ -833,7 +835,11 @@ async function finish(b, result, events) {
     if (lvlUp) await pool.query(`UPDATE game_players SET hp = NULL, mp = NULL WHERE user_id = $1`, [f.uid]);   // szintlépéskor teljes gyógyulás
     if (r) r.levelUp = lvlUp ? combatLevel(f.xpNow + r.xp) : null;
     if (coinsLost) rewards[f.uid] = { lost: coinsLost };
-    const p = playerObj(f.uid); if (p) { p.inBattle = null; p.calmUntil = Date.now() + 4000; }   // harc után pár mp, hogy ne kapja el rögtön a következő
+    const p = playerObj(f.uid); if (p) { p.inBattle = null; p.calmUntil = Date.now() + 4000; }
+    // 12-06: aki a kazamatában elesett, azt az őrök kihozzák a bejárathoz (ne ragadjon 25% életerővel a szörnyek között)
+    if (p && result === "lose" && !f.fled && /^melyseg\d+$/.test(b.map)) setTimeout(() => {
+      teleport(f.uid, "town", 43, 7, "down").then(ok => ok && sendToUser(f.uid, { t: "g:toast", text: "🛡️ Elestél — a kazamata őrei kihoztak a bejárathoz. Pihenj (ágy, Fogadó), igyál gyógyitalt, vagy gyakorolj a Gyakorlótéren!" })).catch(() => {});
+    }, 4500);   // harc után pár mp, hogy ne kapja el rögtön a következő
   }
   if (result === "win") for (const f of members.filter(x => !x.fled && !x.comp)) {
     const kills = {}; for (const e of b.enemies) kills[e.kind] = (kills[e.kind] || 0) + 1;

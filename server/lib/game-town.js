@@ -56,7 +56,7 @@ export function attachGame(ws, getUser) {
       p.savedKey = `${p.map}|${p.x}|${p.y}`;
       if (players.has(ws)) return;
       players.set(ws, p);
-      send(ws, { t: "g:welcome", map: p.map, you: pub(p), players: inMap(p.map, p), online: players.size, ...(p.map !== "town" ? roomHooks.roomInfo?.(p.map) || {} : {}) });
+      send(ws, { t: "g:welcome", map: p.map, you: pub(p), players: inMap(p.map, p), online: players.size, ...(roomHooks.roomInfo?.(p.map) || {}) });
       toMap(p.map, { t: "g:join", p: pub(p) }, ws);
       ws.once("close", () => leave(ws));
       return;
