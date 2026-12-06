@@ -10,6 +10,7 @@ import { MOBS, FENEVAD, MAPS } from "../../public/js/game/town-map.js";
 import { ITEMS, hasQ, DUNGEON_DROPS, gatherQ } from "../../public/js/game/craft-data.js";
 import { addWear } from "./game-gear.js";
 import { fullStats, vitalsOf, pruneEquip } from "./game-stats.js";
+import { bump as bumpGoal } from "./game-goals.js";
 import { critCap } from "../../public/js/game/combat-data.js";
 import { ELEMENTS, elemMult, RACE_ELEMENT, statsFor, SKILLS, skillsFor, WEAPONS, ARMOR, qualityMult, BATTLE_ITEMS, ENEMIES, ELEMENT_FX, combatLevel, applyAlloc, rankMult, recommendedLevel, MERCS, SPECIAL, HUNTS, HUNT_MAP, healOf, manaOf } from "../../public/js/game/combat-data.js";
 
@@ -832,6 +833,13 @@ async function finish(b, result, events) {
       for (const it of r?.items || []) await c.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1, $2, $3, 1)
         ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + 1`, [f.uid, it, hasQ(it) ? dropQ(b, it, r) : 0]);
       // a használt fegyver és pajzs kopik (harconként 1); ha eltörik, szólunk
+      // 12-06: napi/heti célok (győzelem)
+      if (r && result === "win" && !f.fled) {
+        const depth = +(/^melyseg(\d+)$/.exec(b.map)?.[1] || 0), gopt = { addItem: async (db, u, it, q, n) => db.query(`INSERT INTO game_items (user_id, item, q, qty) VALUES ($1,$2,$3,$4) ON CONFLICT (user_id, item, q) DO UPDATE SET qty = game_items.qty + $4`, [u, it, q, n]), ITEMS, L: f.lvl };
+        if (mob.practice) await bumpGoal(c, f.uid, "practice", b.enemies.length, gopt).catch(() => {});
+        if (depth) await bumpGoal(c, f.uid, "kill", b.enemies.length, gopt).catch(() => {});
+        if (depth && mob.big) await bumpGoal(c, f.uid, "boss", 1, gopt).catch(() => {});
+      }
       for (const g of mob.practice ? [] : f.worn || [f.weapon, f.armor]) {   // gyakorláskor nem kopik
         if (!g) continue;
         const w = await addWear(c, f.uid, g.item, g.q, 1);

@@ -28,6 +28,7 @@ import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPr
   DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, hasQ, gatherQ, workQ, LUCKY_LVL, LUCKY_CHANCE, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCK, luckMinutes,
   sellFactor, stockCap, WORKER_DAILY, BAKERY_GOODS,
   GEAR, fitsSlot, wearLevel, COMBAT_SLOTS, LIFE_SLOTS, STATION_TOOL, xpFalloff, SNACK_MINUTES, snackOf, SNACK_TEXT, CLASS_HU, TIERS } from "../../public/js/game/craft-data.js";
+import { TUTORIAL, tutorialCheck, goalsOf, goalDef, bump as bumpGoal, rewardText } from "../lib/game-goals.js";
 import { activeBuffs, fullStats, vitalsOf, lifeBonus, energyOf, toolFx, equipOf, reservedCount, pruneEquip, validCombat } from "../lib/game-stats.js";
 
 const router = express.Router();
@@ -135,6 +136,8 @@ async function takeInputs(c, uid, r, mult = 1, minQ = 0) {
   }
   return cap;
 }
+/* 12-06: napi/heti cél haladása (a hívó tranzakciójában) */
+const goal = (c, pl, kind, n) => bumpGoal(c, pl.user_id, kind, n, { addItem, ITEMS, L: combatLevel(pl.combat_xp) }).catch(e => console.error("[célok]", e.message));
 /* eladható/kirakható darab (a felszereltet nem számolja) */
 async function freeQty(c, uid, item, q) {
   const { rows: [r] } = await c.query(`SELECT qty FROM game_items WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q]);
@@ -168,6 +171,12 @@ async function refillOrders(c, pl) {
 }
 
 async function state(c, pl) {
+  // 12-06: Első lépések — ami teljesült, azt jutalmazza, és szól
+  if ((pl.tutorial ?? 0) < TUTORIAL.length) {
+    const done = await tutorialCheck(c, pl, addItem);
+    for (const st of done) sendToUser(pl.user_id, { t: "g:note", text: `📘 Első lépések: „${st.text}” — kész! Jutalom: ${rewardText(st.reward, ITEMS)}` });
+    if (done.length) { const { rows: [fresh] } = await c.query(`SELECT * FROM game_players WHERE user_id = $1`, [pl.user_id]); Object.assign(pl, fresh, { equip: pl.equip }); }
+  }
   // Napló: minden tárgy, ami valaha a táskájába került
   await c.query(`INSERT INTO game_discover (user_id, kind, key) SELECT user_id, 'item', item FROM game_items WHERE user_id = $1 ON CONFLICT DO NOTHING`, [pl.user_id]);
   await helperTick(c, pl);   // előbb a háttérmunkák (segéd, gyártás, béres), hogy a táska már a friss állapotot mutassa
@@ -202,7 +211,13 @@ async function state(c, pl) {
   const { rows: jobs } = await c.query(`SELECT id, recipe, total, done, start_at, next_at, dest, status, note, made, earned, cost_mult, updated_at FROM game_jobs
     WHERE user_id = $1 AND (status = 'run' OR updated_at > now() - interval '24 hours') ORDER BY (status = 'run') DESC, id DESC LIMIT 12`, [pl.user_id]);
   pl.equip = await pruneEquip(c, pl.user_id, pl.equip || {});   // 12-06: felszerelés (ami eltört/elfogyott, lekerül)
+  pl.goals = (await c.query(`SELECT goals FROM game_players WHERE user_id = $1`, [pl.user_id])).rows[0]?.goals || {};   // a célok közben (ugyanebben a műveletben) haladhattak
+  const gl = await goalsOf(c, pl, combatLevel(pl.combat_xp));
+  const gv = x => { const d = goalDef(x.id); return d ? { id: x.id, progress: x.n, need: d.n, done: !!x.done, text: d.text, reward: d.reward } : null; };
+  const goals = { daily: (gl.daily || []).map(gv).filter(Boolean), weekly: gl.weekly ? gv(gl.weekly) : null, allDone: !!gl.allDone };
+  const tut = (pl.tutorial ?? 0) < TUTORIAL.length ? { i: pl.tutorial ?? 0, total: TUTORIAL.length, ...TUTORIAL[pl.tutorial ?? 0] } : null;
   return { coins: pl.coins, quests, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until, buffs: activeBuffs(pl),
+           tutorial: tut, goals,
            equip: pl.equip, lifeBonus: lifeBonus(pl), cls: pl.class || "harcos", combatLevel: combatLevel(pl.combat_xp), apprLeft: await apprLeft(c, pl),
            home, shop: shop || null, helper: helper || null, homeBought: !!pl.home_bought, energy: energyNow(pl), gear, innKeyUntil: pl.inn_key_until, vit: vitals(pl),
            farm: await farmView(c, pl), jobs,
@@ -271,6 +286,7 @@ router.post("/sell", handle((req, uid) => {
     await c.query(`UPDATE game_items SET qty = qty - $4 WHERE user_id = $1 AND item = $2 AND q = $3`, [uid, item, q, qty]);
     await c.query(`DELETE FROM game_items WHERE user_id = $1 AND qty = 0`, [uid]);
     const gain = Math.max(1, Math.round(sellPrice(item, q) * factor)) * qty;
+    await goal(c, pl, "sell", qty);
     if (STOCKED.includes(sid)) { await npcDaily(c); await stockAdd(c, sid, item, qty, q); await contrib(c, sid, uid, qty, gain); }   // 12-06: ami eladsz, az a polcukra kerül, a csillagával
     await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, gain]);
     pl.coins += gain;
@@ -434,6 +450,7 @@ router.post("/requests/fill", handle((req, uid) => {
     // 12-06: nem egyből a táskájába kerül — a kis futár viszi ki neki, amint a városban van
     for (const [q, k] of taken) await c.query(`INSERT INTO game_deliveries (user_id, item, q, qty, from_name) VALUES ($1, $2, $3, $4, $5)`, [r.user_id, r.item, q, k, req.session.user.username]);
     courierPending.add(r.user_id);
+    await goal(c, pl, "fill", 1);
     const pay = n * r.reward;
     await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, pay]); pl.coins += pay;
     const done = r.filled + n >= r.qty;
@@ -542,7 +559,7 @@ router.post("/work/finish", handle((req, uid) => {
     const item = j.item, n = workYield(j.L, score, j.toolYield || 0) * (j.mult || 1);
     let wq = lucky(pl) ? Math.min(3, workQ(score) + (Math.random() < 0.5 ? 1 : 0)) : workQ(score);
     if (lb.luck && wq < 3 && Math.random() < 0.05 * lb.luck) wq++;   // szerencse-karkötő
-    if (n > 0) await addItem(c, uid, item, wq, n);
+    if (n > 0) { await addItem(c, uid, item, wq, n); await goal(c, pl, "gather", n); }
     // kőfejtő: kis eséllyel Erősítőkő (a jó ütés növeli)
     const gem = j.gem && n > 0 && crypto.randomInt(1000) < 30 + score / 2 * 1;
     if (gem) await addItem(c, uid, "erositoko", 0, 1);
@@ -574,7 +591,7 @@ router.post("/gather", handle((req, uid) => {
                              WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, spot, GATHER_COOLDOWN_MIN]);
     if (!r.rowCount) throw err(400, "Ezt nemrég szedted le, még nem nőtt újra.");
     const n = 1 + crypto.randomInt(2), gq = gatherQ(lvl(pl, "alch") + (lucky(pl) ? LUCK.gatherLvl : 0));
-    await addItem(c, uid, item, gq, n);
+    await addItem(c, uid, item, gq, n); await goal(c, pl, "gather", n);
     return { ...(await state(c, pl)), msg: `+${n} ${ITEMS[item].name} ${"★".repeat(gq)}` };
   });
 }));
@@ -594,7 +611,7 @@ function gatherDeep(uid, w, x, y) {
     let item = def.item, n = 1 + Math.floor(L / 3) + crypto.randomInt(2);
     if (def.rare) { if (crypto.randomInt(100) < 40 + L * 3) n = 1; else { item = "csalan"; n = 1 + crypto.randomInt(2); } }   // 12-06: 25 + 2/szint volt
     const gq = gatherQ(L + (lucky(pl) ? LUCK.gatherLvl : 0) + lifeBonus(pl).luck);
-    await addItem(c, uid, item, gq, n);
+    await addItem(c, uid, item, gq, n); await goal(c, pl, "gather", n);
     const xpCol = XPCOL[def.skill];
     await c.query(`UPDATE game_players SET ${xpCol} = ${xpCol} + 1 WHERE user_id = $1`, [uid]);   // egy kis szakmai tapasztalat is
     pl[xpCol] += 1;
@@ -1082,7 +1099,7 @@ router.post("/craft/finish", handle((req, uid) => {
     const appr = { day: d.d, n: (pl.appr?.day === d.d ? pl.appr.n || 0 : 0) + 1 };
     await c.query(`UPDATE game_players SET ${col} = ${col} + $2, coins = coins + $3, appr = $4 WHERE user_id = $1`, [uid, xp, pay, appr]);
     pl[col] += xp; pl.coins += pay; pl.appr = appr;
-    if (q) { await npcDaily(c); await stockAdd(c, r.station, job.recipe, r.out, q); }
+    if (q) { await npcDaily(c); await stockAdd(c, r.station, job.recipe, r.out, q); await goal(c, pl, "appr", 1); await goal(c, pl, "craft", 1); }
     const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
     return { ...(await state(c, pl)), result: { item: job.recipe, q, qty: q ? r.out : 0, xp, avg, appr: true, pay, left: APPR_DAILY - appr.n, fall: fall < 1 ? Math.round(fall * 100) : null } };
   });
@@ -1105,7 +1122,7 @@ router.post("/craft/finish", handle((req, uid) => {
     const ema = Math.round(prev == null ? avgNow : prev * 0.7 + avgNow * 0.3);   // a segéd ügyességéhez
     await c.query(`UPDATE game_players SET ${col} = ${col} + $2, skill_avg = skill_avg || jsonb_build_object($3::text, $4::int) WHERE user_id = $1`, [uid, xp, skill, ema]);
     pl[col] += xp; pl.skill_avg = { ...(pl.skill_avg || {}), [skill]: ema };
-    if (q) await addItem(c, uid, job.recipe, q, r.out);
+    if (q) { await addItem(c, uid, job.recipe, q, r.out); await goal(c, pl, "craft", 1); }
     const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
     return { ...(await state(c, pl)), result: { item: job.recipe, q, qty: q ? r.out : 0, xp, avg, cap, capped: raw > cap && !isLucky, lucky: isLucky, fall: fall < 1 ? Math.round(fall * 100) : null,
       tool: tf ? { item: tf.item, pts: tf.pts, broke: !!wear?.broke, left: wear?.left } : null, bonus } };
@@ -1320,6 +1337,7 @@ router.post("/eat", handle((req, uid) => {
     const { rows: [u] } = await c.query(`UPDATE game_players SET fed_until = LEAST(GREATEST(COALESCE(fed_until, now()), now()) + make_interval(mins => $2), now() + interval '3 hours')
                                           WHERE user_id = $1 RETURNING fed_until`, [uid, mins]);
     pl.fed_until = u.fed_until;
+    await goal(c, pl, "eat", 1);
     const bi = BATTLE_ITEMS[item]; let extra = "";
     if (bi?.heal && !playerObj(uid)?.inBattle) {
       const v = vitals(pl), h = Math.min(v.maxhp - v.hp, healOf(item, r.q));
@@ -1862,6 +1880,7 @@ router.post("/bakery/finish", handle((req, uid) => {
   return tx(uid, async (c, pl) => {
     await c.query(`UPDATE game_players SET coins = coins + $2, cook_xp = cook_xp + $3, bakery_level = bakery_level + $4 WHERE user_id = $1`,
       [uid, reward, served, levelUp ? 1 : 0]);
+    if (served > 0) await goal(c, pl, "bake", 1);
     // 12-06: ami a polcon maradt (megsütötted, de nem vitték el), az a Pék néni boltjába kerül — onnan bárki megveheti
     let left = cap; const put = [];
     for (const id of BAKERY_GOODS) { const k = Math.min(left, Math.max(0, parseInt(req.body.shelf?.[id]) || 0)); if (!k) continue; left -= k; put.push([id, k]); }

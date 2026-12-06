@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY } from "./craft-data.js?v=20261208w";
-import { runStages } from "./minigames.js?v=20261208w";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208w";
-import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208w";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208w";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208w";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY } from "./craft-data.js?v=20261208x";
+import { runStages } from "./minigames.js?v=20261208x";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261208x";
+import { MOBS, MAPS as GMAPS } from "./town-map.js?v=20261208x";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261208x";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261208x";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -49,6 +49,8 @@ function hud() {
   if (!S) return;
   refreshProfileButton();
   $("gCoins").innerHTML = money(S.coins);
+  const tu = $("gTut");   // 12-06: Első lépések — a következő lépés mindig látszik
+  if (tu) { const t = S.tutorial; tu.hidden = !t; if (t) tu.innerHTML = `📘 <b>Első lépések ${t.i + 1}/${t.total}</b><br>${esc(t.text)}`; }
   const en = $("gEnergy"); if (en && S.energy) { en.hidden = false; en.textContent = `⚡ ${S.energy.now}/${S.energy.max}`; en.title = "Energia a tanyai munkákhoz (percenként 1 pont töltődik)"; }
 }
 export async function loadState() { try { await api("state"); } catch (e) { /* nem engedélyezett vagy nincs kapcsolat */ } }
@@ -78,6 +80,7 @@ const openMapPanel = () => mapHandler?.();
 const menuOpen = on => { $("gMenuList").hidden = !on; $("gMenuBtn").classList.toggle("on", on); };
 $("gMenuBtn").addEventListener("click", e => { e.stopPropagation(); menuOpen($("gMenuList").hidden); });
 document.addEventListener("pointerdown", e => { if (!e.target.closest?.("#gMenu")) menuOpen(false); });
+document.getElementById("gTut")?.addEventListener("click", () => openQuestLog());
 const MENU = { gBagBtn: () => openBag(), gProfBtn: () => openProfile("felszereles"), gReqBtn: () => openRequestsWall(), gQuestBtn: () => openQuestLog(), gMapBtn: openMapPanel, gPartyBtn: () => openParty(), gJournalBtn: () => openJournal() };
 for (const [id, fn] of Object.entries(MENU)) $(id).addEventListener("click", () => { menuOpen(false); fn(); });
 
@@ -1164,6 +1167,14 @@ export async function openQuestLog() {
   const FEN = { 1: "Vidd el a Rejtélyes kalandornak (Fogadó, emelet): " + Object.entries(QUEST_FENEVAD.need).map(([k, [n, q]]) => `${n} ${ITEMS[k]?.name || k}${q > 1 ? ` (legalább ${"★".repeat(q)})` : ""}`).join(", ") + ".",
                 2: "Vadászd le a Holdfény-fenevadat a keleti erdő szélén!", 3: "Megvan a fenevad! Számolj be a Rejtélyes kalandornak a Fogadó emeletén." };
   const sec = [];
+  // 12-06: Első lépések, napi és heti célok
+  await loadState();
+  const T = S?.tutorial, G = S?.goals;
+  const rwTxt = rw => [rw.coins ? moneyText(rw.coins) : "", rw.xp ? `${rw.xp} harci XP` : "", ...Object.entries(rw.items || {}).map(([k, [n, q]]) => `${n} ${esc(ITEMS[k]?.name || k)}${q > 1 ? " " + "★".repeat(q) : ""}`)].filter(Boolean).join(" · ");
+  if (T) sec.push(`<h4>📘 Első lépések (${T.i}/${T.total} kész)</h4><div class="ql-item"><b>${T.i + 1}. ${esc(T.text)}</b><small>${esc(T.hint || "")}</small>${bar(T.i, T.total)}<small class="gmuted">Jutalom: ${rwTxt(T.reward)}</small></div>`);
+  const gItem = g => `<div class="ql-item ${g.done ? "ready" : ""}"><b>${g.done ? "✅ " : ""}${esc(g.text)}</b>${bar(g.progress, g.need)}<small>${g.done ? "Kész — a jutalmat megkaptad." : `${g.progress} / ${g.need}`}</small><small class="gmuted">Jutalom: ${rwTxt(g.reward)}</small></div>`;
+  if (G?.daily?.length) sec.push(`<h4>🎯 Mai célok ${G.allDone ? "— mind kész! 🌟" : `<small class="gmuted">(ha mind a 3 kész, ráadás jár; holnap újak jönnek)</small>`}</h4>` + G.daily.map(gItem).join(""));
+  if (G?.weekly) sec.push(`<h4>📅 Heti cél <small class="gmuted">(hétfőn új jön)</small></h4>` + gItem(G.weekly));
   if (r.specials.length) sec.push(`<h4>👑 Céhmesteri megbízások</h4>` + r.specials.map(s => `<div class="ql-item ${s.stage === 2 ? "ready" : ""}">
       <b>${esc(s.name)}</b><small>${s.stage === 2 ? "✅ A főellenség legyőzve — vedd át a jutalmat a Céhmesternél (Céhház, emelet)!"
         : `Győzd le: ${esc(ENEMIES[s.boss]?.name || s.boss)} · Mélykazamata ${s.floor}. szint (a térképen 👑)`}</small>${s.stage === 1 ? `<button type="button" class="ghost" data-huntmap="melyseg${s.floor}">🗺️ Mutasd a térképen</button>` : ""}
@@ -1551,7 +1562,7 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261208w").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261208w").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261208x").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261208x").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
