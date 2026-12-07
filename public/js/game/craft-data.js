@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210j";
-export * from "./gear-data.js?v=20261210j";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210k";
+export * from "./gear-data.js?v=20261210k";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -266,6 +266,7 @@ Object.assign(ITEMS, {
   farkashus:   { name: "Farkashús",         icon: "meat.png", filter: "saturate(.7) brightness(.85)", value: 7 },
   gyikhus:     { name: "Barlangi gyíkhús",  icon: "meat.png", filter: "hue-rotate(95deg) saturate(1.4)", value: 10 },
   denevercomb: { name: "Denevércomb",       icon: "meat.png", filter: "hue-rotate(250deg) saturate(.8) brightness(.8)", value: 9 },
+  vadvirag:    { name: "Vadvirág",          icon: "clover.png", filter: "hue-rotate(250deg) saturate(2.2) brightness(1.1)", value: 2, desc: "Színes vadvirágcsokor a vadon rétjeiről. A Bájitalos és a Szabó (festéknek) is szívesen látja majd." },
   farkaspecsenye: { name: "Farkaspecsenye",  icon: "pan.png", filter: "sepia(.5) saturate(1.4) hue-rotate(-20deg)", value: 40, food: 45 },
   barlangi_porkolt: { name: "Barlangi pörkölt", icon: "bowl.png", filter: "hue-rotate(60deg) saturate(1.6)", value: 60, food: 60, buff: { kind: "combat", pct: 6 } },
 });
@@ -275,17 +276,17 @@ Object.assign(RECIPES, {
 });
 /* a Nyugati vadon gyűjtőhelyei (a térképen elszórva, játékosonként külön visszanövési idővel, mini-játékkal; energia nem kell — oda kell sétálni) */
 export const WILD_NODES = {
-  vas:     { name: "Vasér",          item: "vaserc", stage: "mine", tool: "csakany", need: true, skill: "smith", cd: 60, n: 6, gem: true },
-  rez:     { name: "Rézér",          item: "rezerc", stage: "mine", tool: "csakany", need: true, skill: "smith", cd: 60, n: 6, gem: true },
-  szen:    { name: "Szénér",         item: "szen",   stage: "mine", tool: "csakany", need: true, skill: "smith", cd: 60, n: 5 },
-  fa:      { name: "Kivágható fa",   item: "fa",     stage: "chopwood", tool: "balta", skill: "wood", cd: 30, n: 26 },
-  nedv:    { name: "Nedvdús juhar",  item: "fanedv", stage: "draw", tool: "kes", skill: "wood", cd: 40, n: 12 },
-  kamilla: { name: "Vadkamilla",     item: "kamilla", stage: "pick", tool: "kosar", skill: "alch", cd: 30, n: 9 },
-  csipke:  { name: "Csipkebokor",    item: "csipkebogyo", stage: "pick", tool: "kosar", skill: "alch", cd: 30, n: 8 },
-  levendula: { name: "Vadlevendula", item: "levendula", stage: "reap", tool: "sarlo", skill: "alch", cd: 35, n: 6 },
-  csalan:  { name: "Csalános",       item: "csalan", stage: "reap", tool: "sarlo", skill: "alch", cd: 30, n: 6 },
-  gomba:   { name: "Erdei gomba",    item: "gomba",  stage: "pick", tool: "kes", skill: "cook", cd: 35, n: 9 },
-  farkas:  { name: "Farkasfalka nyoma", item: "farkashus", stages: ["sneak", "strike"], skill: "farm", cd: 45, n: 10, bonus: { bor: 0.7 } },
+  vas:     { name: "Vasér",          item: "vaserc", stage: "mine", tool: "csakany", need: true, skill: "smith", cd: 60, n: 10, gem: true },
+  rez:     { name: "Rézér",          item: "rezerc", stage: "mine", tool: "csakany", need: true, skill: "smith", cd: 60, n: 10, gem: true },
+  szen:    { name: "Szénér",         item: "szen",   stage: "mine", tool: "csakany", need: true, skill: "smith", cd: 60, n: 9 },
+  fa:      { name: "Kivágható fa",   item: "fa",     stage: "chopwood", tool: "balta", skill: "wood", cd: 30, n: 60 },
+  nedv:    { name: "Nedvdús juhar",  item: "fanedv", stage: "draw", tool: "kes", skill: "wood", cd: 40, n: 26 },
+  kamilla: { name: "Vadkamilla",     item: "kamilla", stage: "pick", tool: "kosar", skill: "alch", cd: 30, n: 24 },
+  csipke:  { name: "Csipkebokor",    item: "csipkebogyo", stage: "pick", tool: "kosar", skill: "alch", cd: 30, n: 20 },
+  levendula: { name: "Vadlevendula", item: "levendula", stage: "reap", tool: "sarlo", skill: "alch", cd: 35, n: 16 },
+  csalan:  { name: "Csalános",       item: "csalan", stage: "reap", tool: "sarlo", skill: "alch", cd: 30, n: 16 },
+  gomba:   { name: "Erdei gomba",    item: "gomba",  stage: "pick", tool: "kes", skill: "cook", cd: 35, n: 26 },
+  farkas:  { name: "Farkasfalka nyoma", item: "farkashus", stages: ["sneak", "strike"], skill: "farm", cd: 45, n: 7, pack: [3, 4], bonus: { bor: 0.7 } }   // n falka, falkánként 3–4 farkas,
 };
 Object.assign(RECIPES.vadasztal.in, { kigyohus: 2 });
 Object.assign(RECIPES.hoslakoma.in, { langmag: 2, deneverszarny: 2 });
@@ -682,7 +683,7 @@ for (const id of Object.keys(GEAR_ITEMS)) {
 }
 
 for (const id of Object.keys(DUNGEON_DROPS)) GATHERED.add(id);   // 12-06 (c)
-for (const id of ["fanedv", "farkashus", "gyikhus", "denevercomb"]) GATHERED.add(id);   // 12-07: a vadon és a barlang alapanyagai csillagosak   // 12-06 (c): a kazamatai zsákmány csillagos, a boltok nem hozzák be
+for (const id of ["fanedv", "farkashus", "gyikhus", "denevercomb", "vadvirag"]) GATHERED.add(id);   // 12-07: a vadon és a barlang alapanyagai csillagosak   // 12-06 (c): a kazamatai zsákmány csillagos, a boltok nem hozzák be
 
 /* ══ 12-07: receptek ══
    Csak az ismert receptekből lehet készíteni (a készítésnél csak ezek látszanak). Az 1. szintű receptek alapból ismertek.

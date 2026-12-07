@@ -1,7 +1,7 @@
 /* 12-06: a festett portrék verziója — új portré feltöltésekor emeld, különben a böngésző még órákig a korábbi 404-et mutatja */
 export const PORTRAIT_V = 3;
-import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210j";
-import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210j";
+import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210k";
+import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210k";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -456,7 +456,14 @@ export const WILD_NODE_LIST = [];
   // szegély: sűrű erdő (a kijáratoknál nyitva)
   for (let x = 0; x < VW; x++) for (const y of [0, 1, VH - 2, VH - 1]) if (!road.has(`${x},${y}`)) st(x, y, "t");
   for (let y = 0; y < VH; y++) for (const x of [0, 1, VW - 2, VW - 1]) if (!road.has(`${x},${y}`)) st(x, y, "t");
-  for (let i = 0; i < 420; i++) { const x = ri(2, VW - 3), y = ri(2, VH - 3); if (g[y][x] === "g") st(x, y, "f"); }
+  // 12-07 (b): sűrűbb táj — virágos rétfoltok (szedhető vadvirág), bokrok az erdőszéleken, kőzetek
+  for (let i = 0; i < 90; i++) { const cx = ri(3, VW - 4), cy = ri(3, VH - 4), R = ri(2, 5);
+    for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= R * R && g[y]?.[x] === "g" && !road.has(`${x},${y}`) && rn() < 0.45) st(x, y, "f"); }
+  for (let i = 0; i < 700; i++) { const x = ri(2, VW - 3), y = ri(2, VH - 3); if (g[y][x] === "g" && !road.has(`${x},${y}`)) st(x, y, "f"); }
+  for (let i = 0, t = 0; i < 520 && t < 20000; t++) { const x = ri(3, VW - 4), y = ri(3, VH - 4);
+    if (g[y][x] !== "g" || keep.has(`${x},${y}`)) continue;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy][x + dx] === "t")) { st(x, y, "n"); i++; } }
+  for (let i = 0, t = 0; i < 140 && t < 8000; t++) { const x = ri(3, VW - 4), y = ri(3, VH - 4); if (g[y][x] === "g" && !keep.has(`${x},${y}`)) { st(x, y, "x"); i++; } }
   // lezárt kijáratok: nyugaton a Kikötő, északon a Fürdőház (tábla + kőakadály)
   const westY = ry(0);
   for (const y of [westY, westY + 1]) { st(0, y, "x"); }
@@ -473,14 +480,28 @@ export const WILD_NODE_LIST = [];
   const nearTree = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].some(([dx, dy]) => g[y + dy]?.[x + dx] === "t");
   let nid = 0;
   for (const [type, def] of Object.entries(WILD_NODES)) {
+    if (def.pack) {   // 12-07 (b): farkasfalkák — 3–4 farkas egymás közelében
+      for (let k = 0, t = 0; k < def.n && t < 20000; t++) {
+        const x = ri(6, VW - 7), y = ri(6, VH - 7);
+        if (!reach.has(`${x},${y}`) || keep.has(`${x},${y}`)) continue;
+        if ([...used].some(u => { const [ux, uy] = u.split(",").map(Number); return Math.abs(ux - x) + Math.abs(uy - y) < 12 && WILD_NODE_LIST.find(q => q.x === ux && q.y === uy)?.type === "farkas"; })) continue;
+        const size = ri(def.pack[0], def.pack[1]), pack = [];
+        for (let tt = 0; tt < 60 && pack.length < size; tt++) { const px = x + ri(-2, 2), py = y + ri(-2, 2), key = `${px},${py}`;
+          if (reach.has(key) && !road.has(key) && !used.has(key) && "gf".includes(g[py][px]) && !pack.some(([a, b]) => a === px && b === py)) pack.push([px, py]); }
+        if (pack.length < def.pack[0]) continue;
+        for (const [px, py] of pack) { used.add(`${px},${py}`); WILD_NODE_LIST.push({ id: `w${nid++}`, type, x: px, y: py }); }
+        k++;
+      }
+      continue;
+    }
     const want = def.n;
-    for (let k = 0, t = 0; k < want && t < 20000; t++) {
+    for (let k = 0, t = 0; k < want && t < 40000; t++) {
       const x = ri(3, VW - 4), y = ri(3, VH - 4), key = `${x},${y}`;
       if (!reach.has(key) || road.has(key) || used.has(key) || !"gf".includes(g[y][x])) continue;
       if ((type === "fa" || type === "nedv" || type === "gomba") && !nearTree(x, y)) continue;      // az erdőszélen
       if ((type === "vas" || type === "rez" || type === "szen") && rn() < 0.6) continue;            // érc: ritkán
       if ((type === "levendula" || type === "csalan") && !nearWater(x, y) && rn() < 0.7) continue;  // inkább vízparton
-      if ([...used].some(u => { const [ux, uy] = u.split(",").map(Number); return Math.abs(ux - x) + Math.abs(uy - y) < 6; })) continue;   // szétszórva
+      if ([...used].some(u => { const [ux, uy] = u.split(",").map(Number); return Math.abs(ux - x) + Math.abs(uy - y) < 3; })) continue;   // szétszórva (12-07 (b): sűrűbben)
       used.add(key); WILD_NODE_LIST.push({ id: `w${nid++}`, type, x, y }); k++;
       if (type === "vas" || type === "rez" || type === "szen") for (const [dx, dy] of [[1, -1], [-1, 1]]) if (g[y + dy]?.[x + dx] === "g" && !road.has(`${x + dx},${y + dy}`) && rn() < 0.6) st(x + dx, y + dy, "x");
     }
@@ -497,6 +518,7 @@ export const WILD_NODE_LIST = [];
     spawn: [VW - 3, WILD_ENTRY.y],
     blocked: (x, y) => x < 0 || y < 0 || x >= VW || y >= VH || WB.has(g[y][x]),
     wildNode: (x, y) => NODE_AT.get(`${x},${y}`) || null,
+    flower: (x, y) => g[y]?.[x] === "f",   // 12-07 (b): a vadvirágos mezőkből szedni lehet
     portal: (x, y) => {
       if (x === VW - 1 && (y === WILD_ENTRY.y || y === WILD_ENTRY.y + 1)) return { map: "town", x: 1, y: 17, dir: "right" };
       if (x === caveX + 1 && y === caveY + 3) return { map: "barlang", x: 3, y: CAVE.map.spawn[1], dir: "right" };

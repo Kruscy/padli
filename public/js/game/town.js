@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210j";
-import { DIALOGS } from "./dialogs.js?v=20261210j";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210j";
-import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210j";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210j";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210j";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210j";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210j";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210k";
+import { DIALOGS } from "./dialogs.js?v=20261210k";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210k";
+import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210k";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210k";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210k";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210k";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210k";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -611,8 +611,8 @@ cv.addEventListener("pointerdown", e => {
     if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 1) { me.dir = dirTo(tx, ty); gather(tx, ty); path = []; return; }
     path = findPath(tx, ty); gatherAfter = [tx, ty]; talkAfter = null; portalAfter = null; return;
   }
-  const gc = curId === "town" && cur.grid[ty]?.[tx];
-  if (gc === "f" || gc === "n") {
+  const gc = (curId === "town" || curId === "vadon") && cur.grid[ty]?.[tx];   // 12-07 (b): a vadon vadvirágai is szedhetők
+  if (gc === "f" || (gc === "n" && curId === "town")) {
     gatherAfter = [tx, ty]; talkAfter = null; portalAfter = null;
     if (Math.abs(tx - me.x) + Math.abs(ty - me.y) <= 1) { gatherAfter = null; me.dir = tx === me.x && ty === me.y ? me.dir : dirTo(tx, ty); gather(tx, ty); path = []; return; }
     path = gc === "f" ? findPath(tx, ty) : findPath(tx, ty);

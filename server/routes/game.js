@@ -716,6 +716,20 @@ router.post("/gather", handle((req, uid) => {
   const x = parseInt(req.body.x), y = parseInt(req.body.y);
   const w0 = at(uid);
   if (w0.map.startsWith("melyseg") || w0.map === "barlang") return gatherDeep(uid, w0, x, y);   // 12-07: a vadon barlangja is
+  if (w0.map === "vadon") {   // 12-07 (b): vadvirág a vadon rétjein — azonnal szedhető, mezőnként 20 percenként (játékosonként)
+    if (!MAPS.vadon.flower(x, y)) throw err(400, "Itt nincs mit szedni.");
+    if (Math.abs(w0.x - x) + Math.abs(w0.y - y) > 1) throw err(400, "Menj közelebb.");
+    return tx(uid, async (c, pl) => {
+      const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now()) ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
+                               WHERE game_gather.at < now() - interval '20 minutes' RETURNING spot`, [uid, `vadon:f:${x},${y}`]);
+      if (!r.rowCount) throw err(400, "Ezt a virágot nemrég szedted le — nézz körül, van még bőven!");
+      const roll = crypto.randomInt(100), item = roll < 55 ? "vadvirag" : roll < 78 ? "kamilla" : roll < 90 ? "levendula" : "csalan";
+      const n = item === "vadvirag" ? 1 + crypto.randomInt(2) : 1, gq = gatherQ(lvl(pl, "alch") + (lucky(pl) ? LUCK.gatherLvl : 0));
+      await addItem(c, uid, item, gq, n); await goal(c, pl, "gather", n);
+      await c.query(`UPDATE game_players SET alch_xp = alch_xp + 1 WHERE user_id = $1`, [uid]); pl.alch_xp += 1;
+      return { ...(await state(c, pl)), msg: `+${n} ${ITEMS[item].name} ${"★".repeat(gq)}` };
+    });
+  }
   const w = at(uid, "town");
   if (Math.abs(w.x - x) + Math.abs(w.y - y) > 1) throw err(400, "Menj közelebb.");
   const item = GATHER[MAPS.town.grid[y]?.[x]];
