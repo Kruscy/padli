@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210r";
-import { DIALOGS } from "./dialogs.js?v=20261210r";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210r";
-import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210r";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210r";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210r";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210r";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210r";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210s";
+import { DIALOGS } from "./dialogs.js?v=20261210s";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210s";
+import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210s";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210s";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210s";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210s";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210s";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -117,7 +117,7 @@ function buildTown(g, OBJECTS, map) {
     else if (c === "n") add("TilesetNature", [16, 160, 16, 16], X, Y, y);
     else if (c === "S") add("TilesetNature", (x + y) % 2 ? [0, 128, 32, 32] : [32, 128, 32, 32], X, Y - 16, y);   // 12-07: csonk — 2×2 mező, mind a négy foglalt (a többit „Z” jelöli)
     else if (c === "L") { if (!("i:tiles/FallenLog.v2.png" in IMG)) { IMG["i:tiles/FallenLog.v2.png"] = null; loadImg("i:tiles/FallenLog.v2.png", `${A}tiles/FallenLog.v2.png`); }
-      add("i:tiles/FallenLog.v2.png", [(x * 3 + y) % 2 ? 0 : 32, 0, 32, 16], X - 8, Y, y); }   // 12-07: kidőlt (fekvő) farönk
+      add("i:tiles/FallenLog.v2.png", [(x * 3 + y) % 2 ? 0 : 32, 0, 32, 16], X, Y, y); }   // 12-07: kidőlt (fekvő) farönk — pontosan 2 mező (x és x+1), mindkettő foglalt
     else if (c === "x") add("TilesetNature", [240, 160, 32, 32], X - 8, Y - 16, y);
     else if (c === "s") add("TilesetElement", [96, 48, 16, 32], X, Y - 16, y);
     else if (c === "b") add("TilesetElement", [0, 0, 16, 16], X, Y, y);
