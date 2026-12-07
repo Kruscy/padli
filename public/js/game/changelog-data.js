@@ -1,6 +1,15 @@
 /* ── PadliQuest frissítések (12-06): a wiki „📰 Frissítések” füle ebből dolgozik ──
    Új verziónál a lista ELEJÉRE kerül az új bejegyzés. new = újdonságok, fix = javítások, balance = egyensúly/hangolás. */
 export const CHANGELOG = [
+  { v: "0.11", date: "2026-12-07", title: "Receptek és szakmavizsgák",
+    new: [
+      "Csak az ismert receptekből lehet készíteni — a készítésnél csak ezek látszanak. Az 1. szintűeket mindenki ismeri, a meglévő kalandozók minden receptet megtartottak, amelynek a szintjét már elérték.",
+      "Recept-lapok: az egyszerűeket (5. szintig) a műhely boltja árulja (a konyhaiakat és a tanyaiakat a Piac); a táskában „📜 Megtanulom”. A fölöslegeset eladhatod a boltosnak, vagy kérést adhatsz le rá a Kérések falán.",
+      "Kincsesládák a Mélykazamatában (szintenként 3–7): pénz, hozzávalók és kis eséllyel jobb recept; ládánként 8 óránként telnek meg újra, mélyebben jobb recepttel.",
+      "A szörnyek a mélységhez illő receptek hozzávalóit dobják, és nagyon ritkán receptet is (a főellenség 4% eséllyel).",
+      "Szakmavizsga az 5., 10., 15. és 20. szinten: ott megáll a tapasztalat, amíg le nem adod a mesternek a vizsgadarabot (az adott szint legmagasabb szintű tárgyát). A párbeszédben „🎓 Szakmavizsga”, a Profil → Szakmák fülön látod, mi kell.",
+    ],
+    balance: [], fix: [] },
   { v: "0.10", date: "2026-12-06", title: "Bedolgozás mini-játékkal, saját műhelysarok",
     new: [
       "Bedolgozás a Szabónál: varróműhely-műszak — vevők a pultnál, varrógépek; ha elszakad a cérna, koppints rá, ha kész a ruha, vedd le gyorsan.",

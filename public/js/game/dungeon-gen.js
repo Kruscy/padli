@@ -47,6 +47,7 @@ export const NODES = {
   m: { name: "Mithrilér",    item: "mithrilerc", skill: "smith" },
   z: { name: "Zöld kristály", item: "smaragd", skill: "jewel", rare: true },
   y: { name: "Napkő",        item: "topaz", skill: "jewel", rare: true },
+  L: { name: "Régi láda",    chest: true },   // 12-07: kincsesláda — hozzávalók, pénz, kis eséllyel jobb recept (8 óránként tölt újra)
 };
 const NODE_POOL = n => ["o", "o", "s", "g", "g", "c", "f", ...(n >= 2 ? ["r", "v", "e", "k"] : [])   /* 12-06: ametiszt már a 2. szinttől */, ...(n >= 3 ? ["z"] : []), ...(n >= 4 ? ["r", "s", "k", "a", "e"] : []),
   ...(n >= 5 ? ["y", "a"] : []), ...(n >= 6 ? ["k", "o", "m", "m"] : [])];
@@ -174,6 +175,17 @@ export function genFloor(n) {
     if (!spot) continue;
     occupied.add(`${spot}`);
     lairs.push({ room: i, x: spot[0], y: spot[1], hops: hops.get(i) });
+  }
+  /* 12-07: kincsesládák — külön véletlenszám-sorral, hogy a szint többi része ne változzon; falhoz simulva, termekben */
+  const r2 = rng(104729 * n + 77), ri2 = (a, b) => a + Math.floor(r2() * (b - a + 1));
+  const want = 3 + Math.floor(n / 2);
+  for (let t = 0, k = 0; t < 4000 && k < want; t++) {
+    const o = rooms[ri2(2, rooms.length - 1)]; if (!o || o.kind !== "room") continue;
+    const x = ri2(o.x, o.x + o.w - 1), y = ri2(o.y, o.y + o.h - 1);
+    if (grid[y]?.[x] !== "." || occupied.has(`${x},${y}`)) continue;
+    const walls = (grid[y - 1][x] === "#") + (grid[y + 1][x] === "#") + (grid[y][x - 1] === "#") + (grid[y][x + 1] === "#");
+    if (walls !== 1) continue;
+    nodes.push({ x, y, type: "L" }); occupied.add(`${x},${y}`); k++;
   }
   return { n, w: W, h: H, grid, up, down, mobs, nodes, rooms, rests, lairs };
 }

@@ -7,7 +7,7 @@ import crypto from "crypto";
 import { pool } from "../db.js";
 import { roomHooks, sendToUser, sendToMap, playerObj, playersInMap, partyMembers, teleport } from "./game-town.js";
 import { MOBS, FENEVAD, MAPS } from "../../public/js/game/town-map.js";
-import { ITEMS, hasQ, DUNGEON_DROPS, gatherQ } from "../../public/js/game/craft-data.js";
+import { ITEMS, hasQ, DUNGEON_DROPS, gatherQ, deepRecipe, deepIngredient } from "../../public/js/game/craft-data.js";
 import { addWear } from "./game-gear.js";
 import { fullStats, vitalsOf, pruneEquip } from "./game-stats.js";
 import { bump as bumpGoal } from "./game-goals.js";
@@ -801,6 +801,11 @@ async function finish(b, result, events) {
       if (depth < d.floor || !d.from.includes(e.kind) || Math.random() >= (lk.length ? Math.min(0.95, d.ch * 1.5) : d.ch)) continue;
       const w = pick(lk.length ? lk : winners), q = gatherQ(4 * depth + (w.luck ? 5 : 0));
       rewards[w.uid].items.push(it); (rewards[w.uid].q ||= {})[it] = Math.max(rewards[w.uid].q?.[it] || 0, q);
+    }
+    // 12-07: a szörnyek a mélységhez illő receptek hozzávalóit dobják (22%), és nagyon kis eséllyel receptet (főellenség 4%, más 0,6%)
+    if (depth && winners.length && !mob.practice) {
+      if (Math.random() < 0.22) { const it = deepIngredient(depth); if (it) rewards[pick(winners).uid].items.push(it); }
+      if (Math.random() < (mob.big ? 0.04 : 0.006)) { const rc = deepRecipe(depth); if (rc) rewards[pick(winners).uid].items.push(rc); }
     }
     const soul = mob.big ? (depth >= 2 ? Math.max(1, Math.floor(depth / 2)) : 0) : b.enemies.some(e => e.hunt) || mob.hunt ? 1 : 0;   // a főellenség 15 percenként éled újra
     if (soul) for (const w of winners) for (let k = 0; k < soul; k++) rewards[w.uid].items.push("lelekkristaly");

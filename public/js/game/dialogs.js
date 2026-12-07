@@ -111,6 +111,7 @@ export const DIALOGS = {
         { label: "Mit lehet itt csinálni?", next: "munka" },
         { label: "Hogyan megy a bérföld?", next: "berfold" },
         { label: "🌾 Mutasd a munkapadot!", action: "craft:tanya" },
+        { label: "🎓 Szakmavizsga (Gazdálkodás)", action: "exam:farm" },
         { label: "Majd máskor.", next: "vissza" },
       ] },
       munka: { text: "Az udvaron mindent begyűjthetsz: a közös veteményesben krumplit, hagymát, paprikát, paradicsomot, búzát, répát; az almafáról almát, a tyúkólban tojást, a legelőn tejet, a méhkasból mézet, a kútból vizet, a gödörből homokot, az erdőszélen fát, a sövény mellett csalánt. Nem kell várnod, amíg újranő: az erőddel kell beosztanod. Minden munka energiába kerül, ami lassan visszajön, és minél jobb gazda vagy, annál több van belőle.", next: "munka1b" },
@@ -172,6 +173,7 @@ export const DIALOGS = {
       b: { text: "Hajnal óta talpon vagyok, segítenél egy kicsit?", choices: [
         { label: "🥖 Segítek a sütésben!", action: "bakery:start" },
         { label: "🛒 Vennék valamit", action: "shop:pekseg" },
+        { label: "🎓 Szakmavizsga (Főzés)", action: "exam:cook" },
         { label: "Hogyan menjen?", next: "munka" },
         { label: "Csak szétnéztem.", next: "pa" },
       ] },
@@ -220,6 +222,7 @@ export const DIALOGS = {
       b: { text: "Kovácsműhely. Itt készülnek a vödrök, a patkók, a szerszámok, meg minden, ami kemény. Na, mi lesz?", choices: [
         { label: "⚒️ Kovácsolok", action: "craft:kovacsmuhely" },
         { label: "🔥 Bedolgozom a kohónál és az üllőnél (XP, ⚡20)", action: "appr:kovacsmuhely" },
+        { label: "🎓 Szakmavizsga", action: "exam:smith" },
         { label: "🛒 Vásárolok / eladok", action: "shop:kovacsmuhely" },
         { label: "🔧 Javítás és fejlesztés", action: "forge" },
         { label: "Hogyan kell?", next: "munka" },
@@ -277,6 +280,7 @@ export const DIALOGS = {
       b: { text: "Bútort csinálnál, vagy vennél valamit?", choices: [
         { label: "🪚 Dolgozom", action: "craft:asztalos" },
         { label: "🪚 Bedolgozom hátul a műhelyben (XP, ⚡20)", action: "appr:asztalos" },
+        { label: "🎓 Szakmavizsga", action: "exam:wood" },
         { label: "🛒 Vásárolok / eladok", action: "shop:asztalos" },
         { label: "Hogyan kell?", next: "munka" },
         { label: "Csak néztem.", next: "pa" },
@@ -293,6 +297,7 @@ export const DIALOGS = {
       b: { text: "Bőrvértet, talárt, munkaruhát varrnál? Vagy vennél valamit?", choices: [
         { label: "🧵 Dolgozom", action: "craft:szabo" },
         { label: "🧵 Bedolgozom a varrógépeknél (XP, ⚡20)", action: "appr:szabo" },
+        { label: "🎓 Szakmavizsga", action: "exam:tailor" },
         { label: "🛒 Vásárolok / eladok", action: "shop:szabo" },
         { label: "Mit készítesz?", next: "mit" },
         { label: "Csak nézelődöm.", next: "pa" },
@@ -309,6 +314,7 @@ export const DIALOGS = {
       b: { text: "Gyűrűt, fülbevalót, nyakláncot vagy karkötőt készítenél? Vagy vennél valamit?", choices: [
         { label: "💎 Dolgozom", action: "craft:ekszeresz" },
         { label: "💎 Bedolgozom: kőfoglalás (XP, ⚡20)", action: "appr:ekszeresz" },
+        { label: "🎓 Szakmavizsga", action: "exam:jewel" },
         { label: "🛒 Vásárolok / eladok", action: "shop:ekszeresz" },
         { label: "Mire jók az ékszerek?", next: "mire" },
         { label: "Honnan szerzek anyagot?", next: "anyag" },
@@ -344,6 +350,7 @@ export const DIALOGS = {
       b: { text: "Mit szeretnél?", choices: [
         { label: "⚗️ Főzök", action: "craft:bajitalbolt" },
         { label: "🧪 Bedolgozom a főzőasztalnál (XP, ⚡20)", action: "appr:bajitalbolt" },
+        { label: "🎓 Szakmavizsga", action: "exam:alch" },
         { label: "🛒 Vásárolok / eladok", action: "shop:bajitalbolt" },
         { label: "Hogyan kell?", next: "munka" },
         { label: "Csak nézelődöm.", next: "pa" },

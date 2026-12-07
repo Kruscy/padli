@@ -9,7 +9,7 @@ import crypto from "crypto";
 import fs from "fs";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
-import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, playerObj, allPlayers, sendToUser, partyMembers } from "../lib/game-town.js";
+import { gameAllowed, wherePlayer, setLook, extraBlocked, roomHooks, teleport, playerObj, allPlayers, sendToUser, sendToMap, partyMembers } from "../lib/game-town.js";
 import sharp from "sharp";
 import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import { bossGate } from "../lib/battle.js";
@@ -27,6 +27,7 @@ import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPr
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor, WORKS, workYield, energyMax, ENERGY_PER_MIN, ENERGY_GIVE,
   WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive,
+  knowsRecipe, isRecipeItem, deepRecipe, deepIngredient, EXAM_MASTER, examItem, nextExam, xpCapFor, xpForLevel, examGates,
   DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, hasQ, gatherQ, workQ, LUCKY_LVL, LUCKY_CHANCE, buyPriceQ, bestInputQ, starPlan, maxTargetQ, buffOf, BUFF_MINUTES, LUCK, luckMinutes,
   sellFactor, stockCap, WORKER_DAILY, BAKERY_GOODS,
   GEAR, fitsSlot, wearLevel, COMBAT_SLOTS, LIFE_SLOTS, STATION_TOOL, xpFalloff, SNACK_MINUTES, snackOf, SNACK_TEXT, CLASS_HU, TIERS } from "../../public/js/game/craft-data.js";
@@ -223,7 +224,12 @@ async function state(c, pl) {
   const { rows: [{ pend }] } = await c.query(`SELECT count(*)::int pend FROM avatar_requests WHERE user_id = $1 AND status = 'pending'`, [pl.user_id]);
   const { rows: [staleInn] } = await c.query(`SELECT 1 FROM game_inn_shift WHERE user_id = $1 AND updated_at < now() - interval '30 minutes'`, [pl.user_id]);
   if (staleInn && !INN_MAPS.has(wherePlayer(pl.user_id)?.map)) { const got = await innPayout(c, pl.user_id); pl.coins += got; }
-  const skills = Object.fromEntries(Object.entries(XPCOL).map(([k, col]) => [k, { xp: pl[col], lvl: levelOf(pl[col]) }]));
+  // 12-07: a tapasztalat-határ (szakmavizsga) — a válaszban se látszódjon több, mint amennyi a táblában van
+  for (const [k, col] of Object.entries(XPCOL)) { const cap = pl.xp_caps?.[k]; if (cap != null && pl[col] > cap) pl[col] = Math.max(cap, 0); }
+  const skills = Object.fromEntries(Object.entries(XPCOL).map(([k, col]) => {
+    const G = nextExam(k, pl.exams?.[k] || []), cap = pl.xp_caps?.[k];
+    return [k, { xp: pl[col], lvl: levelOf(pl[col]), exam: G ? { gate: G, item: examItem(k, G), ready: levelOf(pl[col]) >= G, capped: cap != null && pl[col] >= cap } : null }];
+  }));
   const { rows: home } = await c.query(`SELECT id, item, x, y FROM game_home_items WHERE user_id = $1 ORDER BY id`, [pl.user_id]);
   const { rows: [shop] } = await c.query(`SELECT type, rented_until, cash, sold_total FROM game_shops WHERE user_id = $1`, [pl.user_id]);
   const { rows: [helper] } = await c.query(`SELECT name, sprite, hired_until, queue, busy_recipe, busy_until, made FROM game_helpers WHERE user_id = $1`, [pl.user_id]);
@@ -243,7 +249,7 @@ async function state(c, pl) {
   const tut = (pl.tutorial ?? 0) < TUTORIAL.length ? { i: pl.tutorial ?? 0, total: TUTORIAL.length, ...TUTORIAL[pl.tutorial ?? 0] } : null;
   return { coins: pl.coins, quests, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until, buffs: activeBuffs(pl),
            tutorial: tut, goals,
-           equip: pl.equip, workshops: pl.workshops || {}, lifeBonus: lifeBonus(pl), cls: pl.class || "harcos", combatLevel: combatLevel(pl.combat_xp), apprLeft: await apprLeft(c, pl),
+           equip: pl.equip, workshops: pl.workshops || {}, recipes: pl.recipes || [], lifeBonus: lifeBonus(pl), cls: pl.class || "harcos", combatLevel: combatLevel(pl.combat_xp), apprLeft: await apprLeft(c, pl),
            home, shop: shop || null, helper: helper || null, homeBought: !!pl.home_bought, energy: energyNow(pl), gear, innKeyUntil: pl.inn_key_until, vit: vitals(pl),
            farm: await farmView(c, pl), jobs,
            items, orders, ordersDone: done, gathered: cool.map(r => r.spot) };
@@ -720,6 +726,7 @@ function gatherDeep(uid, w, x, y) {
   if (!node) throw err(400, "Itt nincs mit gyűjteni.");
   if (Math.abs(w.x - x) + Math.abs(w.y - y) > 1) throw err(400, "Menj közelebb.");
   const def = NODES[node.type], spot = `${w.map}:${x},${y}`;
+  if (def.chest) return openChest(uid, w, spot);
   return tx(uid, async (c, pl) => {
     const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now())
                              ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
@@ -737,6 +744,25 @@ function gatherDeep(uid, w, x, y) {
   });
 }
 
+/* 12-07: kincsesláda a kazamatában — játékosonként 8 óránként tölt újra; pénz, hozzávalók (★★ vagy jobb), kis eséllyel jobb recept */
+const CHEST_HOURS = 8;
+function openChest(uid, w, spot) {
+  const depth = +(/^melyseg(\d+)$/.exec(w.map)?.[1] || 1);
+  return tx(uid, async (c, pl) => {
+    const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now())
+                             ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
+                             WHERE game_gather.at < now() - make_interval(hours => $3) RETURNING spot`, [uid, spot, CHEST_HOURS]);
+    if (!r.rowCount) throw err(400, `Ezt a ládát nemrég kiürítetted — ${CHEST_HOURS} óránként telik meg újra.`);
+    const got = [], gold = 8 * depth + crypto.randomInt(10 * depth + 1);
+    await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [uid, gold]); pl.coins += gold;
+    const n = 1 + crypto.randomInt(3);
+    for (let k = 0; k < n; k++) { const it = deepIngredient(depth); if (!it) continue; const q = hasQ(it) ? Math.max(2, gatherQ(4 * depth)) : 0; await addItem(c, uid, it, q, 1); got.push(`${ITEMS[it].name}${q ? " " + "★".repeat(q) : ""}`); }
+    let rc = null;
+    if (crypto.randomInt(1000) < 60 + 15 * depth + (lucky(pl) ? 40 : 0)) { rc = deepRecipe(depth); if (rc) { await addItem(c, uid, rc, 0, 1); got.push(`📜 ${ITEMS[rc].name}`); } }
+    if (rc) sendToMap(w.map, { t: "g:note", text: `📜 ${playerObj(uid)?.name || "Valaki"} receptet talált egy ládában: ${ITEMS[rc].name}!` });
+    return { ...(await state(c, pl)), msg: `🧰 A ládában: ${moneyText(gold)}${got.length ? ", " + got.join(", ") : ""}${rc ? " — 🎉 RECEPT!" : ""}` };
+  });
+}
 router.post("/farm", handle(() => { throw err(400, "Frissítsd az oldalt (F5): a tanyán a gyűjtés mostantól mini-játék."); }));
 
 /* ── Kovács: javítás (a kopással arányos anyagért) és fejlesztés (Erősítőkő + ritka kövek) ── */
@@ -1184,6 +1210,37 @@ const APPR_SHIFT = {
 };
 const apprShifts = new Map();   // uid → { token, station, start, products, level }
 const APPR_ENERGY = 20;   // 12-07: egy bedolgozós műszak energiába kerül (ugyanaz az energia, mint a tanyán)
+/* 12-07: recept megtanulása a táskából (a lap elfogy) */
+router.post("/recipe/learn", handle((req, uid) => tx(uid, async (c, pl) => {
+  const item = String(req.body.item || ""), id = ITEMS[item]?.recipe;
+  if (!id) throw err(400, "Ez nem recept.");
+  if (knowsRecipe(pl.recipes, id)) throw err(400, "Ezt már ismered — a lapot eladhatod a műhely boltjában, vagy odaadhatod a Kérések falán.");
+  await takeItem(c, uid, item, 1);
+  const known = [...(pl.recipes || []), id];
+  await c.query(`UPDATE game_players SET recipes = $2 WHERE user_id = $1`, [uid, known]); pl.recipes = known;
+  const r = RECIPES[id], sk = skillOf(id);
+  return { ...(await state(c, pl)), msg: `📜 Megtanultad: ${r.title || ITEMS[id].name}${lvl(pl, sk) < r.lvl ? ` — elkészíteni ${SKILLS[sk].name} ${r.lvl}. szinttől tudod` : ""}.` };
+})));
+/* 12-07: szakmavizsga — a vizsgadarabot a mesternek kell leadni; utána megy tovább a tapasztalat */
+router.post("/exam", handle((req, uid) => {
+  const skill = String(req.body.skill || ""), M = EXAM_MASTER[skill];
+  if (!M) throw err(400, "Ismeretlen szakma.");
+  if (at(uid).map !== M.map) throw err(409, `A vizsgát ${M.who} kell leadni, a műhelyében.`);
+  return tx(uid, async (c, pl) => {
+    const passed = pl.exams?.[skill] || [], G = nextExam(skill, passed);
+    if (!G) throw err(400, "Ebből a szakmából már minden vizsgát letettél.");
+    const L = lvl(pl, skill);
+    if (L < G) throw err(400, `A következő vizsga ${G === 5 ? "az" : "a"} ${G}. szinten lesz — most ${L}. szintű vagy.`);
+    const item = examItem(skill, G);
+    if (Object.values((await byQOf(c, uid, [item]))[item] || {}).reduce((x, y) => x + y, 0) < 1) throw err(400, `A vizsgadarab: ${ITEMS[item].name} — készíts egyet, és hozd el!`);
+    await takeItem(c, uid, item, 1);
+    const exams = { ...(pl.exams || {}), [skill]: [...passed, G] }, caps = { ...(pl.xp_caps || {}) };
+    const cap = xpCapFor(skill, exams[skill]); if (cap == null) delete caps[skill]; else caps[skill] = cap;
+    await c.query(`UPDATE game_players SET exams = $2, xp_caps = $3 WHERE user_id = $1`, [uid, exams, caps]); pl.exams = exams; pl.xp_caps = caps;
+    const nx = nextExam(skill, exams[skill]);
+    return { ...(await state(c, pl)), msg: `🎓 Sikeres vizsga! ${SKILLS[skill].name}: ${G === 5 ? "az" : "a"} ${G}. szintű mestervizsga megvan — újra gyűlik a tapasztalat.${nx ? ` A következő vizsga ${nx === 5 ? "az" : "a"} ${nx}. szinten: ${ITEMS[examItem(skill, nx)].name}.` : " Ez volt az utolsó vizsga."}` };
+  });
+}));
 /* 12-06 (g): saját műhelysarok bérlése (napidíj a szakma szintjével nő, 25–60 bronz) */
 router.post("/workshop/rent", handle((req, uid) => {
   const station = String(req.body.station || "");
@@ -1265,6 +1322,7 @@ router.post("/craft/start", handle((req, uid) => {
       crafts.set(token, { uid, recipe: id, start: Date.now(), appr: true });
       return { token, stages: r.stages, appr: true };
     }
+    if (!knowsRecipe(pl.recipes, id)) throw err(400, "Ezt a receptet még nem ismered. Az egyszerűeket a műhely boltjában veheted meg, a jobbakat a kazamatában találhatod.");
     // 12-06: melyik csillagú alapanyagból (alapból a legjobból, amiből mind megvan)
     // 12-06 (c): célcsillag — a gyengébb csillagú alapanyagból többet kell betenni
     const bq = await byQOf(c, uid, Object.keys(r.in));
@@ -2467,6 +2525,7 @@ router.post("/jobs/add", handle((req, uid) => {
   return tx(uid, async (c, pl) => {
     const skill = skillOf(recipe), L = lvl(pl, skill);
     if (r.lvl > L) throw err(400, `Ehhez ${r.lvl}. szint kell.`);
+    if (!knowsRecipe(pl.recipes, recipe)) throw err(400, "Ezt a receptet még nem ismered — a kicsi segéd sem tudja elkészíteni.");
     const count = Math.max(1, Math.min(jobMax(L), parseInt(req.body.count) || 1));
     const { rows: [busyJob] } = await c.query(`SELECT recipe FROM game_jobs WHERE user_id = $1 AND status = 'run' LIMIT 1`, [uid]);
     if (busyJob) throw err(400, `A kicsi segéd már dolgozik: ${ITEMS[busyJob.recipe]?.name || busyJob.recipe}. Egyszerre csak egy dologra kérheted meg.`);

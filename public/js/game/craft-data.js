@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261209k";
-export * from "./gear-data.js?v=20261209k";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210b";
+export * from "./gear-data.js?v=20261210b";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -360,7 +360,7 @@ const RAW_CAT = { vaserc: "smith", rezerc: "smith", szen: "smith", fa: "wood", e
   buza: "farm", cukorrepa: "farm", homok: "farm",   // 12-06 (e): eddig a Kovács vette át (a Piacra valók)
   kigyohus: "cook", deneverszarny: "cook", langmag: "cook", csontvelo: "cook", oriascomb: "cook", kisertetfeny: "alch",
   levendula: "alch", csalan: "alch", mez: "alch", forrasviz: "alch", uvegcse: "alch", kamilla: "alch", csipkebogyo: "alch" };
-export const catOf = item => ITEMS[item]?.trophy ? "trophy" : ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "smaragd", "topaz", "lelekkristaly", "selyem"].includes(item) ? "rare"
+export const catOf = item => ITEMS[item]?.recipe ? STATION_SKILL[RECIPES[ITEMS[item].recipe]?.station] || "cook" : ITEMS[item]?.trophy ? "trophy" : ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "smaragd", "topaz", "lelekkristaly", "selyem"].includes(item) ? "rare"
   : RECIPES[item] ? STATION_SKILL[RECIPES[item].station] : (RAW_CAT[item] || (SHOPS.piac.buy.includes(item) ? "cook" : "smith"));
 
 /* ── Titkos küldetés: a Holdfény-fenevad ── */
@@ -577,7 +577,7 @@ STOCK_GROUPS.push(
   [[0, 0, 0], Object.keys(GEAR).filter(id => GEAR[id].tier >= 2 && !["acelkard", "runakard", "acelvert"].includes(id))],
 );
 const STOCK_RULE = Object.fromEntries(STOCK_GROUPS.flatMap(([r, ids]) => ids.map(id => [id, r])));
-const stockRule = item => DUNGEON_DROPS[item] ? [0, 0, 0] : ["kifli", "perec", "kalacs", "retes"].includes(item) ? [3, 0, 0] : STOCK_RULE[item] || (isMade(item) ? [3, 1, 4] : [12, 4, 15]);
+const stockRule = item => ITEMS[item]?.recipe ? [10, 0, 10] : DUNGEON_DROPS[item] ? [0, 0, 0] : ["kifli", "perec", "kalacs", "retes"].includes(item) ? [3, 0, 0] : STOCK_RULE[item] || (isMade(item) ? [3, 1, 4] : [12, 4, 15]);
 export const STOCK_BASE = item => stockRule(item)[0];     // kezdőkészlet
 export const STOCK_LOW  = item => stockRule(item)[1];     // ez alatt kér a céhtől
 export const STOCK_WANT = item => stockRule(item)[2];     // eddig kér
@@ -653,3 +653,55 @@ for (const id of Object.keys(GEAR_ITEMS)) {
 }
 
 for (const id of Object.keys(DUNGEON_DROPS)) GATHERED.add(id);   // 12-06 (c): a kazamatai zsákmány csillagos, a boltok nem hozzák be
+
+/* ══ 12-07: receptek ══
+   Csak az ismert receptekből lehet készíteni (a készítésnél csak ezek látszanak). Az 1. szintű receptek alapból ismertek.
+   Recept-lap (rc_<recept>): a táskában „Megtanulom”; eladható a műhely boltjában, kérhető a Kérések falán.
+   Az egyszerűeket (RECIPE_SHOP_LVL szintig) a műhely boltja árulja; a jobbakat a kazamatai ládákban lehet találni (kis eséllyel),
+   és a szörnyek is ejthetik (nagyon kis eséllyel) — ők inkább a hozzávalókat dobják.
+   Szakmavizsga: EXAM_GATES szinteken megáll a tapasztalat (a szint végén), amíg le nem adod a mesternek a vizsgadarabot:
+   az adott szintig elérhető legmagasabb szintű recept tárgyát. */
+export const RECIPE_SHOP_LVL = 5;
+export const recipeShop = id => { const st = RECIPES[id]?.station; return SHOPS[st] ? st : "piac"; };   // konyhai és tanyai receptek a Piacon
+export const recipeValue = lvl => Math.round(10 + Math.pow(lvl, 1.6) * 6);
+for (const [id, r] of Object.entries(RECIPES)) {
+  ITEMS[`rc_${id}`] = { name: `Recept: ${r.title || ITEMS[id]?.name || id}`, icon: "scroll.png", value: recipeValue(r.lvl), recipe: id,
+    desc: `Megtanulod belőle: ${r.title || ITEMS[id]?.name || id} (${SKILLS[STATION_SKILL[r.station]]?.name || ""} ${r.lvl}. szint).` };
+  if (r.lvl > 1 && r.lvl <= RECIPE_SHOP_LVL) SHOPS[recipeShop(id)].buy.push(`rc_${id}`);
+}
+export const isRecipeItem = id => !!ITEMS[id]?.recipe;
+export const STARTER_RECIPES = new Set(Object.keys(RECIPES).filter(id => RECIPES[id].lvl <= 1));
+export const knowsRecipe = (known, id) => STARTER_RECIPES.has(id) || (Array.isArray(known) && known.includes(id));
+/* a kazamata jobb receptjei: a mélységgel egyre jobbak (1. szint: 6–8., 8. szint: legfeljebb 29.) */
+export function deepRecipe(depth, rand = Math.random) {
+  const top = RECIPE_SHOP_LVL + 3 * Math.max(1, depth);
+  const pool = Object.keys(RECIPES).filter(id => RECIPES[id].lvl > RECIPE_SHOP_LVL && RECIPES[id].lvl <= top);
+  if (!pool.length) return null;
+  const tot = pool.reduce((a, id) => a + RECIPES[id].lvl, 0); let x = rand() * tot;
+  for (const id of pool) { x -= RECIPES[id].lvl; if (x <= 0) return `rc_${id}`; }
+  return `rc_${pool.at(-1)}`;
+}
+/* a szörnyek és a ládák inkább hozzávalót adnak: a mélységhez illő receptek nyers alapanyagai (nem ritkaság, nem készített tárgy) */
+const RAW_RARE = new Set(["lelekkristaly", "rubin", "ametiszt", "smaragd", "topaz", "erositoko", "tuztekercs", "aranykehely", "szobor"]);
+export function deepIngredient(depth, rand = Math.random) {
+  const top = RECIPE_SHOP_LVL + 3 * Math.max(1, depth), set = new Set();
+  for (const r of Object.values(RECIPES)) if (r.lvl <= top && r.lvl > Math.max(1, top - 10)) for (const k of Object.keys(r.in)) if (!RECIPES[k] && !GEAR[k] && !RAW_RARE.has(k) && ITEMS[k] && !ITEMS[k].recipe) set.add(k);
+  const pool = [...set]; return pool.length ? pool[Math.floor(rand() * pool.length)] : null;
+}
+/* szakmavizsga */
+export const EXAM_GATES = [5, 10, 15, 20];
+export const EXAM_MASTER = { smith: { npc: "kovacs", map: "kovacsmuhely", who: "a Kovácsnak" }, alch: { npc: "bajitalos", map: "bajitalbolt", who: "a Bájitalosnak" },
+  wood: { npc: "asztalos", map: "asztalos", who: "az Asztalosnak" }, jewel: { npc: "ekszeresz", map: "ekszeresz", who: "Ékszerész Editnek" },
+  tailor: { npc: "szabo", map: "szabo", who: "Teréznek, a szabónak" }, cook: { npc: "pek", map: "pekseg", who: "a Pék néninek" }, farm: { npc: "gazda", map: "tanya", who: "Gyuri gazdának" } };
+const SKILL_STATIONS = sk => Object.keys(STATION_SKILL).filter(st => STATION_SKILL[st] === sk);
+export function examItem(skill, G) {
+  const ids = Object.keys(RECIPES).filter(id => SKILL_STATIONS(skill).includes(RECIPES[id].station) && RECIPES[id].lvl <= G);
+  ids.sort((a, b) => RECIPES[b].lvl - RECIPES[a].lvl || (ITEMS[b]?.value || 0) - (ITEMS[a]?.value || 0) || a.localeCompare(b));
+  return ids[0] || null;
+}
+/* csak ott van vizsga, ahol az előző vizsga óta van új recept (a tanyán pl. csak az 5.-nél) */
+export const examGates = skill => EXAM_GATES.filter((G, i) => { const it = examItem(skill, G); return it && RECIPES[it].lvl > (EXAM_GATES[i - 1] || 0); });
+/* a következő le nem tett vizsga (passed: [5, 10…]) */
+export const nextExam = (skill, passed = []) => examGates(skill).find(G => !passed.includes(G)) || null;
+/* a tapasztalat felső határa: a következő vizsga szintjének vége (null: nincs határ) */
+export const xpCapFor = (skill, passed = []) => { const G = nextExam(skill, passed); return G ? xpForLevel(G + 1) - 1 : null; };

@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261209k";
-import { DIALOGS } from "./dialogs.js?v=20261209k";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261209k";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261209k";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261209k";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261209k";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261209k";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261209k";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210b";
+import { DIALOGS } from "./dialogs.js?v=20261210b";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210b";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261210b";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210b";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210b";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210b";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210b";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -117,6 +117,7 @@ function buildTown(g, OBJECTS, map) {
 const NODE_SPRITES = { o: ["TilesetNature", [64, 224, 16, 16]], r: ["TilesetNature", [64, 240, 16, 16]], s: ["TilesetNature", [96, 224, 16, 16]],
   k: ["TilesetNature", [32, 224, 16, 16]], c: ["TilesetNature", [48, 160, 16, 16]], v: ["TilesetNature", [16, 160, 16, 16]], f: ["TilesetNature", [0, 128, 32, 32]],
   g: ["i:items/mushroom.png", [0, 0, 16, 16]] };
+NODE_SPRITES.L = ["i:items/f-chest.png", [0, 0, 32, 32]];   // 12-07: kincsesláda
 Object.assign(NODE_SPRITES, { e: NODE_SPRITES.o, a: NODE_SPRITES.r, m: NODE_SPRITES.s, z: NODE_SPRITES.k, y: NODE_SPRITES.k });   // 12-06: ezüst, arany, mithril, smaragd, topáz
 function buildDungeon(g, OBJECTS, map) {
   g.imageSmoothingEnabled = false;

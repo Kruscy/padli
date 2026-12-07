@@ -1,10 +1,10 @@
 /* ── PadliQuest Wiki (12-06): minden tárgy és recept — hol készül, miből, hol szerezhető, mihez kell, receptfa ──
    Belépés nélkül is olvasható; a játék saját adatfájljaiból dolgozik (craft-data.js, combat-data.js, dungeon-gen.js). */
 import { ITEMS, RECIPES, SHOPS, SKILLS, GEAR, TIERS, PIECE_NAMES, CLASS_HU, gearStats, STAT_NAMES, TOOL_KINDS, TOOL_FX, STATION_TOOL, MATERIAL_SOURCE, DUNGEON_DROPS,
-  CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261209k";
-import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261209k";
-import { NODES } from "./game/dungeon-gen.js?v=20261209k";
-import { CHANGELOG, GAME_VERSION } from "./game/changelog-data.js?v=20261209k";
+  CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261210b";
+import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261210b";
+import { NODES } from "./game/dungeon-gen.js?v=20261210b";
+import { CHANGELOG, GAME_VERSION } from "./game/changelog-data.js?v=20261210b";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -87,7 +87,7 @@ function rawTotals(id, n = 1, acc = {}, seen = new Set()) {
 }
 
 let q = "", ccat = "", sel = null;
-const all = Object.keys(ITEMS).filter(id => !ITEMS[id].trophy).sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name, "hu"));
+const all = Object.keys(ITEMS).filter(id => !ITEMS[id].trophy && !ITEMS[id].recipe).sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name, "hu"));
 function renderCats() {
   $("wkCats").innerHTML = [["", "Mind"], ...CATS].map(([k, n]) => `<button type="button" data-c="${k}" class="${ccat === k ? "on" : ""}">${n}</button>`).join("");
 }
@@ -105,7 +105,7 @@ function renderDet() {
   $("wkDet").innerHTML = `<h2>${ico(id)} ${esc(it.name)}</h2><p><span class="wk-tag">${esc((CATS.find(([k]) => k === cat(id)) || [, ""])[1])}</span></p>
     <h3>Mire jó</h3><ul>${uses(id).map(t => `<li>${t}</li>`).join("")}</ul>
     <h3>Hol szerezhető</h3><ul>${sources(id).map(t => `<li>${t}</li>`).join("")}</ul>
-    ${r ? `<h3>Recept</h3><p>${Object.entries(r.in).map(([k, n]) => `${ico(k, "")} <span class="wk-link" data-go="${k}">${esc(ITEMS[k]?.name || k)}</span> ×${n}`).join(" · ")}${r.out > 1 ? ` → <b>${r.out} db</b>` : ""}</p>
+    ${r ? `<h3>Recept</h3><p class="wk-sum" style="margin-top:0">📜 ${r.lvl <= 1 ? "Alapból ismert recept." : r.lvl <= 5 ? `A recept-lapot megveheted: ${esc(SHOP[r.station] || "Piac")} (${r.lvl}. szint).` : "Ritka recept: a Mélykazamata ládáiban található, a szörnyek is ejthetik — vagy kérd a Kérések falán."}</p><p>${Object.entries(r.in).map(([k, n]) => `${ico(k, "")} <span class="wk-link" data-go="${k}">${esc(ITEMS[k]?.name || k)}</span> ×${n}`).join(" · ")}${r.out > 1 ? ` → <b>${r.out} db</b>` : ""}</p>
       <p style="color:var(--muted);font-size:13px">Lépések: ${r.stages.map(s => STAGE_NAMES[s] || s).join(" → ")}</p>
       <h3>🌳 Receptfa</h3><div class="wk-tree">${tree(id)}</div>
       <p class="wk-sum">Nyersanyagban összesen: ${Object.entries(raw).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${ico(k, "")} ${esc(ITEMS[k]?.name || k)} ×${n}`).join(" · ")}</p>` : ""}
