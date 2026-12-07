@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210d";
-import { DIALOGS } from "./dialogs.js?v=20261210d";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210d";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261210d";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210d";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210d";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210d";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210d";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210e";
+import { DIALOGS } from "./dialogs.js?v=20261210e";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210e";
+import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261210e";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210e";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210e";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210e";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210e";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {

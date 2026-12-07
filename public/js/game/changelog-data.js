@@ -1,6 +1,18 @@
 /* ── PadliQuest frissítések (12-06): a wiki „📰 Frissítések” füle ebből dolgozik ──
    Új verziónál a lista ELEJÉRE kerül az új bejegyzés. new = újdonságok, fix = javítások, balance = egyensúly/hangolás. */
 export const CHANGELOG = [
+  { v: "0.12", date: "2026-12-07", title: "Kiegyensúlyozott bérek, bérföld-tanya, pékségi konyha",
+    new: [
+      "Konyha a Pékségben: a Pék néninél „🍳 Főzök a konyhán” (vagy a konyhapultnál) — ugyanaz, mint a lakásod tűzhelye.",
+      "Alma a bérföldön (2. szinttől): gyümölcsöt is csak ott lehet termelni.",
+    ],
+    balance: [
+      "Közös alapérték: egy aktív, kockázatmentes munka óránként kb. 600 + 60 × a szakma szintje bronzot hoz, ha végig dolgozol. A bedolgozás, a Pékség és a Fogadó bére ebből számolódik, a teljesítménnyel arányosan.",
+      "Az energia percenként 2 pontot töltődik (eddig 1). A Pékség reggeli műszakja ⚡20, a Fogadóban vendégenként ⚡4 (eddig ingyen és korlátlanul — óránként 3 000–13 000 bronzot hozott).",
+      "A bedolgozás bére a kezdőknél jóval több (eddig 7–70 bronz/műszak), a magas szinteken a teljesítménytől függ (eddig 400-ra volt korlátozva).",
+      "Gyuri tanyáján nincs többé veteményes, almafa, csalán, kőfejtő és homokbánya — növény, zöldség, gyümölcs csak a bérföldön terem. Marad: tyúkól, fejés, méhkas, kút, favágás, öreg tölgyes. A homokot átmenetileg a Piac árulja.",
+    ],
+    fix: [] },
   { v: "0.11", date: "2026-12-07", title: "Receptek és szakmavizsgák",
     new: [
       "Csak az ismert receptekből lehet készíteni — a készítésnél csak ezek látszanak. Az 1. szintűeket mindenki ismeri, a meglévő kalandozók minden receptet megtartottak, amelynek a szintjét már elérték.",

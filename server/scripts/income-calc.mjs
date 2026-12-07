@@ -14,7 +14,7 @@ const LV = [1, 5, 10, 15, 20];
 const val = (it, q = 2) => ITEMS[it] ? sellPrice(it, C.hasQ(it) ? q : 0) : 0;
 const qAvg = L => { const p3 = Math.min(0.25, 0.02 * L), p2 = Math.min(0.5, 0.12 + 0.04 * L); return 3 * p3 + 2 * p2 + (1 - p3 - p2); };   // gatherQ átlaga
 const valQ = (it, L) => { if (!C.hasQ(it)) return val(it, 0); const p3 = Math.min(0.25, 0.02 * L), p2 = Math.min(0.5, 0.12 + 0.04 * L); return p3 * val(it, 3) + p2 * val(it, 2) + (1 - p3 - p2) * val(it, 1); };
-const ENERGY_H = 60;   // energia-töltődés óránként (1/perc; étel/szett nélkül)
+const ENERGY_H = 60 * C.ENERGY_PER_MIN;   // energia-töltődés óránként (étel/szett nélkül)
 const rows = [];       // { group, name, L, coins, items, xp, xpSkill, limit, note }
 const add = r => rows.push(r);
 const fmt = n => n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",")}e` : String(Math.round(n));
@@ -31,24 +31,24 @@ for (const { kind, res } of lg) {
 /* 1. Pékség-műszak (Főzés) — energia és korlát nélkül */
 for (const L of LV) {
   const spawn = Math.max(3.2, 7 - L * 0.5), served = Math.min(40, bakeN >= 3 && L === 1 ? bakeServed / bakeN : 0.75 * 90 / spawn), perfect = served * 0.6;
-  const pay = Math.min(500, served * 6 * (1 + 0.1 * (L - 1)) + perfect * 2), per = 3600 / (90 + 15);
-  add({ group: "Munka", name: "🥖 Pékség-műszak", L, coins: pay * per, items: 0, xp: served * per, xpSkill: "Főzés", limit: "csak idő", note: `${served.toFixed(0)} vevő/műszak` });
+  const perf = Math.min(1.3, (served + 0.3 * perfect) / (0.6 * 90 / spawn)), pay = C.INCOME_BASE(L) / 6 * perf, per = Math.min(3600 / (90 + 15), ENERGY_H / C.SHIFT_ENERGY);
+  add({ group: "Munka", name: "🥖 Pékség-műszak", L, coins: pay * per, items: 0, xp: served * per, xpSkill: "Főzés", limit: `energia (${per.toFixed(0)} műszak/óra)`, note: `${served.toFixed(0)} vevő, ${Math.round(pay)} bronz/műszak` });
 }
 /* 2. Fogadó — felszolgálás (memóriajáték); a szint sikerenként nő, hibánál csökken → feltételezzük: tartósan ~5./8. szint */
-for (const [lvName, lv] of [["átlagos", 5], ["ügyes", 8]]) {
-  const len = Math.min(10, 2 + lv), tip = Math.round((3 + len * 2) * (1 + lv * 0.1)), sec = 14 + 1.6 * len;
-  add({ group: "Munka", name: `🍺 Fogadó-felszolgálás (${lvName} játékos)`, L: "-", coins: tip * 3600 / sec * 0.85, items: 0, xp: Math.round(len / 2) * 3600 / sec * 0.85, xpSkill: "Főzés", limit: "csak idő", note: `${len} hosszú rendelés, ${tip} bronz/vendég` });
+for (const L of LV) for (const [lvName, lv] of [["átlagos", 5], ["ügyes", 8]]) {
+  const len = Math.min(10, 2 + lv), tip = Math.round(C.INCOME_BASE(L) / 30 * len / 7), sec = 14 + 1.6 * len, guests = Math.min(3600 / sec * 0.85, ENERGY_H / C.INN_GUEST_ENERGY);
+  add({ group: "Munka", name: `🍺 Fogadó-felszolgálás (${lvName} játékos)`, L, coins: tip * guests, items: 0, xp: Math.round(len / 2) * guests, xpSkill: "Főzés", limit: `energia (${Math.round(guests)} vendég/óra)`, note: `${len} hosszú rendelés, ${tip} bronz/vendég` });
 }
 /* 3. Bedolgozás (öt műhely) — műszakonként ⚡20 energia → tartósan 3 műszak/óra */
-const APPR = { kovacsmuhely: [90, 6, "Kovácsolás"], bajitalbolt: [90, 7, "Alkímia"], szabo: [90, 14, "Szabóság"], ekszeresz: [75, 6, "Ékszerészet"], asztalos: [100, 5, "Asztalosság"] };
+const APPR = { kovacsmuhely: [90, 7, "Kovácsolás"], bajitalbolt: [90, 8, "Alkímia"], szabo: [90, 18, "Szabóság"], ekszeresz: [75, 10, "Ékszerészet"], asztalos: [100, 5, "Asztalosság"] };
 for (const [st, [dur, exp, skn]] of Object.entries(APPR)) for (const L of LV) {
   const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === st && RECIPES[id].lvl <= L).sort((a, b) => RECIPES[b].lvl - RECIPES[a].lvl).slice(0, 4);
   if (!ids.length) continue;
   const avgV = ids.reduce((a, id) => a + ITEMS[id].value * (RECIPES[id].out || 1), 0) / ids.length, avgXp = ids.reduce((a, id) => a + RECIPES[id].xp, 0) / ids.length;
   const R = REAL[st], items = R?.n >= 5 ? R.items / R.n : exp, qq = R?.n >= 5 ? R.q / R.items : 2;   // valós átlag, ha van elég adat
-  const pay = Math.min(400, items * avgV * 0.08 * (1 + 0.25 * (qq - 1)) + (st === "szabo" ? items * 0.7 * 3 : 0)), xp = avgXp * 2.5 * Math.min(1.3, items * qq / (2 * exp));
-  const shifts = Math.min(3600 / (dur + 20), ENERGY_H / 20);
-  add({ group: "Bedolgozás", name: `🧑‍🔧 ${({ kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", szabo: "Szabó", ekszeresz: "Ékszerész", asztalos: "Asztalos" })[st]}`, L, coins: pay * shifts, items: 0, xp: xp * shifts, xpSkill: skn, limit: "energia (3 műszak/óra)", note: `${items.toFixed(0)} darab${R?.n >= 5 ? " (valós)" : ""}, ${Math.round(pay)} bronz/műszak; energiával ${Math.round(pay * 3600 / (dur + 20))}/óra lenne` });
+  const perf = Math.min(1.3, items * qq / (2 * exp)), pay = C.INCOME_BASE(L) / 6 * perf, xp = avgXp * 2.5 * perf;
+  const shifts = Math.min(3600 / (dur + 20), ENERGY_H / C.SHIFT_ENERGY);
+  add({ group: "Bedolgozás", name: `🧑‍🔧 ${({ kovacsmuhely: "Kovács", bajitalbolt: "Bájitalos", szabo: "Szabó", ekszeresz: "Ékszerész", asztalos: "Asztalos" })[st]}`, L, coins: pay * shifts, items: 0, xp: xp * shifts, xpSkill: skn, limit: `energia (${shifts.toFixed(0)} műszak/óra)`, note: `${items.toFixed(0)} darab${R?.n >= 5 ? " (valós)" : ""}, ${Math.round(pay)} bronz/műszak; energiával ${Math.round(pay * 3600 / (dur + 20))}/óra lenne` });
 }
 /* 4. Tanyai mini-játékos gyűjtés — energia (átlag ⚡6) → ~10 munka/óra; jó (70 pontos) eredménnyel, a szinthez illő eszközzel */
 const farmSpots = Object.entries(C.WORKS).filter(([k, w]) => C.FARM_SPOTS[k] && !w.need);
@@ -144,7 +144,7 @@ for (const [st, nm] of Object.entries(ST)) for (const L of LV) {
 /* kimenet */
 const out = [`# PadliQuest — óránkénti bevétel tevékenységenként (${new Date().toLocaleString("hu-HU")})`, "",
   "Tartós bronz-érték/óra = pénz + a kapott tárgyak eladási értéke a városi boltnak. A korlátok (energia, újratöltés, idő) benne vannak; a telített bolt nincs.",
-  "A „Bedolgozás” és a „Tanyai munka” UGYANAZT az energiát használja (óránként ~60 pont jön vissza) — a kettő együtt sem több.", ""];
+  `A tanyai munka, a bedolgozás, a pékség és a fogadó UGYANAZT az energiát használja (óránként ~${ENERGY_H} pont jön vissza) — együtt sem több. Közös alapérték: 600 + 60 × szint bronz/óra.`, ""];
 for (const g of ["Munka", "Bedolgozás", "Gyűjtés", "Kazamata", "Passzív", "Készítés"]) {
   out.push(`## ${g}`, "", "| tevékenység | szint | pénz/óra | tárgy/óra | **összesen/óra** | XP/óra | korlát | megjegyzés |", "|---|---|---|---|---|---|---|---|");
   for (const r of rows.filter(x => x.group === g)) out.push(`| ${r.name} | ${r.L} | ${fmt(r.coins)} | ${fmt(r.items)} | **${fmt(r.coins + r.items)}** | ${fmt(r.xp)} ${r.xpSkill !== "-" ? r.xpSkill : ""} | ${r.limit} | ${r.note || ""} |`);

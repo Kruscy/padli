@@ -1,7 +1,7 @@
 /* 12-06: a festett portrék verziója — új portré feltöltésekor emeld, különben a böngésző még órákig a korábbi 404-et mutatja */
 export const PORTRAIT_V = 3;
-import { buildDepth } from "./dungeon-gen.js?v=20261210d";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261210d";
+import { buildDepth } from "./dungeon-gen.js?v=20261210e";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261210e";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -139,7 +139,9 @@ const ROOM_DEFS = {
       [5, 4, E.LONGTABLE], [5, 5, E.CHAIR], [7, 5, E.CHAIR], [11, 6, E.PLANT], [1, 6, E.PLANT]],
     npc: { id: "konyvtaros", name: "Könyvtáros", x: 2, y: 4, sprite: "Master", color: "#0ea5e9" } },
   pekseg: { wall: "light", floor: "brick", items: [
-      [1, 1, E.DRESSER], [9, 1, E.WIDESHELF], [4, 3, E.COUNTER], [1, 6, E.POT], [11, 6, E.POT], [11, 1, E.CAB]],
+      [1, 1, E.DRESSER], [9, 1, E.WIDESHELF], [4, 3, E.COUNTER], [1, 6, E.POT], [11, 6, E.POT], [11, 1, E.CAB],
+      [8, 4, E.COUNTER], [11, 4, E.POT]],   // 12-07: konyha a Pékségben (itt is lehet főzni)
+    spots: [{ x: 9, y: 5, action: "craft:konyha", label: "🍳 Konyha" }],
     npc: { id: "pek", name: "Pék néni", x: 5, y: 2, sprite: "OldWoman", color: "#e11d48" } },
   forditomuhely: { wall: "orange", floor: "brick", items: [
       [1, 1, E.DRAWERS], [2, 1, E.CAB], [9, 1, E.BIGSHELF], [11, 1, E.SHELF],
@@ -188,7 +190,7 @@ function makeRoom(hs, def) {
   const outside = [hs.x + hs.door, hs.y + hs.h];
   return {
     id: hs.id, kind: "room", name: hs.name, w: RW, h: RH, npcs, looks: LOOKS,
-    wall: WALLS[def.wall], floor: FLOORS[def.floor], items: def.items, exit: EXIT,
+    wall: WALLS[def.wall], floor: FLOORS[def.floor], items: def.items, exit: EXIT, spots: def.spots || [],
     spawn: [EXIT[0], EXIT[1] - 1],
     blocked: (x, y) => x < 0 || y < 0 || x >= RW || y >= RH || blockedSet.has(`${x},${y}`),
     portal: (x, y) => (x === EXIT[0] && y === EXIT[1]) ? { map: "town", x: outside[0], y: outside[1], dir: "down" } : null,
@@ -334,18 +336,13 @@ export const MOBS = {
   rc(0, 13, 32, 2, "p");                       // út a nyugati kaputól a portáig
   rc(25, 8, 1, 5, "p");                        // a gazda háza elé
   rc(11, 15, 1, 2, "p");                       // le a bérföldre
-  rc(26, 15, 1, 3, "p");                       // le a közös veteményesre
   rc(7, 17, 9, 9, "d");                        // bérföld (felszántva)
   for (let x = 6; x <= 16; x++) if (x !== 11) st(x, 16, "n");   // sövény a bérföld körül
   for (let y = 17; y <= 25; y++) { st(6, y, "n"); st(16, y, "n"); }
-  rc(26, 18, 13, 3, "d");                      // közös veteményes (Gyuri földje)
+  /* 12-07: a közös veteményes, a kőfejtő és a homokbánya megszűnt (csak a bérföldön lehet termelni) */
   rc(3, 8, 3, 2, "w");                         // kacsaúsztató a kút mellett
   for (const [x, y] of [[4, 4], [7, 4], [3, 6], [21, 10], [40, 13], [20, 23], [30, 24], [39, 23], [22, 18]]) st(x, y, "t");
-  for (const [x, y] of [[3, 20], [5, 22], [3, 23]]) st(x, y, "x");
-  // kőfejtő (délkelet): nagy sziklák az érceknél, öreg tölgyek, homokbánya
-  for (const [x, y] of [[31, 22], [34, 22], [37, 22], [32, 24], [36, 24]]) st(x, y, "x");
-  for (const [x, y] of [[40, 16], [41, 17], [39, 16]]) st(x, y, "t");
-  rc(27, 25, 3, 1, "p");
+  for (const [x, y] of [[40, 16], [41, 17], [39, 16]]) st(x, y, "t");   // öreg tölgyes
   const houses = [{ x: 24, y: 5, sprite: [0, 0, 64, 48], door: 1, name: "Gyuri gazda háza", id: "gazdahaz" },
                   { x: 9, y: 3, sprite: [48, 128, 48, 32], door: 1, name: "Tyúkól", id: "tyukol", nodoor: true }];
   const deco = [

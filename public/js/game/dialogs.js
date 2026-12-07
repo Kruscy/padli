@@ -171,7 +171,8 @@ export const DIALOGS = {
     nodes: {
       a: { text: "Jaj, kedveském, de jó, hogy jössz! Friss kenyér illata van, érzed?", next: "b" },
       b: { text: "Hajnal óta talpon vagyok, segítenél egy kicsit?", choices: [
-        { label: "🥖 Segítek a sütésben!", action: "bakery:start" },
+        { label: "🥖 Segítek a sütésben! (⚡20)", action: "bakery:start" },
+        { label: "🍳 Főzök a konyhán", action: "craft:konyha" },
         { label: "🛒 Vennék valamit", action: "shop:pekseg" },
         { label: "🎓 Szakmavizsga (Főzés)", action: "exam:cook" },
         { label: "Hogyan menjen?", next: "munka" },
@@ -200,7 +201,7 @@ export const DIALOGS = {
     nodes: {
       a: { text: "Gyere csak, vándor! Ülj le, a kakaó már forr! Na, mi járatban?", next: "b" },
       b: { text: "Pörög a fogadó, kellene egy ügyes felszolgáló...", choices: [
-        { label: "🍺 Felszolgálok!", action: "inn:start" },
+        { label: "🍺 Felszolgálok! (⚡4/vendég)", action: "inn:start" },
         { label: "🛏️ Kivennék egy szobát éjszakára (15 bronz)", next: "szoba" },
         { label: "Hogyan megy a felszolgálás?", next: "munka" },
         { label: "Kérek egy kakaót!", next: "kakao" },

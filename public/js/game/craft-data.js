@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210d";
-export * from "./gear-data.js?v=20261210d";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210e";
+export * from "./gear-data.js?v=20261210e";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -349,7 +349,7 @@ export const SHOPS = {
   // kezdő felszerelés is (★-os, a boltban vett kész áru); jobbat kovácsolással lehet szerezni
   kovacsmuhely: { npc: "kovacs", buy: ["vaserc", "rezerc", "szen", "fa", "kes", "kard", "balta", "pajzs"], markup: 1.4, takes: ["smith"] },
   bajitalbolt:  { npc: "bajitalos", buy: ["levendula", "csalan", "mez", "forrasviz", "uvegcse", "kamilla", "csipkebogyo", "gyogyital", "manaital", "energiaital", "gazdaero"], markup: 1.6, takes: ["alch"] },
-  piac:         { npc: "arus", buy: ["liszt", "tojas", "tej", "hagyma", "paprika", "paradicsom", "krumpli", "hus", "kolbasz", "gomba", "alma", "cukor", "kenyer", "bor"], markup: 1.5, takes: ["cook", "farm"] },
+  piac:         { npc: "arus", buy: ["homok", "liszt", "tojas", "tej", "hagyma", "paprika", "paradicsom", "krumpli", "hus", "kolbasz", "gomba", "alma", "cukor", "kenyer", "bor"], markup: 1.5, takes: ["cook", "farm"] },
   asztalos:     { npc: "asztalos", buy: ["fa", "deszka", "szog"], markup: 1.3, takes: ["wood"] },
   szabo:        { npc: "szabo", buy: ["vaszon", "bor", "csalan", "tu"], markup: 1.4, takes: ["tailor"] },   // 12-06
   titkosbolt:   { npc: "arnyarus", buy: ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "szerencse", "tisztanlatas", "selyem"], markup: 1.2, takes: ["trophy", "rare"] },
@@ -430,21 +430,17 @@ export const GATHERED = new Set(["vaserc", "rezerc", "szen", "fa", "gomba", "csa
   "krumpli", "hagyma", "paprika", "paradicsom", "buza", "cukorrepa", "alma", "tojas", "tej", "mez", "forrasviz", "homok", "gazdaero",
   "ezusterc", "aranyrog", "mithrilerc", "smaragd", "topaz", "lelekkristaly", "selyem"]);
 /* A Tanya (12-05: a város keleti kapuján túl, szabad ég alatt) közös gyűjtőhelyei: x, y a tanya térképén */
+/* 12-07: növényt, zöldséget, gyümölcsöt csak a bérföldön lehet termelni (a közös veteményes, az almafa és a csalán megszűnt);
+   a tanyán nincs többé bányászás és homok (a kőfejtő és a homokbánya máshova költözik). Marad: állatok, kút, méhkas, favágás. */
 export const FARM_SPOTS = {
-  krumpli:    { label: "🥔 Krumpli",   x: 27, y: 19 }, hagyma:  { label: "🧅 Hagyma",   x: 29, y: 19 },
-  paprika:    { label: "🌶️ Paprika",  x: 31, y: 19 }, paradicsom: { label: "🍅 Paradicsom", x: 33, y: 19 },
-  buza:       { label: "🌾 Búza",      x: 35, y: 19 }, cukorrepa: { label: "🍠 Cukorrépa", x: 37, y: 19 },
-  alma:       { label: "🍎 Almafa",    x: 5,  y: 6 },  tojas:   { label: "🐔 Tyúkól",   x: 10, y: 6 },
+  tojas:      { label: "🐔 Tyúkól",   x: 10, y: 6 },
   tej:        { label: "🐄 Fejés",     x: 18, y: 6 },  mez:     { label: "🐝 Méhkas",   x: 14, y: 6 },
-  forrasviz:  { label: "💧 Kút",       x: 6,  y: 10 }, homok:   { label: "🏖️ Homok",    x: 4,  y: 21 },
-  fa:         { label: "🪓 Favágás",   x: 41, y: 11 }, csalan:  { label: "🌿 Csalán",   x: 17, y: 20 },
-  // Kőfejtő a birtok délkeleti szélén: csak a hozzá illő szerszámmal, de dupla hozammal (és az érceknél kis eséllyel Erősítőkő)
-  q_vas:   { label: "⛏️ Vasér",       x: 31, y: 23, item: "vaserc" }, q_szen: { label: "⛏️ Szénér",   x: 34, y: 23, item: "szen" },
-  q_rez:   { label: "⛏️ Rézér",       x: 37, y: 23, item: "rezerc" }, q_fa:   { label: "🌲 Öreg tölgyes", x: 40, y: 18, item: "fa" },
-  q_homok: { label: "🏖️ Homokbánya",  x: 28, y: 24, item: "homok" },
+  forrasviz:  { label: "💧 Kút",       x: 6,  y: 10 },
+  fa:         { label: "🪓 Favágás",   x: 41, y: 11 },
+  q_fa:   { label: "🌲 Öreg tölgyes", x: 40, y: 18, item: "fa" },
 };
 /* ── Gyűjtőmunkák (12-05): minden gyűjtés egy mini-játék; a pontszám és a szint adja a hozamot, a hozzá illő szerszám a táskádban +1-et ad.
-   A tanyán nincs várakozás: energiába kerül (energy), ami percenként 1 ponttal töltődik vissza; a maximuma a Gazdálkodás szintjével nő.
+   A tanyán nincs várakozás: energiába kerül (energy), ami percenként 2 ponttal töltődik vissza; a maximuma a Gazdálkodás szintjével nő.
    A városi virágoknál/bokroknál és a kazamatában marad a visszanövési idő (ott nincs energia). */
 export const WORKS = {
   krumpli: { stage: "dig", tool: "aso", energy: 6 },      cukorrepa: { stage: "dig", tool: "aso", energy: 6 },
@@ -490,7 +486,12 @@ export const workYield = (L, score, tool) => {
   return Math.max(0, n) + (n > 0 ? (tool === true ? 1 : (tool | 0)) : 0);   // 12-06: tool = az eszköz hozam-bónusza (I. +1, II. +2, III. +3)
 };
 export const energyMax = L => 100 + 20 * (L - 1);
-export const ENERGY_PER_MIN = 1;
+export const ENERGY_PER_MIN = 2;   // 12-07: 1 volt — a munkák (bedolgozás, pékség, fogadó, tanya) ebből élnek
+/* 12-07: közös alapérték — egy aktív, kockázatmentes munka óránként nagyjából ennyit hozzon (bronz), a szakma szintjével nő.
+   A kazamata ennek 1,2–1,4-szerese, a passzív bevétel (Feri, kicsi segéd) jóval kevesebb. Kalkulátor: server/scripts/income-calc.mjs */
+export const INCOME_BASE = L => 600 + 60 * Math.max(1, L);
+export const SHIFT_ENERGY = 20;      // egy bedolgozós vagy pékségi műszak
+export const INN_GUEST_ENERGY = 4;   // egy vendég kiszolgálása a fogadóban
 /* Gyuri gazda átveszi a felesleges energiát: 40 pontból 1 Gazdaerő-főzet lesz (ez 20 pontot ad vissza), a Bájitalos árulja; érte 20 bronz jár */
 export const ENERGY_GIVE = { per: 40, pay: 20, item: "gazdaero" };
 /* ── Bérföld (Gazdálkodás): Gyuri gazdától bérelhető ágyások — mindenki a saját vetését látja ugyanazokon a mezőkön ──
@@ -507,6 +508,7 @@ export const CROPS = {
   csipkebogyo: { grow: 25, yield: 3, lvl: 3 },
   levendula:   { grow: 30, yield: 2, lvl: 3 },
   gomba:       { grow: 30, yield: 3, lvl: 4 },
+  alma:        { grow: 30, yield: 3, lvl: 2 },   // 12-07: gyümölcs is csak a bérföldön (az almafa megszűnt)
 };
 for (const [id, c] of Object.entries(CROPS)) c.seed = Math.max(1, Math.round(ITEMS[id].value * c.yield * 0.25));
 /* 16 ágyás a bérföldön (4×4, kettesével) */
@@ -543,7 +545,7 @@ export const jobMinutes = (recipe, L) => RECIPES[recipe].stages.length * 3 * Mat
 export const sellShopFor = item => STOCKED.find(s => shopItems(s).includes(item)) || Object.keys(SHOPS).find(s => SHOPS[s].takes.includes(catOf(item))) || null;
 
 /* ami a tanyáról jön: a beszállító csak kis tartalékot hoz belőle, a többit a kalandozók termelik meg */
-export const FARMED = new Set([...Object.keys(FARM_SPOTS).filter(k => k !== "fa" && k !== "csalan"), "liszt", "cukor", "hus", "kolbasz", "uvegcse"]);
+export const FARMED = new Set(["krumpli", "hagyma", "paprika", "paradicsom", "buza", "cukorrepa", "alma", "tojas", "tej", "mez", "forrasviz", "homok", "liszt", "cukor", "hus", "kolbasz", "uvegcse"]);   // 12-07: rögzített lista (a tanyai helyek megszűntével is)
 export const isMade = item => !!RECIPES[item];
 export const shopItems = shopId => [...new Set([...SHOPS[shopId].buy, ...(WORKSHOPS[shopId] ? Object.keys(RECIPES).filter(id => RECIPES[id].station === shopId) : [])])];
 /* Készlet-szabályok tárgyanként: [kezdőkészlet, ez alatt kér a céhtől, eddig tölti fel] — ami gyorsan fogy (bájital, étel,

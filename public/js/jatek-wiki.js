@@ -1,10 +1,10 @@
 /* ── PadliQuest Wiki (12-06): minden tárgy és recept — hol készül, miből, hol szerezhető, mihez kell, receptfa ──
    Belépés nélkül is olvasható; a játék saját adatfájljaiból dolgozik (craft-data.js, combat-data.js, dungeon-gen.js). */
 import { ITEMS, RECIPES, SHOPS, SKILLS, GEAR, TIERS, PIECE_NAMES, CLASS_HU, gearStats, STAT_NAMES, TOOL_KINDS, TOOL_FX, STATION_TOOL, MATERIAL_SOURCE, DUNGEON_DROPS,
-  CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261210d";
-import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261210d";
-import { NODES } from "./game/dungeon-gen.js?v=20261210d";
-import { CHANGELOG, GAME_VERSION } from "./game/changelog-data.js?v=20261210d";
+  CROPS, FARM_SPOTS, WORKS, GATHERED, buffOf, BUFF_MINUTES, snackOf, SNACK_TEXT, SNACK_MINUTES, STAGE_NAMES, hasQ, moneyText, gearCat } from "./game/craft-data.js?v=20261210e";
+import { ENEMIES, BATTLE_ITEMS } from "./game/combat-data.js?v=20261210e";
+import { NODES } from "./game/dungeon-gen.js?v=20261210e";
+import { CHANGELOG, GAME_VERSION } from "./game/changelog-data.js?v=20261210e";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

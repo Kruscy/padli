@@ -27,6 +27,7 @@ import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPr
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor, WORKS, workYield, energyMax, ENERGY_PER_MIN, ENERGY_GIVE,
   WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive,
+  INCOME_BASE, SHIFT_ENERGY, INN_GUEST_ENERGY,
   knowsRecipe, isRecipeItem, deepRecipe, deepIngredient, EXAM_MASTER, examItem, nextExam, xpCapFor, xpForLevel, examGates,
   DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, hasQ, gatherQ, workQ, LUCKY_LVL, LUCKY_CHANCE, buyPriceQ, bestInputQ, starPlan, maxTargetQ, buffOf, BUFF_MINUTES, LUCK, luckMinutes,
   sellFactor, stockCap, WORKER_DAILY, BAKERY_GOODS,
@@ -58,6 +59,7 @@ function atStation(uid, station) {
   const w = at(uid);
   if (w.map === stationMap(station, uid)) return w;
   if ((station === "konyha" || station === "bajitalbolt") && MAPS[w.map]?.nearRest?.(w.x, w.y)) return w;
+  if (station === "konyha" && w.map === "pekseg") return w;   // 12-07: a Pékség konyhájában is lehet főzni
   throw err(409, "Ezt itt nem lehet.");
 }
 
@@ -629,7 +631,7 @@ router.post("/commission-old", handle((req, uid) => {
 
 /* ── Gyűjtőmunkák a tanyán (12-05): mini-játék (a böngészőben), a szerver az indításkor ellenőriz és levon (energia / visszanövés),
    a befejezéskor a 0–100 pontból és a szintből számolja a hozamot; a hozzá illő szerszám a táskában +1.
-   Tanya: energia (percenként 1 pont töltődik, max a Gazdálkodás szintjével nő) — nincs 15 perces várakozás.
+   Tanya: energia (percenként 2 pont töltődik, max a Gazdálkodás szintjével nő) — nincs 15 perces várakozás.
    Város (virág, bokor): 15 perc visszanövés; Mélykazamata: 20 perc. ── */
 const DEEP_COOLDOWN_MIN = 20;
 const works = new Map();   // token → { uid, item, stage, tool, skill, kind, t0, rare }
@@ -657,7 +659,7 @@ router.post("/work/start", handle(async (req, uid) => {
     if (job.need && !tq) throw err(400, `Ehhez ${ITEMS[job.toolItem].name.toLowerCase()} kell — szereld fel a szakmai szettedben (Profil → Felszerelés). Szerszám nélkül csak a kazamatában lehet gyűjteni.`);
     if (job.kind === "farm") {
       const e = energyNow(pl);
-      if (e.now < job.cost) throw err(400, `Elfogyott az energiád (⚡ ${e.now}/${e.max}). Percenként 1 pont visszajön — vagy igyál Gazdaerő-főzetet (Bájitalos).`);
+      if (e.now < job.cost) throw err(400, `Elfogyott az energiád (⚡ ${e.now}/${e.max}). Percenként 2 pont visszajön — vagy igyál Gazdaerő-főzetet (Bájitalos).`);
       await setEnergy(c, pl, e.now - job.cost);
       energy = { now: e.now - job.cost, max: e.max };
     } else {
@@ -1202,14 +1204,14 @@ async function apprLeft(c, pl, station) {
 /* 12-06 (g): bedolgozás mini-játékkal (workshops.js) — Szabó: varróműhely-műszak, Ékszerész: precíz kőfoglalás, Asztalos: hátsó műhely.
    A tapasztalat a teljesítménytől függ (egy jó műszak ~2,5 kézi készítésnyi), a kész darabok fele a mester polcára kerül. */
 const APPR_SHIFT = {
-  szabo:     { dur: 90,  expect: 14, maxPer: 6 },    // ennyi darab egy jó műszakban; legalább ennyi mp kell egy darabhoz (gépenként)
-  ekszeresz: { dur: 75,  expect: 6,  maxPer: 5 },
+  szabo:     { dur: 90,  expect: 18, maxPer: 6 },   // 12-07: expect a valós átlaghoz igazítva (a bér a teljesítmény/expect arányából jön)    // ennyi darab egy jó műszakban; legalább ennyi mp kell egy darabhoz (gépenként)
+  ekszeresz: { dur: 75,  expect: 10, maxPer: 5 },
   asztalos:  { dur: 100, expect: 5,  maxPer: 9 },
-  kovacsmuhely: { dur: 90, expect: 6, maxPer: 5 },   // 12-06 (j): kohó → üllő → edzés
-  bajitalbolt:  { dur: 90, expect: 7, maxPer: 4 },   // 12-06 (j): őrlés, szárítás, lepárlás, keverés a recept szerint
+  kovacsmuhely: { dur: 90, expect: 7, maxPer: 5 },   // 12-06 (j): kohó → üllő → edzés
+  bajitalbolt:  { dur: 90, expect: 8, maxPer: 4 },   // 12-06 (j): őrlés, szárítás, lepárlás, keverés a recept szerint
 };
 const apprShifts = new Map();   // uid → { token, station, start, products, level }
-const APPR_ENERGY = 20;   // 12-07: egy bedolgozós műszak energiába kerül (ugyanaz az energia, mint a tanyán)
+const APPR_ENERGY = SHIFT_ENERGY;   // 12-07: egy bedolgozós műszak energiába kerül (ugyanaz az energia, mint a tanyán)
 /* 12-07: recept megtanulása a táskából (a lap elfogy) */
 router.post("/recipe/learn", handle((req, uid) => tx(uid, async (c, pl) => {
   const item = String(req.body.item || ""), id = ITEMS[item]?.recipe;
@@ -1265,7 +1267,7 @@ router.post("/appr/start", handle((req, uid) => {
     const { rows: [dd] } = await c.query(`SELECT current_date::text AS d`);
     const today = apprDone(pl, dd.d, station) + 1;   // 12-06 (i): hányadik mai műszak itt (nincs korlát)
     const e = energyNow(pl);
-    if (e.now < APPR_ENERGY) throw err(400, `Egy bedolgozós műszak ⚡ ${APPR_ENERGY} energiába kerül — most ${e.now}/${e.max} van. Percenként 1 pont visszajön, vagy igyál Energiaitalt / Gazdaerő-főzetet.`);
+    if (e.now < APPR_ENERGY) throw err(400, `Egy bedolgozós műszak ⚡ ${APPR_ENERGY} energiába kerül — most ${e.now}/${e.max} van. Percenként 2 pont visszajön, vagy igyál Energiaitalt / Gazdaerő-főzetet.`);
     await setEnergy(c, pl, e.now - APPR_ENERGY);
     const skill = Object.keys(SKILLS).find(k => SKILLS[k].station === station), L = lvl(pl, skill);
     const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === station && RECIPES[id].lvl <= L).sort((a, b) => RECIPES[b].lvl - RECIPES[a].lvl).slice(0, 4);
@@ -1293,7 +1295,8 @@ router.post("/appr/finish", handle((req, uid) => {
     const fall = made.length ? made.reduce((a, m) => a + xpFalloff(L, RECIPES[m.item].lvl), 0) / made.length : 1;
     const xp = made.length ? Math.max(1, Math.round(avgXp * 2.5 * perf * fall * (1 + lb.xp / 100))) : 1;
     const served = Math.max(0, Math.min(made.length, parseInt(req.body.served) || 0));
-    const pay = Math.min(400, Math.round(made.reduce((a, m) => a + ITEMS[m.item].value * (RECIPES[m.item].out || 1) * 0.08 * (1 + 0.25 * (m.q - 1)), 0) + served * 3));
+    // 12-07: a bér a közös alapértékből: egy jó műszak az óránkénti alapérték hatoda (óránként ~6 műszakra van energia), a teljesítménnyel arányosan (legfeljebb 130%)
+    const pay = made.length ? Math.max(1, Math.round(INCOME_BASE(L) / 6 * perf)) : 0;
     const { rows: [d] } = await c.query(`SELECT current_date::text AS d`);
     const appr = apprNext(pl, d.d, sh.station);
     // 12-06 (i): összesítő a Top 10 „Legtöbbet bedolgozó” listájához (műhelyenként műszak és elkészült darab)
@@ -2053,10 +2056,13 @@ router.get("/inn", handle((req, uid) => tx(uid, async c => {
 router.post("/inn/take", handle((req, uid) => {
   const w = innAt(uid), g = innGuest(w.map, String(req.body.guest || ""));
   if (!g || !near(w, g)) throw err(400, "Menj közelebb a vendéghez.");
-  return tx(uid, async c => {
+  return tx(uid, async (c, pl) => {
     const { rows: [sh] } = await c.query(`SELECT * FROM game_inn_shift WHERE user_id = $1 FOR UPDATE`, [uid]);
     if (!sh) throw err(400, "Előbb szólj a Fogadósnak, hogy felszolgálnál.");
+    const e = energyNow(pl);   // 12-07: minden vendég energiába kerül
+    if (sh.stage !== "carry" && e.now < INN_GUEST_ENERGY) throw err(400, `Elfáradtál: egy vendég ⚡ ${INN_GUEST_ENERGY} energia — most ${e.now}/${e.max}. Pihenj egy kicsit (percenként 2 pont jön vissza).`);
     if (sh.stage === "carry") throw err(400, sh.guest === g.id ? "Ő már várja a rendelését: koppints rá, és tálald!" : "Előbb vidd ki a tálcán lévő rendelést.");
+    await setEnergy(c, pl, e.now - INN_GUEST_ENERGY);
     const n = innColors(sh.level), seq = Array.from({ length: innLen(sh.level) }, () => crypto.randomInt(n));
     await c.query(`UPDATE game_inn_shift SET stage = 'taken', guest = $2, seq = $3, ncolors = $4, updated_at = now() WHERE user_id = $1`, [uid, g.id, JSON.stringify(seq), n]);
     return { seq, ncolors: n, speed: Math.max(320, 720 - sh.level * 40), shift: innView({ ...sh, stage: "taken", guest: g.id, seq, ncolors: n }) };
@@ -2088,7 +2094,8 @@ router.post("/inn/serve", handle((req, uid) => {
     const { rows: [sh] } = await c.query(`SELECT * FROM game_inn_shift WHERE user_id = $1 FOR UPDATE`, [uid]);
     if (!sh || sh.stage !== "carry") throw err(400, "Nincs nálad tálca.");
     if (sh.guest !== g.id) throw err(400, "Ez nem az ő rendelése!");
-    const len = sh.seq.length, tip = Math.round((3 + len * 2) * (1 + sh.level * 0.1));
+    // 12-07: a borravaló a közös alapértékből (Főzés szint): óránként ~30 vendégre van energia; a hosszabb rendelés többet ér
+    const len = sh.seq.length, tip = Math.max(1, Math.round(INCOME_BASE(lvl(pl, "cook")) / 30 * len / 7));
     const lv = sh.level + 1;
     await c.query(`UPDATE game_inn_shift SET stage = 'idle', guest = NULL, seq = NULL, wallet = wallet + $2, served = served + 1, level = $3, updated_at = now() WHERE user_id = $1`, [uid, tip, lv]);
     await c.query(`UPDATE game_players SET inn_level = GREATEST(inn_level, $2), cook_xp = cook_xp + $3 WHERE user_id = $1`, [uid, lv, Math.round(len / 2)]);
@@ -2107,9 +2114,12 @@ router.post("/bakery/start", handle((req, uid) => {
   const w = at(uid, "pekseg");
   if (Math.abs(w.x - PEK.x) + Math.abs(w.y - PEK.y) > 2) throw err(400, "Állj a pulthoz, a Pék néni mellé.");
   return tx(uid, async (c, pl) => {
+    const e = energyNow(pl);   // 12-07: a műszak energiába kerül (mint a bedolgozás)
+    if (e.now < SHIFT_ENERGY) throw err(400, `Egy műszak ⚡ ${SHIFT_ENERGY} energiába kerül — most ${e.now}/${e.max} van. Percenként 2 pont jön vissza.`);
+    await setEnergy(c, pl, e.now - SHIFT_ENERGY);
     const token = crypto.randomBytes(12).toString("hex"), level = pl.bakery_level || 1;
     bakeryShifts.set(uid, { token, start: Date.now(), level });
-    return { token, level, duration: BAKERY.duration };
+    return { token, level, duration: BAKERY.duration, energy: { now: e.now - SHIFT_ENERGY, max: e.max, cost: SHIFT_ENERGY } };
   });
 }));
 router.post("/bakery/finish", handle((req, uid) => {
@@ -2121,10 +2131,12 @@ router.post("/bakery/finish", handle((req, uid) => {
   const cap = Math.ceil(BAKERY.duration / (Math.max(3.2, 7 - sh.level * 0.5) * 0.7)) + 4;
   const n = (k, max) => Math.max(0, Math.min(max, parseInt(req.body[k]) || 0));
   const served = n("served", cap), perfect = n("perfect", cap + 5), lost = n("lost", cap), burnt = n("burnt", 99);
-  const pay = served * BAKERY.perServed * (1 + 0.1 * (sh.level - 1)) + perfect * BAKERY.perPerfect;
-  const reward = Math.round(Math.min(pay, 500));
+  // 12-07: a közös alapértékből (Főzés szint): egy jó műszak az óránkénti alapérték hatoda; a teljesítmény a várható vevőszámhoz mérve (legfeljebb 130%)
+  const expServed = 0.6 * BAKERY.duration / Math.max(3.2, 7 - sh.level * 0.5);
+  const perfB = Math.min(1.3, (served + 0.3 * perfect) / expServed);
   const levelUp = served >= 6 + sh.level * 2 && lost <= 2;
   return tx(uid, async (c, pl) => {
+    const reward = served ? Math.max(1, Math.round(INCOME_BASE(lvl(pl, "cook")) / 6 * perfB)) : 0;
     await c.query(`UPDATE game_players SET coins = coins + $2, cook_xp = cook_xp + $3, bakery_level = bakery_level + $4 WHERE user_id = $1`,
       [uid, reward, served, levelUp ? 1 : 0]);
     if (served > 0) await goal(c, pl, "bake", 1);
