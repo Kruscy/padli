@@ -1,7 +1,7 @@
 /* 12-06: a festett portrék verziója — új portré feltöltésekor emeld, különben a böngésző még órákig a korábbi 404-et mutatja */
 export const PORTRAIT_V = 3;
-import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210s";
-import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210s";
+import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210t";
+import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210t";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -473,7 +473,10 @@ export const VIEW_SPOTS = [{ id: "v_varos", map: "town", x: 28, y: 20 }, { id: "
   for (let i = 0, t = 0; i < 520 && t < 20000; t++) { const x = ri(3, VW - 4), y = ri(3, VH - 4);
     if (g[y][x] !== "g" || keep.has(`${x},${y}`)) continue;
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy][x + dx] === "t")) { st(x, y, "n"); i++; } }
-  for (let i = 0, t = 0; i < 140 && t < 8000; t++) { const x = ri(3, VW - 4), y = ri(3, VH - 4); if (g[y][x] === "g" && !keep.has(`${x},${y}`)) { st(x, y, "x"); i++; } }
+  // 12-07 (f): a szikla rajza 2 mező széles, középen — vízszintesen 3 mezőt foglal (bal és jobb oldala „Z”), mögé (fölé) be lehet menni
+  const rockOk = (x, y) => [-1, 0, 1].every(dx => "gf".includes(g[y]?.[x + dx] || "t") && !keep.has(`${x + dx},${y}`));
+  const putRock = (x, y) => { st(x, y, "x"); st(x - 1, y, "Z"); st(x + 1, y, "Z"); };
+  for (let i = 0, t = 0; i < 140 && t < 8000; t++) { const x = ri(3, VW - 4), y = ri(3, VH - 4); if (g[y][x] === "g" && rockOk(x, y)) { putRock(x, y); i++; } }
   // 12-07 (c): csonkok (S) és kidőlt farönkök (L) — az erdőszéleken és a tisztásokon (külön véletlensorral)
   let dseed = 777; const dr = () => (dseed = (dseed * 16807) % 2147483647) / 2147483647, dri = (a, b) => a + Math.floor(dr() * (b - a + 1));
   for (const [ch, want] of [["S", 170], ["L", 110]]) for (let i = 0, t = 0; i < want && t < 30000; t++) {
@@ -531,7 +534,7 @@ export const VIEW_SPOTS = [{ id: "v_varos", map: "town", x: 28, y: 20 }, { id: "
       if ((type === "levendula" || type === "csalan") && !nearWater(x, y) && rn() < 0.7) continue;  // inkább vízparton
       if ([...used].some(u => { const [ux, uy] = u.split(",").map(Number); return Math.abs(ux - x) + Math.abs(uy - y) < 3; })) continue;   // szétszórva (12-07 (b): sűrűbben)
       used.add(key); WILD_NODE_LIST.push({ id: `w${nid++}`, type, x, y }); k++;
-      if (type === "vas" || type === "rez" || type === "szen") for (const [dx, dy] of [[1, -1], [-1, 1]]) if (g[y + dy]?.[x + dx] === "g" && !road.has(`${x + dx},${y + dy}`) && !nearDeco(x + dx, y + dy) && rn() < 0.6) st(x + dx, y + dy, "x");
+      if (type === "vas" || type === "rez" || type === "szen") for (const [dx, dy] of [[1, -1], [-1, 1]]) if (g[y + dy]?.[x + dx] === "g" && !road.has(`${x + dx},${y + dy}`) && !nearDeco(x + dx, y + dy) && rockOk(x + dx, y + dy) && ![-1, 0, 1].some(d => used.has(`${x + dx + d},${y + dy}`)) && rn() < 0.6) putRock(x + dx, y + dy);
     }
   }
   const NODE_AT = new Map(WILD_NODE_LIST.map(q => [`${q.x},${q.y}`, q]));
