@@ -1,7 +1,7 @@
 /* 12-06: a festett portrék verziója — új portré feltöltésekor emeld, különben a böngésző még órákig a korábbi 404-et mutatja */
 export const PORTRAIT_V = 3;
-import { buildDepth } from "./dungeon-gen.js?v=20261210b";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261210b";
+import { buildDepth } from "./dungeon-gen.js?v=20261210c";
+import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261210c";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,

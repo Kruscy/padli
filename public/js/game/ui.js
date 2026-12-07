@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY, maxTargetQ, starUnits, WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive, knowsRecipe, EXAM_MASTER, recipeShop, RECIPE_SHOP_LVL } from "./craft-data.js?v=20261210b";
-import { runStages } from "./minigames.js?v=20261210b";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261210b";
-import { MOBS, MAPS as GMAPS, PORTRAIT_V } from "./town-map.js?v=20261210b";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261210b";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261210b";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY, maxTargetQ, starUnits, WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive, knowsRecipe, EXAM_MASTER, recipeShop, RECIPE_SHOP_LVL } from "./craft-data.js?v=20261210c";
+import { runStages } from "./minigames.js?v=20261210c";
+import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261210c";
+import { MOBS, MAPS as GMAPS, PORTRAIT_V } from "./town-map.js?v=20261210c";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261210c";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261210c";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -234,8 +234,8 @@ export async function openBag(sel = null) {
 /* ── Bolt ── */
 /* 12-06: sok lett az áru → kategóriák */
 const SHOP_LABEL = { kovacsmuhely: "a Kovácsnál", bajitalbolt: "a Bájitalosnál", piac: "a Piacon", asztalos: "az Asztalosnál", szabo: "a Szabónál", ekszeresz: "az Ékszerésznél" };
-const SHOP_CATS = [["recept", "📜 Receptek"], ["fegyver", "⚔️ Fegyverek"], ["pancel", "🛡️ Páncélok"], ["ekszer", "💍 Ékszerek"], ["szakmai", "🧥 Szakmai felszerelés"], ["eszkoz", "🛠️ Eszközök"],
-  ["ital", "🧪 Italok"], ["etel", "🍲 Ételek"], ["anyag", "🪨 Alapanyagok"], ["butor", "🛋️ Bútorok"], ["ritka", "💎 Ritkaságok"], ["egyeb", "📦 Egyéb"]];
+const SHOP_CATS = [["fegyver", "⚔️ Fegyverek"], ["pancel", "🛡️ Páncélok"], ["ekszer", "💍 Ékszerek"], ["szakmai", "🧥 Szakmai felszerelés"], ["eszkoz", "🛠️ Eszközök"],
+  ["ital", "🧪 Italok"], ["etel", "🍲 Ételek"], ["anyag", "🪨 Alapanyagok"], ["butor", "🛋️ Bútorok"], ["ritka", "💎 Ritkaságok"], ["recept", "📜 Receptek"], ["egyeb", "📦 Egyéb"]];
 export function itemCat(id) {
   const it = ITEMS[id]; if (!it) return "egyeb";
   if (it.recipe) return "recept";   // 12-07
@@ -248,11 +248,12 @@ export function itemCat(id) {
   return "anyag";
 }
 /* sorok csoportosítva: chip-szűrő + fejlécek; rows: [{ id, html }] */
-function catView(rows, sel) {
+function catView(rows, sel, noAll = false) {   // noAll (12-07, boltok): nincs „Mind” nézet, alapból az első kategória
   const by = {}; for (const r of rows) (by[itemCat(r.id)] ||= []).push(r.html);
   const cats = SHOP_CATS.filter(([k]) => by[k]);
   if (cats.length < 2) return rows.map(r => r.html).join("");
-  const chips = `<div class="gcats"><button type="button" data-cat="" class="${!sel ? "on" : ""}">Mind</button>${cats.map(([k, n]) => `<button type="button" data-cat="${k}" class="${sel === k ? "on" : ""}">${n} <small>${by[k].length}</small></button>`).join("")}</div>`;
+  if (noAll && (!sel || !by[sel])) sel = cats[0][0];
+  const chips = `<div class="gcats">${noAll ? "" : `<button type="button" data-cat="" class="${!sel ? "on" : ""}">Mind</button>`}${cats.map(([k, n]) => `<button type="button" data-cat="${k}" class="${sel === k ? "on" : ""}">${n} <small>${by[k].length}</small></button>`).join("")}</div>`;
   return chips + cats.filter(([k]) => !sel || sel === k).map(([k, n]) => `<h4 class="gcat-h">${n}</h4>${by[k].join("")}`).join("");
 }
 export async function openShop(shopId) {
@@ -287,7 +288,7 @@ export async function openShop(shopId) {
         catView(rows.map(([it, q, n, qs]) => ({ id: it, html: `<div class="grow gclick ${n === 0 ? "locked" : ""} ${q ? tierCls(q) : ""}" data-info="${it}">${icon(it)}<div class="gname">${q ? iname(it, q) + " " + stars(q) : esc(ITEMS[it].name)} <span class="gmore">ⓘ</span><small>Nálad: ${have(it)}${n != null ? ` · készleten: <b>${n}</b>` : ""}</small>
           ${qs.length > 1 ? `<span class="gqchips">${qs.map(([x, k]) => `<button type="button" class="${x === q ? "on" : ""} ${tierCls(x)}" data-selq="${it}|${x}" title="${k} db · ${moneyText(buyPriceQ(shopId, it, x))}">${x > 3 ? `★★★+${x - 3}` : "★".repeat(x)} <small>${k}</small></button>`).join("")}</span>` : ""}</div>
         <span class="gprice">${money(q != null ? buyPriceQ(shopId, it, q) : buyPrice(shopId, it))}</span>
-        <button type="button" data-buy="${it}" data-q="${q ?? ""}" data-n="1" ${n === 0 ? "disabled" : ""}>+1</button><button type="button" data-buy="${it}" data-q="${q ?? ""}" data-n="5" ${n != null && n < 5 ? "disabled" : ""}>+5</button></div>` })), cat);
+        <button type="button" data-buy="${it}" data-q="${q ?? ""}" data-n="1" ${n === 0 ? "disabled" : ""}>+1</button><button type="button" data-buy="${it}" data-q="${q ?? ""}" data-n="5" ${n != null && n < 5 ? "disabled" : ""}>+5</button></div>` })), cat, true);
     } else if (t === "contrib") {
       const r = await fetch(`/api/game/contrib?shop=${shopId}`).then(x => x.json()).catch(() => ({ list: [] }));
       list.innerHTML = `<p class="gmuted">Akik az elmúlt 7 napban áruval töltötték a bolt készletét (eladás, céhes kérés, gyártási rend). 🟢 = most is szállít.</p>` +
@@ -316,7 +317,7 @@ export async function openShop(shopId) {
       list.innerHTML = `<p class="gmuted">Amiből már sok van a polcon, azért kevesebbet fizetnek; ha tele a polc, nem veszik át.</p>` + catView(rows.map(r => ({ id: r.item, html: `<div class="grow gclick ${r.max ? "" : "locked"}" data-info="${r.item}">${icon(r.item)}<div class="gname">${iname(r.item, r.q)} ${stars(r.q)} <span class="gmore">ⓘ</span><small>Nálad: ${r.qty}${STOCKED.includes(shopId) ? ` · polcon: ${stk(r.item)}${fac(r.item) < 1 && fac(r.item) > 0 ? ` · túl sok van belőle: ${Math.round(fac(r.item) * 100)}% ár` : ""}` : ""}</small></div>
         ${r.max ? `<span class="gprice">${money(unit(r.item, r.q))}/db</span>
         ${r.max > 1 ? `<input type="number" class="gnum" min="1" max="${r.max}" value="${r.max}" data-sq="${r.item}|${r.q}" title="Hány darabot adsz el?">` : ""}
-        <button type="button" data-sellx="${r.item}|${r.q}|${r.max}">Eladom${r.max > 1 ? ` <small data-sum="${r.item}|${r.q}">(${moneyText(unit(r.item, r.q) * r.max)})</small>` : ""}</button>` : `<span class="gprice">tele a polc</span>`}</div>` })), cat)
+        <button type="button" data-sellx="${r.item}|${r.q}|${r.max}">Eladom${r.max > 1 ? ` <small data-sum="${r.item}|${r.q}">(${moneyText(unit(r.item, r.q) * r.max)})</small>` : ""}</button>` : `<span class="gprice">tele a polc</span>`}</div>` })), cat, true)
         || '<p class="gmuted">Nincs nálad olyan, amit itt megvennének (a felszerelt darabot nem adhatod el).</p>';
     }
   };
@@ -1381,7 +1382,7 @@ export async function openRequestForm(shopId, pick = null, all = false, rcat = "
       Aki elhozza, a céhben adja át, és a kis futár kiviszi neked, amint a városban vagy. ${REQ_DAYS_UI} nap után lejár, a maradék pénz visszajár.</p>${card}
     <p class="gmuted" style="font-size:12px">A bolt árui mellett itt a kasztodhoz (${esc(CLASS_HU[myCls] || myCls)}) illő összes felszerelés is kérhető, bármelyik műhely készíti. Más kaszt fegyverét és páncélját nem kérheted.</p>
     ${own.length ? `<div class="gbtns" style="justify-content:flex-start"><button type="button" class="gsecondary" data-all="${all ? "" : "1"}">${all ? "🏪 Csak ennek a boltnak az árui" : "🌐 Minden tárgy"}</button></div>` : ""}
-    <div id="rqList">${catView(rows, rcat)}</div>`);
+    <div id="rqList">${catView(rows, rcat, true)}</div>`);
   if (it) {
     const pay = body.querySelector("#rqPay"), qty = body.querySelector("#rqQty");
     const upd = () => { const n = Math.max(1, +qty.value || 1), p = Math.max(1, +pay.value || 1);
@@ -1601,7 +1602,7 @@ export function runAction(action) {
   else if (action === "forge") openForge();
   else if (action === "padli:ask") openAsk();
   else if (kind === "exam") openExam(arg);   // 12-07
-  else if (kind === "appr") import("./workshops.js?v=20261210b").then(m => m.startShift(arg));   // 12-06 (g): bedolgozás mini-játékkal
+  else if (kind === "appr") import("./workshops.js?v=20261210c").then(m => m.startShift(arg));   // 12-06 (g): bedolgozás mini-játékkal
   else if (action === "arena:heal") api("arena/heal", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
   else if (action === "guard:kit") api("guard/kit", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
   else if (action === "guard:ok") api("guard/ok", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
@@ -1626,8 +1627,8 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261210b").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261210b").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261210c").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261210c").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
 
