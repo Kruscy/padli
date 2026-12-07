@@ -219,7 +219,7 @@ export const DIALOGS = {
       a: { text: "*kling-klang* ...Hé! Vigyázz, forró a vas!", next: "b" },
       b: { text: "Kovácsműhely. Itt készülnek a vödrök, a patkók, a szerszámok, meg minden, ami kemény. Na, mi lesz?", choices: [
         { label: "⚒️ Kovácsolok", action: "craft:kovacsmuhely" },
-        { label: "🔥 Bedolgozom a kohónál és az üllőnél (XP)", action: "appr:kovacsmuhely" },
+        { label: "🔥 Bedolgozom a kohónál és az üllőnél (XP, ⚡20)", action: "appr:kovacsmuhely" },
         { label: "🛒 Vásárolok / eladok", action: "shop:kovacsmuhely" },
         { label: "🔧 Javítás és fejlesztés", action: "forge" },
         { label: "Hogyan kell?", next: "munka" },
@@ -276,7 +276,7 @@ export const DIALOGS = {
       a: { text: "Fűrészpor mindenhol, bocs a rendetlenségért. Mi járatban?", next: "b" },
       b: { text: "Bútort csinálnál, vagy vennél valamit?", choices: [
         { label: "🪚 Dolgozom", action: "craft:asztalos" },
-        { label: "🪚 Bedolgozom hátul a műhelyben (XP)", action: "appr:asztalos" },
+        { label: "🪚 Bedolgozom hátul a műhelyben (XP, ⚡20)", action: "appr:asztalos" },
         { label: "🛒 Vásárolok / eladok", action: "shop:asztalos" },
         { label: "Hogyan kell?", next: "munka" },
         { label: "Csak néztem.", next: "pa" },
@@ -292,7 +292,7 @@ export const DIALOGS = {
       a: { text: "Gyere csak beljebb, csak vigyázz, mindenhol tű és cérna! Teréz vagyok, a szabó.", next: "b" },
       b: { text: "Bőrvértet, talárt, munkaruhát varrnál? Vagy vennél valamit?", choices: [
         { label: "🧵 Dolgozom", action: "craft:szabo" },
-        { label: "🧵 Bedolgozom a varrógépeknél (XP)", action: "appr:szabo" },
+        { label: "🧵 Bedolgozom a varrógépeknél (XP, ⚡20)", action: "appr:szabo" },
         { label: "🛒 Vásárolok / eladok", action: "shop:szabo" },
         { label: "Mit készítesz?", next: "mit" },
         { label: "Csak nézelődöm.", next: "pa" },
@@ -308,7 +308,7 @@ export const DIALOGS = {
       a: { text: "Üdv a műhelyemben! Vigyázz, a pulton gyémántpor van. Ékszerész Edit vagyok.", next: "b" },
       b: { text: "Gyűrűt, fülbevalót, nyakláncot vagy karkötőt készítenél? Vagy vennél valamit?", choices: [
         { label: "💎 Dolgozom", action: "craft:ekszeresz" },
-        { label: "💎 Bedolgozom: kőfoglalás (XP)", action: "appr:ekszeresz" },
+        { label: "💎 Bedolgozom: kőfoglalás (XP, ⚡20)", action: "appr:ekszeresz" },
         { label: "🛒 Vásárolok / eladok", action: "shop:ekszeresz" },
         { label: "Mire jók az ékszerek?", next: "mire" },
         { label: "Honnan szerzek anyagot?", next: "anyag" },
@@ -343,7 +343,7 @@ export const DIALOGS = {
       a: { text: "Óóó, egy vásárló! Vagy... egy tanonc? Mindkettőnek örülök. Vigyázz, a lila üveg harap.", mood: "vidam", next: "b" },
       b: { text: "Mit szeretnél?", choices: [
         { label: "⚗️ Főzök", action: "craft:bajitalbolt" },
-        { label: "🧪 Bedolgozom a főzőasztalnál (XP)", action: "appr:bajitalbolt" },
+        { label: "🧪 Bedolgozom a főzőasztalnál (XP, ⚡20)", action: "appr:bajitalbolt" },
         { label: "🛒 Vásárolok / eladok", action: "shop:bajitalbolt" },
         { label: "Hogyan kell?", next: "munka" },
         { label: "Csak nézelődöm.", next: "pa" },

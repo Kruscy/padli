@@ -1183,6 +1183,7 @@ const APPR_SHIFT = {
   bajitalbolt:  { dur: 90, expect: 7, maxPer: 4 },   // 12-06 (j): őrlés, szárítás, lepárlás, keverés a recept szerint
 };
 const apprShifts = new Map();   // uid → { token, station, start, products, level }
+const APPR_ENERGY = 20;   // 12-07: egy bedolgozós műszak energiába kerül (ugyanaz az energia, mint a tanyán)
 /* 12-06 (g): saját műhelysarok bérlése (napidíj a szakma szintjével nő, 25–60 bronz) */
 router.post("/workshop/rent", handle((req, uid) => {
   const station = String(req.body.station || "");
@@ -1206,12 +1207,15 @@ router.post("/appr/start", handle((req, uid) => {
   return tx(uid, async (c, pl) => {
     const { rows: [dd] } = await c.query(`SELECT current_date::text AS d`);
     const today = apprDone(pl, dd.d, station) + 1;   // 12-06 (i): hányadik mai műszak itt (nincs korlát)
+    const e = energyNow(pl);
+    if (e.now < APPR_ENERGY) throw err(400, `Egy bedolgozós műszak ⚡ ${APPR_ENERGY} energiába kerül — most ${e.now}/${e.max} van. Percenként 1 pont visszajön, vagy igyál Energiaitalt / Gazdaerő-főzetet.`);
+    await setEnergy(c, pl, e.now - APPR_ENERGY);
     const skill = Object.keys(SKILLS).find(k => SKILLS[k].station === station), L = lvl(pl, skill);
     const ids = Object.keys(RECIPES).filter(id => RECIPES[id].station === station && RECIPES[id].lvl <= L).sort((a, b) => RECIPES[b].lvl - RECIPES[a].lvl).slice(0, 4);
     if (!ids.length) throw err(400, "Még semmit nem tudsz itt elkészíteni.");
     const token = crypto.randomBytes(12).toString("hex");
     apprShifts.set(uid, { token, station, start: Date.now(), products: ids, level: L });
-    return { token, duration: cfg.dur, level: L, products: ids, recipeLvl: Object.fromEntries(ids.map(id => [id, RECIPES[id].lvl])), stages: Object.fromEntries(ids.map(id => [id, RECIPES[id].stages])), today };
+    return { token, duration: cfg.dur, level: L, products: ids, recipeLvl: Object.fromEntries(ids.map(id => [id, RECIPES[id].lvl])), stages: Object.fromEntries(ids.map(id => [id, RECIPES[id].stages])), today, energy: { now: e.now - APPR_ENERGY, max: e.max, cost: APPR_ENERGY } };
   });
 }));
 router.post("/appr/finish", handle((req, uid) => {

@@ -3,8 +3,8 @@
    Ékszerész: precíz kőfoglalás — forgó foglalaton a köveket pontosan a csipesz alá kell illeszteni (nagyítóval lassítható).
    Asztalos:  hátsó műhely — futkosás a faraktár, a fűrészgép és a munkaasztalok között a megadott sorrendben.
    A kész darabok fele a mester polcára kerül (onnan bárki megveheti); a tapasztalat és a bér a tiéd. */
-import { toast, closePanel, loadState } from "./ui.js?v=20261209j";
-import { ITEMS } from "./craft-data.js?v=20261209j";
+import { toast, closePanel, loadState } from "./ui.js?v=20261209k";
+import { ITEMS } from "./craft-data.js?v=20261209k";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -30,7 +30,7 @@ const GAMES = { szabo: () => tailor, ekszeresz: () => jeweler, asztalos: () => c
 export async function startShift(station) {
   let st;
   try { st = await api("appr/start", { station }); } catch (e) { return toast(e.message, true); }
-  $("gpTitle").innerHTML = `${TITLES[station]} · ma itt a(z) ${st.today}. műszakod`;
+  $("gpTitle").innerHTML = `${TITLES[station]} · ma itt a(z) ${st.today}. műszakod · ⚡ −${st.energy?.cost ?? 0} (maradt ${st.energy?.now ?? "?"}/${st.energy?.max ?? "?"})`;
   $("gpBody").onclick = null; $("gpBody").onpointerdown = null;
   $("gpClose").hidden = true; $("gPanel").hidden = false;
   let res;
