@@ -83,7 +83,7 @@ export const BATTLE_ITEMS = {
   manaelixir:    { mana: 180, fx: "spark" },
   erosito:     { status: "erositett", turns: 3, fx: "boost" },
   tisztanlatas:{ status: "aldott", turns: 3, fx: "shield" },
-  gulyas: { heal: 60, fx: "aura" }, lecso: { heal: 45, fx: "aura" }, kenyer: { heal: 25, fx: "aura" }, almaspite: { heal: 60, fx: "aura" },
+  gulyas: { heal: 60, fx: "aura" }, farkaspecsenye: { heal: 50, fx: "aura" }, barlangi_porkolt: { heal: 70, fx: "aura" }, lecso: { heal: 45, fx: "aura" }, kenyer: { heal: 25, fx: "aura" }, almaspite: { heal: 60, fx: "aura" },
 };
 export const potionQ = q => 1 + 0.15 * Math.max(0, (q || 1) - 1);
 export const healOf = (id, q) => Math.round((BATTLE_ITEMS[id]?.heal || 0) * potionQ(q));

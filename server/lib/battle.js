@@ -40,7 +40,7 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 /* ── szörnyek a térképen ── */
 function mobsOf(mapId) {
   const now = Date.now();
-  return (MOBS[mapId] || []).filter(m => !(mobState.get(m.id)?.deadUntil > now)).map(m => ({ id: m.id, kind: m.kind, x: m.x, y: m.y, boss: !!m.boss, big: !!m.big, busy: !!mobState.get(m.id)?.battle,
+  return (MOBS[mapId] || []).filter(m => !(mobState.get(m.id)?.deadUntil > now)).map(m => ({ id: m.id, kind: m.kind, x: m.x, y: m.y, boss: !!m.boss, big: !!m.big, busy: !!mobState.get(m.id)?.battle, adapt: !!m.adapt,
     rec: m.rec || Math.max(...m.pack.map(k => recommendedLevel(k, m.scale || 1))) }));
 }
 /* az élő szörny mezőjére nem lehet lépni (a folyosón így elállja az utat) */
@@ -139,8 +139,15 @@ function makeEnemy(kind, i, scale = 1, hpF = 1, atkF = 1) {
 
 /* 12-05: a főellenségek és a fél-bossok (vadászatok) a csapat legmagasabb szintű tagjához igazodnak: az ajánlott szint fölött
    szintenként +10% életerő és +8% sebzés (a kísérőiknek is); a jutalom (XP, pénz, a vadászat díja) szintenként +10%. */
+/* 12-07: alkalmazkodó szörnyek (a vadon barlangja): úgy erősödnek, hogy az ajánlott szintjük a csapat legmagasabb szintje legyen;
+   a mélyebb kazamataszintekhez hasonlóan szintenként keményebbek, a jutalom is nő. */
+function adaptTo(mob, L) {
+  // a Mélykazamata szintjeihez mérve (8. szint ≈ 28. szint: szorzó 2,5, életerő ×3,6): itt kicsit szelídebb — gyors harc
+  const k = Math.max(0, Math.min(40, L - 1)), sc = 1 + 0.06 * k;
+  return { L, scale: mob.pack.map(() => sc), hpF: Math.min(3, 0.8 + 0.06 * k), atkF: Math.min(2.4, 0.9 + 0.04 * k), rewardF: (mob.rewardF || 1) * (1 + 0.05 * k) };
+}
 function levelScale(b) {
-  const mob = b.mob; if (!mob) return;
+  const mob = b.mob; if (!mob || mob.adapt) return;
   const main = b.enemies[0]; if (!main) return;
   const big = mob.boss || mob.hunt;
   if (!big && !mob.rec) return;   // 12-06: a 2. szinttől a sima szörnyek is (szelídebben: +6% életerő, +5% sebzés szintenként, legfeljebb 15 szintig)
@@ -234,9 +241,15 @@ async function start(p, mobId, force = false) {
   if (!force && !near(p, mob)) return sendToUser(p.id, { t: "g:toast", text: "Menj közelebb." });
   if (p.inBattle) return;
   const me = await loadFighter(p.id, p.name);
-  const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: !!mob.boss, round: 1, phase: "choose",
-              party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => makeEnemy(k, i, i && mob.escortScale ? mob.escortScale : mob.scale || 1, mob.hpF || 1, mob.atkF || 1)), deadline: Date.now() + ROUND_MS, log: [] };
+  let ad = null;
+  if (mob.adapt) {   // a csapat legmagasabb szintű tagja számít (akkor is, ha később szállnak be)
+    const ids = partyMembers(p.id), { rows } = ids.length ? await pool.query(`SELECT combat_xp FROM game_players WHERE user_id = ANY($1)`, [ids]) : { rows: [] };
+    ad = adaptTo(mob, Math.max(me.lvl || 1, ...rows.map(r => combatLevel(r.combat_xp))));
+  }   // 12-07: a barlang szörnyei a harcoló szintjéhez igazodnak
+  const b = { id: crypto.randomBytes(6).toString("hex"), map: p.map, mob, boss: !!mob.boss, round: 1, phase: "choose", ...(ad ? { rewardF: ad.rewardF, adaptL: ad.L } : {}),
+              party: [me, ...(await loadMercs(me))].slice(0, MAX_PARTY), enemies: mob.pack.map((k, i) => ad ? makeEnemy(k, i, ad.scale[i], ad.hpF, ad.atkF) : makeEnemy(k, i, i && mob.escortScale ? mob.escortScale : mob.scale || 1, mob.hpF || 1, mob.atkF || 1)), deadline: Date.now() + ROUND_MS, log: [] };
   b.t0 = Date.now(); for (const f of b.party) f.hp0 = f.hp;
+  if (ad) for (const e of b.enemies) e.lvl = ad.L;   // 12-07: a barlangban a szörny szintje = a harcolóé
   levelScale(b);
   partyScale(b);
   battles.set(b.id, b);
@@ -788,6 +801,8 @@ async function finish(b, result, events) {
     const lk = winners.filter(w => w.luck);   // Szerencsefőzet: dupla esély, és a szerencsésé lesz
     for (const w of lk) rewards[w.uid].lucky = true;
     for (const e of b.enemies) for (const [it, ch] of Object.entries(ENEMIES[e.kind].drops || {})) if (Math.random() < (lk.length ? Math.min(0.95, ch * 2) : ch)) rewards[pick(lk.length ? lk : winners).uid].items.push(it);
+    // 12-07: helyhez kötött zsákmány (a vadon barlangja: speciális húsok) — mob.drops: { szörnyfajta: { tárgy: esély } }
+    if (mob.drops && winners.length) for (const e of b.enemies) for (const [it, ch] of Object.entries(mob.drops[e.kind] || {})) if (Math.random() < (lk.length ? Math.min(0.95, ch * 1.5) : ch)) rewards[pick(lk.length ? lk : winners).uid].items.push(it);
     // a Mélykazamata mélyén (4. szinttől) Erősítőkő is akadhat
     const depth = +(/^melyseg(\d+)$/.exec(b.map)?.[1] || 0);
     if (depth >= 2 && winners.length && Math.random() < 0.08 + 0.03 * (depth - 2)) rewards[pick(winners).uid].items.push("erositoko");   // 12-06: a 2. szinttől (4.-től volt)

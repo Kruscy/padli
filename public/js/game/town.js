@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210e";
-import { DIALOGS } from "./dialogs.js?v=20261210e";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210e";
-import { FURNITURE, ITEMS, RECIPES } from "./craft-data.js?v=20261210e";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210e";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210e";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210e";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210e";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210g";
+import { DIALOGS } from "./dialogs.js?v=20261210g";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210g";
+import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210g";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210g";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210g";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210g";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210g";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -93,7 +93,7 @@ function buildTown(g, OBJECTS, map) {
     const c = map.grid[y][x], X = x * T, Y = y * T;
     const border = x < 2 || y < 2 || x >= map.w - 2 || y >= map.h - 2;
     if (c === "t") {
-      if (border) {
+      if (border || map.wild) {                          // 12-07: a vadon erdeje is sűrű, kis fákból (kevesebb rajzolás)
         if ((x + y) % 2) continue;                       // a szegélyen minden második mezőre (sűrű erdő)
         const s = (x * 7 + y * 3) % 3 === 0 ? [32, 0, 32, 32] : [0, 0, 32, 32];
         add("TilesetNature", s, X - 8, Y - 16, y);
@@ -107,6 +107,17 @@ function buildTown(g, OBJECTS, map) {
     else if (c === "c" && !statue) { statue = true; add("TilesetHouse", [48, 240, 32, 32], X, Y, y + 1); }
   }
   for (const hs of map.houses) add(hs.img || "TilesetHouse", hs.sprite, hs.x * T, hs.y * T, hs.y + hs.h - 1, { label: hs.name, lw: hs.w });
+  // 12-07: a vadon gyűjtőhelyei (érc, fa, juhar, virágok, gomba, farkasnyom)
+  if (map.wild) for (const sp of map.spots) if (sp.wild) {
+    const X = sp.x * T, Y = sp.y * T, t = sp.wild, ii = img => { if (!(img in IMG)) { IMG[img] = null; loadImg(img, `${A}${img.slice(2)}`); } return img; };
+    if (t === "vas") add("TilesetNature", [64, 224, 16, 16], X, Y, sp.y);
+    else if (t === "rez") add("TilesetNature", [64, 240, 16, 16], X, Y, sp.y);
+    else if (t === "szen") add("TilesetNature", [96, 224, 16, 16], X, Y, sp.y);
+    else if (t === "fa") add("TilesetNature", [0, 128, 32, 32], X - 8, Y - 16, sp.y);
+    else if (t === "nedv") { add("TilesetNature", [32, 0, 32, 32], X - 8, Y - 16, sp.y); add(ii("i:items/honey.png"), [0, 0, 16, 16], X + 2, Y + 2, sp.y + 0.01, { dw: 10, dh: 10 }); }
+    else if (t === "farkas") add(ii("i:chars/Fenevad.png"), [0, 0, 16, 16], X, Y - 2, sp.y);
+    else { const ic = ITEMS[WILD_NODES[t]?.item]?.icon; if (ic) add(ii(`i:items/${ic}`), [0, 0, 16, 16], X + 2, Y + 2, sp.y, { dw: 12, dh: 12 }); }
+  }
   for (const d of map.deco || []) {                 // díszek (siló, víztorony, munkapad…); „i:” = tárgyikon
     if (d.img.startsWith("i:") && !(d.img in IMG)) { IMG[d.img] = null; loadImg(d.img, `${A}${d.img.slice(2)}`); }
     add(d.img, d.s, d.x * T, d.y * T, d.y + d.h - 1, d.label ? { label: d.label, lw: d.w } : { dw: d.dw, dh: d.dh });
@@ -253,7 +264,7 @@ function connect() {
       if (cur.kind === "dungeon" || cur.kind === "town") explLoad(curId); customers = []; mobs = m.mobs || []; mobAfter = null;
       me = { ...m.you }; myAnim = null; path = []; talkAfter = null; playerAfter = null; portalAfter = null; waitPortal = 0;
       others.clear(); for (const p of m.players) addOther(p);
-      $("gPlace").textContent = curId === "tanya" ? "🌾 Gyuri gazda tanyája" : cur.kind === "town" ? "🏘️ Townia" : cur.kind === "dungeon" ? `🕳️ ${cur.name}` : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
+      $("gPlace").textContent = curId === "tanya" ? "🌾 Gyuri gazda tanyája" : curId === "vadon" ? "🌲 Nyugati vadon" : curId === "barlang" ? "🦇 A vadon barlangja" : cur.kind === "town" ? "🏘️ Townia" : cur.kind === "dungeon" ? `🕳️ ${cur.name}` : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
       clearInterval(shopPoll); shopPoll = null;
       if (curId === "fogado" || curId === "fogado2") loadShift().then(() => innHud(true)); else innHud(false);
       clearInterval(farmPoll); farmPoll = null;
@@ -952,7 +963,7 @@ function render(now) {
   }
   for (const q of mobs) {
     const e = ENEMIES[q.kind]; if (!e || !canSee(q.x, q.y)) continue;
-    list.push({ base: q.y + (q.big ? 1 : 0) + .01, x: q.x, y: q.y, mob: q, sprite: e.boss ? null : `${A}mobs/${e.sheet}`, dir: "down", name: `${q.boss ? "👹 " : ""}${e.name} (${q.rec || 1}+)${q.busy ? " ⚔️" : ""}`,
+    list.push({ base: q.y + (q.big ? 1 : 0) + .01, x: q.x, y: q.y, mob: q, sprite: e.boss ? null : `${A}mobs/${e.sheet}`, dir: "down", name: `${q.boss ? "👹 " : ""}${e.name} (${q.adapt ? "⚖️ a szintedhez igazodik" : `${q.rec || 1}+`})${q.busy ? " ⚔️" : ""}`,
                 npc: { name: e.name }, frame: Math.floor(now / 250) % 4 });
   }
   for (const c of customers) {

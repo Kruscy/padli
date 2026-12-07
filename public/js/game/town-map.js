@@ -1,7 +1,7 @@
 /* 12-06: a festett portrék verziója — új portré feltöltésekor emeld, különben a böngésző még órákig a korábbi 404-et mutatja */
 export const PORTRAIT_V = 3;
-import { buildDepth } from "./dungeon-gen.js?v=20261210e";
-import { FARM_SPOTS, FARM_BEDS } from "./craft-data.js?v=20261210e";
+import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210g";
+import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210g";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -67,6 +67,8 @@ for (const hs of HOUSES) {
 
 // keleti kapu: a főút kifut az erdőn át a Tanyára
 rect(W - 2, 17, 2, 2, "p");
+// 12-07: nyugati kapu: ki a Nyugati vadonba
+rect(0, 17, 2, 2, "p");
 set(W - 3, 16, "s");
 
 // tó délen sziklákkal, bokros kert délkeleten
@@ -113,6 +115,7 @@ export const TOWN = {
   blocked: (x, y) => x < 0 || y < 0 || x >= W || y >= H || BLOCK.has(grid[y][x]) || npcAt.has(`${x},${y}`),
   portal: (x, y) => {
     if (x === W - 1 && (y === 17 || y === 18)) return { map: "tanya", x: 1, y: y - 4, dir: "right" };   // keleti kapu → Tanya
+    if (x === 0 && (y === 17 || y === 18)) return { map: "vadon", ...WILD_ENTRY, dir: "left" };          // 12-07: nyugati kapu → Nyugati vadon
     const hs = DOORS.get(`${x},${y}`); return hs ? { map: hs.id, private: !!hs.private, ...(ROOM_SPAWN[hs.id] || { x: 6, y: 7 }), dir: "up" } : null;
   },
 };
@@ -379,6 +382,111 @@ export const MOBS = {
             [1, 6, E.CRATE], [2, 6, E.CRATE], [11, 6, E.PLANT], [1, 4, E.CHEST], [9, 6, E.RUG, true]],
     npcs: [{ id: "marika", name: "Marika néni", x: 3, y: 3, dir: "down", sprite: "OldWoman", color: "#be185d", talk: "marika" }] });
   MAPS.gazdahaz.name = "Gyuri gazda háza";
+}
+
+/* ── 12-07: a Nyugati vadon — nagy, békés, szakmázós vidék a város nyugati kapuján túl ──
+   Kanyargós út vezet át rajta keletről nyugatra (a nyugati végén a Kikötő — még lezárva), északra egy mellékút a Fürdőházhoz (lezárva).
+   Erdők, patakok (az úton gázló), tavak; elszórva gyűjtőhelyek (WILD_NODES: érc, fa, fanedv, virágok, gomba, farkasok) —
+   játékosonként külön visszanövési idővel, így körbe kell járni őket. Középen egy kis barlang a harcosoknak (buildCave). */
+const VW = 200, VH = 140;
+const WILD_ENTRY = { x: VW - 2, y: 0 };
+export const WILD_NODE_LIST = [];
+{
+  const g = Array.from({ length: VH }, () => Array(VW).fill("g"));
+  let sd = 424242; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, ri = (a, b) => a + Math.floor(rn() * (b - a + 1));
+  const st = (x, y, c) => { if (x >= 0 && y >= 0 && x < VW && y < VH) g[y][x] = c; };
+  const road = new Set(), keep = new Set();   // keep: az út és a környéke (ide nem kerül fa, víz)
+  const mark = (x, y, c = "p") => { st(x, y, c); road.add(`${x},${y}`); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) keep.add(`${x + dx},${y + dy}`); };
+  // főút: keletről nyugatra kanyarog
+  const ry = x => Math.round(70 + 22 * Math.sin(x / 26) + 9 * Math.sin(x / 9.5 + 1.3));
+  let py = ry(VW - 1);
+  for (let x = VW - 1; x >= 0; x--) { const ny = ry(x); for (let y = Math.min(py, ny); y <= Math.max(py, ny); y++) { mark(x, y); mark(x, y + 1); } py = ny; }
+  WILD_ENTRY.y = ry(VW - 1);
+  // északi mellékút a Fürdőházhoz (x≈100)
+  const bx = y => Math.round(100 + 7 * Math.sin(y / 8));
+  let px = bx(ry(100));
+  for (let y = ry(100); y >= 0; y--) { const nx = bx(y); for (let x = Math.min(px, nx); x <= Math.max(px, nx); x++) { mark(x, y); mark(x + 1, y); } px = nx; }
+  const northX = bx(0);
+  // ösvény a barlanghoz (az út alatt, x≈118)
+  const caveX = 118, caveY = ry(caveX) + 16;
+  for (let y = ry(caveX) + 2; y <= caveY + 3; y++) { mark(caveX + 1, y); mark(caveX + 2, y); }
+  // tavak
+  const lakes = [];
+  for (let i = 0, t = 0; i < 6 && t < 400; t++) {
+    const cx = ri(15, VW - 16), cy = ri(12, VH - 13), rx = ri(5, 11), ry2 = ri(4, 8);
+    let bad = false; for (let y = cy - ry2 - 2; y <= cy + ry2 + 2 && !bad; y++) for (let x = cx - rx - 2; x <= cx + rx + 2; x++) if (keep.has(`${x},${y}`)) { bad = true; break; }
+    if (bad || Math.abs(cx - caveX) < 16 && Math.abs(cy - caveY) < 14) continue;
+    for (let y = cy - ry2; y <= cy + ry2; y++) for (let x = cx - rx; x <= cx + rx; x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry2) ** 2 <= 1) st(x, y, "w");
+    lakes.push([cx, cy]); i++;
+  }
+  // patakok: északról délre kanyarognak; az úton gázló (az út marad)
+  for (const sx of [38, 76, 150, 176]) {
+    let x = sx;
+    for (let y = 0; y < VH; y++) {
+      x += (rn() < 0.33 ? -1 : rn() < 0.5 ? 1 : 0); x = Math.max(4, Math.min(VW - 5, x));
+      for (const xx of [x, x + 1]) if (!road.has(`${xx},${y}`) && !(Math.abs(xx - caveX) < 6 && Math.abs(y - caveY) < 6)) st(xx, y, "w");
+    }
+  }
+  // erdők: foltokban, az úttól távolabb
+  for (let i = 0; i < 95; i++) {
+    const cx = ri(3, VW - 4), cy = ri(3, VH - 4), R = ri(3, 9);
+    for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++)
+      if ((x - cx) ** 2 + (y - cy) ** 2 <= R * R && g[y]?.[x] === "g" && !keep.has(`${x},${y}`) && rn() < 0.72 && !(Math.abs(x - caveX) < 5 && Math.abs(y - caveY) < 5)) st(x, y, "t");
+  }
+  // szegély: sűrű erdő (a kijáratoknál nyitva)
+  for (let x = 0; x < VW; x++) for (const y of [0, 1, VH - 2, VH - 1]) if (!road.has(`${x},${y}`)) st(x, y, "t");
+  for (let y = 0; y < VH; y++) for (const x of [0, 1, VW - 2, VW - 1]) if (!road.has(`${x},${y}`)) st(x, y, "t");
+  for (let i = 0; i < 420; i++) { const x = ri(2, VW - 3), y = ri(2, VH - 3); if (g[y][x] === "g") st(x, y, "f"); }
+  // lezárt kijáratok: nyugaton a Kikötő, északon a Fürdőház (tábla + kőakadály)
+  const westY = ry(0);
+  for (const y of [westY, westY + 1]) { st(0, y, "x"); }
+  st(2, westY - 1, "s"); st(northX + 3, 2, "s");
+  for (const x of [northX, northX + 1]) st(x, 0, "x");
+  // a barlang bejárata (kőboltív)
+  const houses = [{ x: caveX, y: caveY, sprite: [464, 320, 48, 48], door: 1, name: "Barlang", id: "barlang" }];
+  for (const hs of houses) { hs.w = 3; hs.h = 3; for (let y = hs.y; y < hs.y + 3; y++) for (let x = hs.x; x < hs.x + 3; x++) st(x, y, "H"); }
+  // elérhetőség (szélességi keresés a keleti bejárattól) — gyűjtőhely csak elérhető helyre kerül
+  const WB = new Set(["t", "w", "H", "x", "s", "n"]), reach = new Set([`${VW - 2},${WILD_ENTRY.y}`]), qq = [[VW - 2, WILD_ENTRY.y]];
+  while (qq.length) { const [x, y] = qq.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = `${nx},${ny}`; if (nx < 0 || ny < 0 || nx >= VW || ny >= VH || reach.has(k) || WB.has(g[ny][nx])) continue; reach.add(k); qq.push([nx, ny]); } }
+  const used = new Set();
+  const nearWater = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy]?.[x + dx] === "w");
+  const nearTree = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].some(([dx, dy]) => g[y + dy]?.[x + dx] === "t");
+  let nid = 0;
+  for (const [type, def] of Object.entries(WILD_NODES)) {
+    const want = def.n;
+    for (let k = 0, t = 0; k < want && t < 20000; t++) {
+      const x = ri(3, VW - 4), y = ri(3, VH - 4), key = `${x},${y}`;
+      if (!reach.has(key) || road.has(key) || used.has(key) || !"gf".includes(g[y][x])) continue;
+      if ((type === "fa" || type === "nedv" || type === "gomba") && !nearTree(x, y)) continue;      // az erdőszélen
+      if ((type === "vas" || type === "rez" || type === "szen") && rn() < 0.6) continue;            // érc: ritkán
+      if ((type === "levendula" || type === "csalan") && !nearWater(x, y) && rn() < 0.7) continue;  // inkább vízparton
+      if ([...used].some(u => { const [ux, uy] = u.split(",").map(Number); return Math.abs(ux - x) + Math.abs(uy - y) < 6; })) continue;   // szétszórva
+      used.add(key); WILD_NODE_LIST.push({ id: `w${nid++}`, type, x, y }); k++;
+      if (type === "vas" || type === "rez" || type === "szen") for (const [dx, dy] of [[1, -1], [-1, 1]]) if (g[y + dy]?.[x + dx] === "g" && !road.has(`${x + dx},${y + dy}`) && rn() < 0.6) st(x + dx, y + dy, "x");
+    }
+  }
+  const NODE_AT = new Map(WILD_NODE_LIST.map(q => [`${q.x},${q.y}`, q]));
+  let CAVE = null;
+  const spots = [
+    ...WILD_NODE_LIST.map(q => ({ x: q.x, y: q.y, action: `wild:${q.id}`, label: null, wild: q.type })),
+    { x: 2, y: westY, action: "locked:kikoto", label: "⚓ Kikötő — hamarosan" },
+    { x: northX, y: 2, action: "locked:furdohaz", label: "♨️ Fürdőház — hamarosan" },
+  ];
+  MAPS.vadon = {
+    id: "vadon", kind: "town", name: "Nyugati vadon", w: VW, h: VH, grid: g, houses, deco: [], npcs: [], looks: LOOKS, spots, wild: true,
+    spawn: [VW - 3, WILD_ENTRY.y],
+    blocked: (x, y) => x < 0 || y < 0 || x >= VW || y >= VH || WB.has(g[y][x]),
+    wildNode: (x, y) => NODE_AT.get(`${x},${y}`) || null,
+    portal: (x, y) => {
+      if (x === VW - 1 && (y === WILD_ENTRY.y || y === WILD_ENTRY.y + 1)) return { map: "town", x: 1, y: 17, dir: "right" };
+      if (x === caveX + 1 && y === caveY + 3) return { map: "barlang", x: 3, y: CAVE.map.spawn[1], dir: "right" };
+      return null;
+    },
+  };
+  WILD_ENTRY.x = VW - 2;
+  CAVE = buildCave({ map: "vadon", x: caveX + 1, y: caveY + 4, dir: "down" });
+  MAPS.barlang = CAVE.map;
+  MOBS.barlang = CAVE.mobs;   // 12-07: a barlang szörnyei (a harcoló szintjéhez igazodnak)
 }
 
 /* A kicsi segéd munkahelyei (12-05): ládától a munkahelyig szaladgál, amíg dolgozik (csak a gazdája látja) */

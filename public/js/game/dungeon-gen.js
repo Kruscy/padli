@@ -217,3 +217,35 @@ export function buildDepth(entrance) {
   });
   return { maps, mobs, first: floors[0] };
 }
+
+/* ── 12-07: kis barlang a Nyugati vadon közepén — gyors harc és gyűjtés; a szörnyek a harcoló szintjéhez igazodnak (adapt) ──
+   Kanyargó járatok (véletlen sétákkal kivájva), a bejárat a bal szélen. Speciális húsok: kígyó → gyíkhús, denevér → denevércomb. */
+export function buildCave(exitTo) {
+  const CW = 64, CH = 44, r = rng(31337), ri = (a, b) => a + Math.floor(r() * (b - a + 1));
+  const grid = Array.from({ length: CH }, () => Array(CW).fill("#"));
+  const carve = (x, y) => { for (let dy = 0; dy <= 1; dy++) for (let dx = 0; dx <= 1; dx++) if (x + dx > 0 && y + dy > 0 && x + dx < CW - 1 && y + dy < CH - 1) grid[y + dy][x + dx] = "."; };
+  const start = [3, Math.floor(CH / 2)];
+  for (let w = 0; w < 7; w++) {   // véletlen séták a bejárattól és egymásból
+    let x = w ? ri(8, CW - 9) : start[0], y = w ? ri(6, CH - 7) : start[1];
+    if (w) { while (grid[y][x] !== ".") { x += Math.sign(start[0] - x + ri(-1, 1) * 6) || 1; if (r() < 0.5) y += Math.sign(start[1] - y) ; carve(x, y); } }
+    for (let s = 0; s < 420; s++) { carve(x, y); const d = ri(0, 3); x = Math.max(2, Math.min(CW - 4, x + [1, -1, 0, 0][d] * (d < 2 ? 1 : 0))); y = Math.max(2, Math.min(CH - 4, y + [0, 0, 1, -1][d] * (d >= 2 ? 1 : 0))); }
+  }
+  for (let y = 0; y < CH; y++) { grid[y][0] = "#"; grid[y][CW - 1] = "#"; }
+  grid[start[1]][1] = "U"; grid[start[1]][2] = "."; grid[start[1]][3] = ".";
+  const occ = new Set([`1,${start[1]}`, `2,${start[1]}`, `3,${start[1]}`]);
+  const free = () => { for (let t = 0; t < 4000; t++) { const x = ri(6, CW - 3), y = ri(2, CH - 3); if (grid[y][x] === "." && !occ.has(`${x},${y}`)) { occ.add(`${x},${y}`); return [x, y]; } } return null; };
+  const packs = [["kigyo", "kigyo"], ["denever", "denever", "denever"], ["kigyo", "denever"], ["slime", "kigyo"], ["denever", "denever"], ["kigyo", "kigyo", "denever"], ["gomba", "kigyo"], ["denever", "slime", "denever"], ["kigyo", "denever", "denever"]];
+  const drops = { kigyo: { gyikhus: 0.55 }, denever: { denevercomb: 0.5 } };
+  const mobs = packs.map((pack, i) => { const [x, y] = free(); return { id: `barlang_${i}`, kind: pack[0], x, y, pack, scale: 1, block: true, respawn: 180, adapt: true, rewardF: 1.2, drops }; });
+  const nodes = [];
+  for (const type of ["g", "g", "g", "s", "s", "o", "c", "g", "s", "o"]) { const p = free(); if (p) nodes.push({ x: p[0], y: p[1], type }); }
+  const nodeAt = new Map(nodes.map(q => [`${q.x},${q.y}`, q]));
+  const map = {
+    id: "barlang", kind: "dungeon", name: "A vadon barlangja", depth: 1, w: CW, h: CH, grid, npcs: [], nodes, rests: [], lairs: [], spots: [],
+    spawn: [start[0] + 1, start[1]], up: [1, start[1]], down: null, cave: true,
+    blocked: (x, y) => x < 0 || y < 0 || x >= CW || y >= CH || grid[y][x] === "#" || nodeAt.has(`${x},${y}`),
+    node: (x, y) => nodeAt.get(`${x},${y}`) || null,
+    portal: (x, y) => (x === 1 && y === start[1]) ? { ...exitTo } : null,
+  };
+  return { map, mobs };
+}

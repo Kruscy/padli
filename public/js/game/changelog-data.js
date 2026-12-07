@@ -1,6 +1,16 @@
 /* ── PadliQuest frissítések (12-06): a wiki „📰 Frissítések” füle ebből dolgozik ──
    Új verziónál a lista ELEJÉRE kerül az új bejegyzés. new = újdonságok, fix = javítások, balance = egyensúly/hangolás. */
 export const CHANGELOG = [
+  { v: "0.13", date: "2026-12-07", title: "A Nyugati vadon",
+    new: [
+      "Új, nagy vidék a város nyugati kapuján túl: a Nyugati vadon (akkora, mint egy kazamataszint) — kanyargós út, erdők, patakok, tavak.",
+      "Elszórt gyűjtőhelyek mini-játékkal, energia nélkül, de mindenkinek külön visszanövési idővel — körbe kell járni: ritkán vas-, réz- és szénér, kivágható fák, nedvdús juhar (új alapanyag: Fanedv), vadkamilla, csipkebokor, vadlevendula, csalán, erdei gomba.",
+      "Farkasvadászat mini-játékkal (lopakodás, csapás): Farkashús, gyakran a bőrük is.",
+      "Kis barlang a vadon közepén: gyors harc — a szörnyek a harcoló szintjéhez igazodnak; speciális húsok: Barlangi gyíkhús, Denevércomb.",
+      "Új ételek: Farkaspecsenye és Barlangi pörkölt (a receptjük a Piacon).",
+      "Nyugaton a Kikötő, északon a Fürdőház — még épül (lezárva).",
+    ],
+    balance: [], fix: [] },
   { v: "0.12", date: "2026-12-07", title: "Kiegyensúlyozott bérek, bérföld-tanya, pékségi konyha",
     new: [
       "Konyha a Pékségben: a Pék néninél „🍳 Főzök a konyhán” (vagy a konyhapultnál) — ugyanaz, mint a lakásod tűzhelye.",

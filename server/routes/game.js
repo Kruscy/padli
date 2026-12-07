@@ -27,7 +27,7 @@ import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPr
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes as jobMins, sellShopFor, WORKS, workYield, energyMax, ENERGY_PER_MIN, ENERGY_GIVE,
   WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive,
-  INCOME_BASE, SHIFT_ENERGY, INN_GUEST_ENERGY,
+  INCOME_BASE, SHIFT_ENERGY, INN_GUEST_ENERGY, WILD_NODES,
   knowsRecipe, isRecipeItem, deepRecipe, deepIngredient, EXAM_MASTER, examItem, nextExam, xpCapFor, xpForLevel, examGates,
   DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, hasQ, gatherQ, workQ, LUCKY_LVL, LUCKY_CHANCE, buyPriceQ, bestInputQ, starPlan, maxTargetQ, buffOf, BUFF_MINUTES, LUCK, luckMinutes,
   sellFactor, stockCap, WORKER_DAILY, BAKERY_GOODS,
@@ -651,7 +651,13 @@ router.post("/work/start", handle(async (req, uid) => {
     if (!f || !W) throw err(400, "Itt nincs mit gyűjteni.");
     if (Math.abs(w.x - f.x) + Math.abs(w.y - f.y) > 1) throw err(400, "Menj közelebb.");
     job = { item: W.item || id, stage: W.stage, toolItem: W.tool, need: !!W.need, mult: W.mult || 1, gem: !!W.rare, skill: W.skill || "farm", kind: "farm", cost: W.energy || 5 };
-  } else throw err(400, "Mini-játékos gyűjtés csak Gyuri gazda tanyáján van.");
+  } else if (w.map === "vadon") {   // 12-07: a Nyugati vadon — oda kell sétálni; játékosonként külön visszanövési idő, energia nem kell
+    const q = MAPS.vadon.spots.find(sp => sp.action === `wild:${String(req.body.wild || "")}`), D = q && WILD_NODES[q.wild];
+    if (!D) throw err(400, "Itt nincs mit gyűjteni.");
+    if (Math.abs(w.x - q.x) + Math.abs(w.y - q.y) > 1) throw err(400, "Menj közelebb.");
+    job = { item: D.item, stage: D.stages ? D.stages[0] : D.stage, stages: D.stages || null, toolItem: D.tool || null, need: !!D.need, mult: D.mult || 1, gem: !!D.gem, skill: D.skill, kind: "wild",
+            spot: `vadon:${req.body.wild}`, cd: D.cd, bonus: D.bonus || null };
+  } else throw err(400, "Mini-játékos gyűjtés csak Gyuri gazda tanyáján és a Nyugati vadonban van.");
   return tx(uid, async (c, pl) => {
     let energy = null;
     // 12-06: az eszköz a szakmai szettből számít (Profil → Felszerelés → Szakmai), nem elég a táskában
@@ -666,12 +672,13 @@ router.post("/work/start", handle(async (req, uid) => {
       const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now())
                                ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
                                WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, job.spot, job.cd]);
-      if (!r.rowCount) throw err(400, job.kind === "deep" ? "Ezt nemrég kitermelted, még nem nőtt / gyűlt újra." : "Ezt nemrég szedted le, még nem nőtt újra.");
+      if (!r.rowCount) throw err(400, job.kind === "wild" ? (job.stages ? "A farkasok elmentek innen — később visszajönnek. Nézz körül máshol!" : `Ezt nemrég kitermelted — ${job.cd} perc, mire újra lesz. Járd körbe a vadont!`)
+        : job.kind === "deep" ? "Ezt nemrég kitermelted, még nem nőtt / gyűlt újra." : "Ezt nemrég szedted le, még nem nőtt újra.");
     }
     const tool = !!tq;
     const token = crypto.randomBytes(12).toString("hex");
     works.set(token, { uid, ...job, tool, toolGear: tf?.item || null, toolYield: tf?.yield || 0, toolQ: tq?.q ?? null, L: lvl(pl, job.skill), t0: Date.now() });
-    return { token, stage: job.stage, item: job.item, tool: job.toolItem || null, hasTool: !!tool, energy, cost: job.cost || 0, level: lvl(pl, job.skill), skill: job.skill };
+    return { token, stage: job.stage, stages: job.stages, item: job.item, tool: job.toolItem || null, hasTool: !!tool, energy, cost: job.cost || 0, level: lvl(pl, job.skill), skill: job.skill };
   });
 }));
 router.post("/work/finish", handle((req, uid) => {
@@ -692,12 +699,15 @@ router.post("/work/finish", handle((req, uid) => {
     // a használt szerszám kopik
     let wear = null;
     if (j.tool && j.toolQ != null) wear = await addWear(c, uid, j.toolGear || j.toolItem, j.toolQ, 1);
-    const col = XPCOL[j.skill], xp = Math.round((j.kind === "farm" ? 3 + Math.round(score / 25) : 1 + Math.round(score / 50)) * (1 + lb.xp / 100));
+    // 12-07: a vadon ráadása (farkas: bőr is)
+    const extra = [];
+    if (j.bonus && n > 0) for (const [it, ch] of Object.entries(j.bonus)) if (Math.random() < ch) { const bq = hasQ(it) ? wq : 0; await addItem(c, uid, it, bq, 1); extra.push(it); }
+    const col = XPCOL[j.skill], xp = Math.round((j.kind === "farm" || j.kind === "wild" ? 3 + Math.round(score / 25) : 1 + Math.round(score / 50)) * (1 + lb.xp / 100));
     await c.query(`UPDATE game_players SET ${col} = ${col} + $2 WHERE user_id = $1`, [uid, xp]); pl[col] = (pl[col] || 0) + xp;
     const st = await state(c, pl);
     const tn = ITEMS[j.toolGear || j.toolItem]?.name || "";
     const wearTxt = wear?.broke ? ` · 💥 Eltört a(z) ${tn.toLowerCase()}!` : wear && wear.left <= 5 ? ` · ⚠️ ${tn}: már csak ${wear.left}/${wear.max} — vidd a Kovácshoz!` : "";
-    return { ...st, result: { item, n, xp, score, skill: j.skill, tool: j.tool ? (j.toolGear || j.toolItem) : null, gem, wear },
+    return { ...st, result: { item, n, xp, score, skill: j.skill, tool: j.tool ? (j.toolGear || j.toolItem) : null, gem, wear, extra },
              msg: (n ? `+${n} ${ITEMS[item].name} ${"★".repeat(hasQ(item) ? wq : 0)} · ${SKILLS[j.skill].icon} +${xp} XP` : `Most nem jött össze… · +${xp} XP`) + (gem ? " · 💎 +1 Erősítőkő!" : "") + wearTxt };
   });
 }));
@@ -705,7 +715,7 @@ router.post("/work/finish", handle((req, uid) => {
 router.post("/gather", handle((req, uid) => {
   const x = parseInt(req.body.x), y = parseInt(req.body.y);
   const w0 = at(uid);
-  if (w0.map.startsWith("melyseg")) return gatherDeep(uid, w0, x, y);
+  if (w0.map.startsWith("melyseg") || w0.map === "barlang") return gatherDeep(uid, w0, x, y);   // 12-07: a vadon barlangja is
   const w = at(uid, "town");
   if (Math.abs(w.x - x) + Math.abs(w.y - y) > 1) throw err(400, "Menj közelebb.");
   const item = GATHER[MAPS.town.grid[y]?.[x]];
