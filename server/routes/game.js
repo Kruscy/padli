@@ -644,6 +644,7 @@ async function setEnergy(c, pl, v) {
   pl.energy = v; pl.energy_at = new Date();
 }
 const WORK_SKILL = { kamilla: "alch", csipkebogyo: "alch" };
+const WILD_ENERGY = { mine: 10, chopwood: 8, draw: 5, pick: 5, reap: 5, hunt: 8 };   // 12-07 (e): a vadon mini-játékainak energiaára (a tanyaihoz igazítva)
 /* 12-07: a vadon farkasai — levadászva 5–10 percre eltűnnek mindenkinél */
 const WOLF_GONE = new Map();
 const wolvesGone = () => { const now = Date.now(); for (const [k, t] of WOLF_GONE) if (t <= now) WOLF_GONE.delete(k); return [...WOLF_GONE.keys()]; };
@@ -664,28 +665,31 @@ router.post("/work/start", handle(async (req, uid) => {
     if (q.wild === "farkas") {   // 12-07: a levadászott farkas mindenkinél eltűnik 5–10 percre
       const gone = WOLF_GONE.get(req.body.wild);
       if (gone && gone > Date.now()) throw err(400, `Ez a farkas már elfutott — kb. ${Math.ceil((gone - Date.now()) / 60e3)} perc múlva visszajön. Keress egy másik falkát!`);
-      WOLF_GONE.set(String(req.body.wild), Date.now() + (5 + crypto.randomInt(6)) * 60e3);
-      sendToMap("vadon", { t: "g:wolves", gone: wolvesGone() });
     }
     job = { item: D.item, stage: D.stages ? D.stages[0] : D.stage, stages: D.stages || null, toolItem: D.tool || null, need: !!D.need, mult: D.mult || 1, gem: !!D.gem, skill: D.skill, kind: "wild",
-            spot: `vadon:${req.body.wild}`, cd: D.cd, bonus: D.bonus || null };
+            spot: `vadon:${req.body.wild}`, cd: D.cd, bonus: D.bonus || null, wolf: q.wild === "farkas" ? String(req.body.wild) : null, cost: D.energy || WILD_ENERGY[D.stages ? "hunt" : D.stage] || 6 };   // 12-07 (e): energia is, mint a tanyán
   } else throw err(400, "Mini-játékos gyűjtés csak Gyuri gazda tanyáján és a Nagy vadonban van.");
   return tx(uid, async (c, pl) => {
     let energy = null;
     // 12-06: az eszköz a szakmai szettből számít (Profil → Felszerelés → Szakmai), nem elég a táskában
     const tf = job.toolItem ? toolFx(pl, job.toolItem) : null, tq = tf ? { q: tf.q } : null;
     if (job.need && !tq) throw err(400, `Ehhez ${ITEMS[job.toolItem].name.toLowerCase()} kell — szereld fel a szakmai szettedben (Profil → Felszerelés). Szerszám nélkül csak a kazamatában lehet gyűjteni.`);
-    if (job.kind === "farm") {
+    if (job.kind === "farm" || job.kind === "wild") {   // 12-07 (e): a vadon mini-játékai is energiába kerülnek
       const e = energyNow(pl);
       if (e.now < job.cost) throw err(400, `Elfogyott az energiád (⚡ ${e.now}/${e.max}). Percenként 2 pont visszajön — vagy igyál Gazdaerő-főzetet (Bájitalos).`);
       await setEnergy(c, pl, e.now - job.cost);
       energy = { now: e.now - job.cost, max: e.max };
-    } else {
+    }
+    if (job.kind !== "farm") {
       const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now())
                                ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
                                WHERE game_gather.at < now() - make_interval(mins => $3) RETURNING spot`, [uid, job.spot, job.cd]);
       if (!r.rowCount) throw err(400, job.kind === "wild" ? (job.stages ? "A farkasok elmentek innen — később visszajönnek. Nézz körül máshol!" : `Ezt nemrég kitermelted — ${job.cd} perc, mire újra lesz. Járd körbe a vadont!`)
         : job.kind === "deep" ? "Ezt nemrég kitermelted, még nem nőtt / gyűlt újra." : "Ezt nemrég szedted le, még nem nőtt újra.");
+    }
+    if (job.wolf) {   // csak sikeres indításkor tűnik el (energia és minden ellenőrzés után)
+      WOLF_GONE.set(job.wolf, Date.now() + (5 + crypto.randomInt(6)) * 60e3);
+      sendToMap("vadon", { t: "g:wolves", gone: wolvesGone() });
     }
     const tool = !!tq;
     const token = crypto.randomBytes(12).toString("hex");
