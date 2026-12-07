@@ -251,7 +251,8 @@ async function state(c, pl) {
   const tut = (pl.tutorial ?? 0) < TUTORIAL.length ? { i: pl.tutorial ?? 0, total: TUTORIAL.length, ...TUTORIAL[pl.tutorial ?? 0] } : null;
   return { coins: pl.coins, quests, avatar, avatarRequestPending: pend > 0, smith: skills.smith, alch: skills.alch, skills, fedUntil: pl.fed_until, buffs: activeBuffs(pl),
            tutorial: tut, goals,
-           equip: pl.equip, workshops: pl.workshops || {}, recipes: pl.recipes || [], lifeBonus: lifeBonus(pl), cls: pl.class || "harcos", combatLevel: combatLevel(pl.combat_xp), apprLeft: await apprLeft(c, pl),
+           equip: pl.equip, workshops: pl.workshops || {}, recipes: pl.recipes || [],
+           views: (await c.query(`SELECT key FROM game_discover WHERE user_id = $1 AND kind = 'view'`, [pl.user_id])).rows.map(r => r.key),   // 12-07: megszerzett látképek lifeBonus: lifeBonus(pl), cls: pl.class || "harcos", combatLevel: combatLevel(pl.combat_xp), apprLeft: await apprLeft(c, pl),
            home, shop: shop || null, helper: helper || null, homeBought: !!pl.home_bought, energy: energyNow(pl), gear, innKeyUntil: pl.inn_key_until, vit: vitals(pl),
            farm: await farmView(c, pl), jobs,
            items, orders, ordersDone: done, gathered: cool.map(r => r.spot) };

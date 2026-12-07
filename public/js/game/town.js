@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210l";
-import { DIALOGS } from "./dialogs.js?v=20261210l";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210l";
-import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210l";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210l";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210l";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210l";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210l";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210m";
+import { DIALOGS } from "./dialogs.js?v=20261210m";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210m";
+import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210m";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210m";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210m";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210m";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210m";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -463,7 +463,8 @@ const HELPER_POS = [8, 3];   // a segéd helye a saját boltban
 const helperHere = () => { const h = curId.startsWith("shop:") && gameState()?.helper; return !!h && new Date(h.hired_until) > new Date(); };
 const onMob = (q, x, y) => q.big ? x >= q.x && x <= q.x + 1 && y >= q.y && y <= q.y + 1 : q.x === x && q.y === y;
 const blocked = (x, y) => cur.blocked(x, y) || (curId.startsWith("home:") && homeTiles().has(`${x},${y}`)) || (x === HELPER_POS[0] && y === HELPER_POS[1] && helperHere()) || (cur.kind === "dungeon" && mobs.some(q => onMob(q, x, y)));   // élő szörny elállja az utat (a főellenség 2×2 mezőt)
-const spotAt = (x, y) => (cur.spots || []).find(p => p.x === x && p.y === y);
+const viewDone = id => (gameState()?.views || []).includes(id);   // 12-07: a már megszerzett kilátópont eltűnik
+const spotAt = (x, y) => (cur.spots || []).find(p => p.x === x && p.y === y && !(p.view && viewDone(p.view)));
 function tryStep(dir) {
   if (following()) { if (performance.now() - (tryStep.hint || 0) > 4000) { tryStep.hint = performance.now(); toast(`Követed a csapatod vezetőjét. Ha magad mennél, nyomd meg felül: „Leválok”.`); } return false; }
   const [dx, dy] = DIRS[dir];
@@ -1064,6 +1065,18 @@ function render(now) {
   const fs = Math.round(5 * S);
   ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = "center";
   for (const sp of cur.spots || []) {
+    if (sp.view) {   // 12-07: kilátópont — lüktető lila aura, fölötte „Kilátó”; ha már megszerezted, eltűnik
+      if (viewDone(sp.view)) continue;
+      const cx = (sp.x + .5) * T * S - camX, cy = (sp.y + .6) * T * S - camY, pulse = 0.5 + 0.5 * Math.sin(now / 420), R = (10 + 3 * pulse) * S;
+      const gr = ctx.createRadialGradient(cx, cy, 1, cx, cy, R);
+      gr.addColorStop(0, `rgba(216,180,254,${0.85 - 0.25 * pulse})`); gr.addColorStop(0.45, `rgba(168,85,247,${0.55 - 0.15 * pulse})`); gr.addColorStop(1, "rgba(126,34,206,0)");
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(cx, cy, R, R * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 4; i++) { const a = now / 700 + i * Math.PI / 2, rr = R * 0.7; ctx.fillStyle = "rgba(243,232,255,.9)"; ctx.fillRect(cx + Math.cos(a) * rr - S / 2, cy + Math.sin(a) * rr * 0.75 - S * 2 - ((now / 30 + i * 9) % (6 * S)), S, S); }
+      const ty = sp.y * T * S - camY - 4 * S + Math.sin(now / 300) * S;
+      ctx.font = `700 ${fs}px system-ui, sans-serif`; ctx.lineWidth = Math.max(2, S); ctx.strokeStyle = "rgba(59,7,100,.9)"; ctx.strokeText("Kilátó", cx, ty); ctx.fillStyle = "#f3e8ff"; ctx.fillText("Kilátó", cx, ty);
+      ctx.font = `600 ${fs}px system-ui, sans-serif`;
+      continue;
+    }
     if (!sp.label) continue;
     if (cur.kind === "dungeon" && vis && !explHas(curId, sp.y * cur.w + sp.x)) continue;
     const cx = (sp.x + .5) * T * S - camX, y = sp.y * T * S - camY + Math.sin(now / 300) * S;
