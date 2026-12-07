@@ -1,6 +1,6 @@
 /* ── A Napló leírásai (12-05): helyek és szereplők. A tárgyak és a szörnyek leírása a craft-data / combat-data adataiból készül. ── */
 export const PLACE_INFO = {
-  vadon: { icon: "🌲", name: "Nyugati vadon", desc: "A város nyugati kapuján túl: kanyargós út, erdők, patakok, tavak. Érc, fa, fanedv, virágok, gomba és farkasfalkák — körbe kell járni őket. Nyugaton a kikötő, északon a fürdőház még épül." },
+  vadon: { icon: "🌲", name: "Nagy vadon", desc: "A város nyugati kapuján túl: kanyargós út, erdők, patakok, tavak. Érc, fa, fanedv, virágok, gomba és farkasfalkák — körbe kell járni őket. Nyugaton a kikötő, északon a fürdőház még épül." },
   barlang: { icon: "🦇", name: "A vadon barlangja", desc: "Kis barlang a vadon közepén: a szörnyek a harcoló szintjéhez igazodnak. Barlangi gyíkhús és denevércomb." },
   town: { icon: "🏘️", name: "Townia", desc: "A város. Középen a szökőkút Padlival, körös-körül a házak; keletre a lakó- és üzletnegyed, a főúton tovább Gyuri tanyája, északon a Mélykazamata kőboltíve. A virágokról kamillát, a bokrokról csipkebogyót szedhetsz." },
   konyvtar: { icon: "📚", name: "Könyvtár", desc: "A Könyvtáros birodalma. Visszatérés-tekercset ír neked, ami a kazamatából egy pillanat alatt kihoz." },
@@ -59,10 +59,17 @@ export const NPC_INFO = {
 };
 
 /* 12-07: Látképek (Napló → 🖼️ Látképek) — a térkép kilátópontjain („🔭 Kilátó”) fedezheted fel őket; festett kép, később bármikor visszanézhető. */
-export const VIEW_V = 2;   // a látképek verziója (új képeknél emeld: views/<id>.v<N>.webp — a böngésző egy napig tárolja a régit)
+export const VIEW_V = 3;   // a látképek verziója (új képeknél emeld: views/<id>.v<N>.webp — a böngésző egy napig tárolja a régit)
 export const VIEW_INFO = {
   v_varos:   { map: "town",   name: "Townia főtere",          desc: "A szökőkút csobogása, a színes házak és a virágládák — itt kezdődött minden." },
   v_tanya:   { map: "tanya",  name: "Gyuri tanyája alkonyatkor", desc: "Szénaboglyák, a piros pajta és a víztorony a lemenő nap fényében." },
+  v_kazkapu: { map: "town",   name: "A Mélykazamata kapuja",  desc: "A város északi szélén a régi kőboltív. Két őr vigyáz rá — lentről néha furcsa hangok szűrődnek fel." },
+  v_kelet:   { map: "town",   name: "A keleti negyed",        desc: "Üzletsor, lakóházak, az asztalosműhely és a piac — itt zajlik a város élete." },
+  v_berfold: { map: "tanya",  name: "A bérföld",              desc: "Sövénnyel körbekerített ágyások: itt terem minden zöldség, virág és gyümölcs, amit a város megeszik." },
+  v_k1:      { map: "melyseg1", name: "A Mélykazamata bejárata", desc: "Az első lépcső alja. Innen még visszafordulhatsz — vagy elindulhatsz lefelé a sötétbe." },
+  v_k3:      { map: "melyseg3", name: "Rejtett tábortűz",       desc: "Egy eldugott zug a 3. szinten: tábortűz, üst, egy kis meleg a hideg kövek között." },
+  v_k5:      { map: "melyseg5", name: "Kristálybarlang",        desc: "Az 5. szint mélyén ércerek és kristályok derengenek a fáklyafényben." },
+  v_k8:      { map: "melyseg8", name: "A legmélyebb csarnok",   desc: "A 8. szint, ahol a kövek is morognak. Kevesen jutnak el idáig — és még kevesebben vissza." },
   v_kapu:    { map: "vadon",  name: "A vadon kapuja",         desc: "A kanyargós út itt tűnik el a fák között. Innen már nincs városi zaj, csak madárfütty." },
   v_to:      { map: "vadon",  name: "Tükörtó",                desc: "Olyan sima a víz, hogy a fák kétszer látszanak: egyszer a parton, egyszer a tóban." },
   v_hid:     { map: "vadon",  name: "Az öreg fahíd",          desc: "A deszkák nyikorognak, alattuk csillog a patak. Vajon ki építette, és mikor?" },

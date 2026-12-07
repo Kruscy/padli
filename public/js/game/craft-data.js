@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210m";
-export * from "./gear-data.js?v=20261210m";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210n";
+export * from "./gear-data.js?v=20261210n";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -260,7 +260,7 @@ export const DUNGEON_DROPS = {
   csontvelo:     { from: ["csontvaz", "csontlovag", "csontkiraly", "csonthadur"], ch: 0.35, floor: 3 },
   oriascomb:     { from: ["kuklopsz", "pokolkuklopsz", "demonkuklopsz"], ch: 0.45, floor: 4 },
 };
-/* ── 12-07: a Nyugati vadon és a barlangja — alapanyagok és két új étel ── */
+/* ── 12-07: a Nagy vadon és a barlangja — alapanyagok és két új étel ── */
 Object.assign(ITEMS, {
   fanedv:      { name: "Fanedv",            icon: "honey.png", filter: "hue-rotate(-25deg) saturate(.8) brightness(1.15)", value: 4, desc: "Nedvdús juharfából csapolt sűrű nedv. Később valamihez nagyon kelleni fog…" },
   farkashus:   { name: "Farkashús",         icon: "meat.png", filter: "saturate(.7) brightness(.85)", value: 7 },
@@ -274,7 +274,7 @@ Object.assign(RECIPES, {
   farkaspecsenye:   { station: "konyha", in: { farkashus: 2, hagyma: 1, krumpli: 2 }, out: 1, stages: ["chop", "cook"], lvl: 3, xp: 14 },
   barlangi_porkolt: { station: "konyha", in: { gyikhus: 2, denevercomb: 1, hagyma: 2, paprika: 1 }, out: 1, stages: ["chop", "cook", "mix"], mix: { gyikhus: 2, hagyma: 2, paprika: 1 }, lvl: 5, xp: 26 },
 });
-/* a Nyugati vadon gyűjtőhelyei (a térképen elszórva, játékosonként külön visszanövési idővel, mini-játékkal; energia nem kell — oda kell sétálni) */
+/* a Nagy vadon gyűjtőhelyei (a térképen elszórva, játékosonként külön visszanövési idővel, mini-játékkal; energia nem kell — oda kell sétálni) */
 export const WILD_NODES = {
   vas:     { name: "Vasér",          item: "vaserc", stage: "mine", tool: "csakany", need: true, skill: "smith", cd: 60, n: 10, gem: true },
   rez:     { name: "Rézér",          item: "rezerc", stage: "mine", tool: "csakany", need: true, skill: "smith", cd: 60, n: 10, gem: true },

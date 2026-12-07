@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY, maxTargetQ, starUnits, WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive, knowsRecipe, EXAM_MASTER, recipeShop, RECIPE_SHOP_LVL } from "./craft-data.js?v=20261210m";
-import { runStages } from "./minigames.js?v=20261210m";
-import { PLACE_INFO, NPC_INFO, VIEW_INFO, VIEW_V } from "./journal-data.js?v=20261210m";
-import { MOBS, MAPS as GMAPS, PORTRAIT_V } from "./town-map.js?v=20261210m";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261210m";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261210m";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY, maxTargetQ, starUnits, WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive, knowsRecipe, EXAM_MASTER, recipeShop, RECIPE_SHOP_LVL } from "./craft-data.js?v=20261210n";
+import { runStages } from "./minigames.js?v=20261210n";
+import { PLACE_INFO, NPC_INFO, VIEW_INFO, VIEW_V } from "./journal-data.js?v=20261210n";
+import { MOBS, MAPS as GMAPS, PORTRAIT_V } from "./town-map.js?v=20261210n";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261210n";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261210n";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -938,7 +938,7 @@ export async function openJournal(tab = "item", sel = null) {
         ${e.abil ? `<small class="gabil">⚡ ${esc(e.abil)}</small>` : ""}${e.status ? `<small>Találatkor: ${STATUS[e.status.id]?.emoji || ""} ${esc(STATUS[e.status.id]?.name || e.status.id)} (${Math.round(e.status.chance * 100)}%)</small>` : ""}
         <small>💰 ${e.xp} XP · ${e.gold} bronz${drops ? ` · zsákmány: ${drops}` : ""}</small>
         <small>📍 ${esc(mobWhere(sel).join("; ") || "ismeretlen helyen")}</small></div></div>`;
-    } else if (tab === "view") detail = `<div class="gviewbig"><img src="${A}views/${sel}.v${VIEW_V}.webp" alt=""><b>${esc(VIEW_INFO[sel].name)}</b><small>${esc(VIEW_INFO[sel].desc)} · 📍 ${esc({ town: "Townia", tanya: "Gyuri tanyája", vadon: "Nyugati vadon" }[VIEW_INFO[sel].map] || "")}</small></div>`;
+    } else if (tab === "view") detail = `<div class="gviewbig"><img src="${A}views/${sel}.v${VIEW_V}.webp" alt=""><b>${esc(VIEW_INFO[sel].name)}</b><small>${esc(VIEW_INFO[sel].desc)} · 📍 ${esc(({ town: "Townia", tanya: "Gyuri tanyája", vadon: "Nagy vadon" }[VIEW_INFO[sel].map] || (VIEW_INFO[sel].map.startsWith("melyseg") ? `Mélykazamata, ${VIEW_INFO[sel].map.slice(7)}. szint` : "")))}</small></div>`;
     else if (tab === "place") detail = `<div class="ginfo"><span class="gjq big">${PLACE_INFO[sel].icon}</span><div><b>${esc(PLACE_INFO[sel].name)}</b><small>${esc(PLACE_INFO[sel].desc)}</small></div></div>`;
     else detail = `<div class="ginfo">${npcFace(sel, true)}<div><b>${esc(NPC_INFO[sel].name)}</b><small>${esc(NPC_INFO[sel].desc)}</small><small>📍 ${esc(PLACE_INFO[NPC_INFO[sel].where]?.name || "")}</small></div></div>`;
   }
@@ -1600,7 +1600,7 @@ export function runAction(action) {
   else if (kind === "shop") openShop(arg);
   else if (kind === "craft") openCraft(arg);
   else if (kind === "farm") startWork({ spot: arg });
-  else if (kind === "wild") startWork({ wild: arg });   // 12-07: Nyugati vadon
+  else if (kind === "wild") startWork({ wild: arg });   // 12-07: Nagy vadon
   else if (kind === "view") openView(arg);   // 12-07: kilátópont
   else if (kind === "locked") toast(arg === "kikoto" ? "⚓ A Kikötő még épül — hamarosan hajók indulnak innen!" : "♨️ A Fürdőház még épül — hamarosan megnyitja kapuit!");
   else if (action === "energy:give") openEnergyGive();
@@ -1609,7 +1609,7 @@ export function runAction(action) {
   else if (action === "forge") openForge();
   else if (action === "padli:ask") openAsk();
   else if (kind === "exam") openExam(arg);   // 12-07
-  else if (kind === "appr") import("./workshops.js?v=20261210m").then(m => m.startShift(arg));   // 12-06 (g): bedolgozás mini-játékkal
+  else if (kind === "appr") import("./workshops.js?v=20261210n").then(m => m.startShift(arg));   // 12-06 (g): bedolgozás mini-játékkal
   else if (action === "arena:heal") api("arena/heal", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
   else if (action === "guard:kit") api("guard/kit", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
   else if (action === "guard:ok") api("guard/ok", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
@@ -1634,8 +1634,8 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261210m").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261210m").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261210n").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261210n").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
 

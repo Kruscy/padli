@@ -1,7 +1,7 @@
 /* 12-06: a festett portrék verziója — új portré feltöltésekor emeld, különben a böngésző még órákig a korábbi 404-et mutatja */
 export const PORTRAIT_V = 3;
-import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210m";
-import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210m";
+import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210n";
+import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210n";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -67,7 +67,7 @@ for (const hs of HOUSES) {
 
 // keleti kapu: a főút kifut az erdőn át a Tanyára
 rect(W - 2, 17, 2, 2, "p");
-// 12-07: nyugati kapu: ki a Nyugati vadonba
+// 12-07: nyugati kapu: ki a Nagy vadonba
 rect(0, 17, 2, 2, "p");
 set(W - 3, 16, "s");
 
@@ -111,12 +111,13 @@ const DOORS = new Map(HOUSES.map(hs => [`${hs.x + hs.door},${hs.y + hs.h - 1}`, 
 export const TOWN = {
   id: "town", kind: "town", name: "Townia",
   w: W, h: H, grid, houses: HOUSES, npcs: NPCS, looks: LOOKS,
-  spots: [{ x: 28, y: 20, action: "view:v_varos", label: "🔭 Kilátó", view: "v_varos" }],   // 12-07: kilátópont (látkép)
+  spots: [{ x: 28, y: 20, action: "view:v_varos", label: "🔭 Kilátó", view: "v_varos" },   // 12-07: kilátópontok (látképek)
+          { x: 45, y: 9, action: "view:v_kazkapu", label: "🔭 Kilátó", view: "v_kazkapu" }, { x: 57, y: 15, action: "view:v_kelet", label: "🔭 Kilátó", view: "v_kelet" }],
   spawn: [24, 23],
   blocked: (x, y) => x < 0 || y < 0 || x >= W || y >= H || BLOCK.has(grid[y][x]) || npcAt.has(`${x},${y}`),
   portal: (x, y) => {
     if (x === W - 1 && (y === 17 || y === 18)) return { map: "tanya", x: 1, y: y - 4, dir: "right" };   // keleti kapu → Tanya
-    if (x === 0 && (y === 17 || y === 18)) return { map: "vadon", ...WILD_ENTRY, dir: "left" };          // 12-07: nyugati kapu → Nyugati vadon
+    if (x === 0 && (y === 17 || y === 18)) return { map: "vadon", ...WILD_ENTRY, dir: "left" };          // 12-07: nyugati kapu → Nagy vadon
     const hs = DOORS.get(`${x},${y}`); return hs ? { map: hs.id, private: !!hs.private, ...(ROOM_SPAWN[hs.id] || { x: 6, y: 7 }), dir: "up" } : null;
   },
 };
@@ -316,6 +317,9 @@ MAPS.cehhaz2.name = "Céhház – a Céhmester irodája";
 const DEPTH = buildDepth({ map: "town", x: 43, y: 5, dir: "down" });
 Object.assign(MAPS, DEPTH.maps);
 ROOM_SPAWN.melyseg1 = { x: DEPTH.maps.melyseg1.spawn[0], y: DEPTH.maps.melyseg1.spawn[1] };
+for (const [id, x, y] of [["v_k1", 8, 78], ["v_k3", 38, 31], ["v_k5", 78, 101], ["v_k8", 190, 68]]) {   // 12-07: kilátópontok a kazamatában
+  const mp = DEPTH.maps[`melyseg${id.slice(3)}`]; mp.spots.push({ x, y, action: `view:${id}`, label: "🔭 Kilátó", view: id });
+}
 export const MOBS = {
   ...DEPTH.mobs,
   // 12-06: Gyakorlótér a főtértől délre (az elkerített kertben) — nem támadnak maguktól (passive), a vereség nem büntet (practice)
@@ -366,6 +370,7 @@ export const MOBS = {
     { x: 10, y: 15, action: "farmmgr", label: "🧑‍🌾 Bérföld" },
     { x: 38, y: 9, action: "farmtower", label: "💧 Víztorony" },
     { x: 20, y: 12, action: "view:v_tanya", label: "🔭 Kilátó", view: "v_tanya" },   // 12-07: kilátópont
+    { x: 17, y: 17, action: "view:v_berfold", label: "🔭 Kilátó", view: "v_berfold" },
     ...FARM_BEDS.map((b, i) => ({ x: b.x, y: b.y, action: `plot:${i}`, label: null, bed: i }))];
   const FBLOCK = new Set(["t", "w", "H", "n", "b", "l", "s", "c", "x"]);
   MAPS.tanya = {
@@ -386,14 +391,16 @@ export const MOBS = {
   MAPS.gazdahaz.name = "Gyuri gazda háza";
 }
 
-/* ── 12-07: a Nyugati vadon — nagy, békés, szakmázós vidék a város nyugati kapuján túl ──
+/* ── 12-07: a Nagy vadon — nagy, békés, szakmázós vidék a város nyugati kapuján túl ──
    Kanyargós út vezet át rajta keletről nyugatra (a nyugati végén a Kikötő — még lezárva), északra egy mellékút a Fürdőházhoz (lezárva).
    Erdők, patakok (az úton gázló), tavak; elszórva gyűjtőhelyek (WILD_NODES: érc, fa, fanedv, virágok, gomba, farkasok) —
    játékosonként külön visszanövési idővel, így körbe kell járni őket. Középen egy kis barlang a harcosoknak (buildCave). */
 const VW = 200, VH = 140;
 const WILD_ENTRY = { x: VW - 2, y: 0 };
 export const WILD_NODE_LIST = [];
-export const VIEW_SPOTS = [{ id: "v_varos", map: "town", x: 28, y: 20 }, { id: "v_tanya", map: "tanya", x: 20, y: 12 }];   // a vadoniakat lent teszi hozzá
+export const VIEW_SPOTS = [{ id: "v_varos", map: "town", x: 28, y: 20 }, { id: "v_tanya", map: "tanya", x: 20, y: 12 },
+  { id: "v_kazkapu", map: "town", x: 45, y: 9 }, { id: "v_kelet", map: "town", x: 57, y: 15 }, { id: "v_berfold", map: "tanya", x: 17, y: 17 },
+  { id: "v_k1", map: "melyseg1", x: 8, y: 78 }, { id: "v_k3", map: "melyseg3", x: 38, y: 31 }, { id: "v_k5", map: "melyseg5", x: 78, y: 101 }, { id: "v_k8", map: "melyseg8", x: 190, y: 68 }];   // a vadoniakat lent teszi hozzá   // a vadoniakat lent teszi hozzá
 {
   const g = Array.from({ length: VH }, () => Array(VW).fill("g"));
   let sd = 424242; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, ri = (a, b) => a + Math.floor(rn() * (b - a + 1));
@@ -538,7 +545,7 @@ export const VIEW_SPOTS = [{ id: "v_varos", map: "town", x: 28, y: 20 }, { id: "
     { x: northX, y: 2, action: "locked:furdohaz", label: "♨️ Fürdőház — hamarosan" },
   ];
   MAPS.vadon = {
-    id: "vadon", kind: "town", name: "Nyugati vadon", w: VW, h: VH, grid: g, houses, deco: [], npcs: [], looks: LOOKS, spots, wild: true,
+    id: "vadon", kind: "town", name: "Nagy vadon", w: VW, h: VH, grid: g, houses, deco: [], npcs: [], looks: LOOKS, spots, wild: true,
     spawn: [VW - 3, WILD_ENTRY.y],
     blocked: (x, y) => x < 0 || y < 0 || x >= VW || y >= VH || WB.has(g[y][x]),
     wildNode: (x, y) => NODE_AT.get(`${x},${y}`) || null,

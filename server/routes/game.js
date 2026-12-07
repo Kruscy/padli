@@ -657,7 +657,7 @@ router.post("/work/start", handle(async (req, uid) => {
     if (!f || !W) throw err(400, "Itt nincs mit gyűjteni.");
     if (Math.abs(w.x - f.x) + Math.abs(w.y - f.y) > 1) throw err(400, "Menj közelebb.");
     job = { item: W.item || id, stage: W.stage, toolItem: W.tool, need: !!W.need, mult: W.mult || 1, gem: !!W.rare, skill: W.skill || "farm", kind: "farm", cost: W.energy || 5 };
-  } else if (w.map === "vadon") {   // 12-07: a Nyugati vadon — oda kell sétálni; játékosonként külön visszanövési idő, energia nem kell
+  } else if (w.map === "vadon") {   // 12-07: a Nagy vadon — oda kell sétálni; játékosonként külön visszanövési idő, energia nem kell
     const q = MAPS.vadon.spots.find(sp => sp.action === `wild:${String(req.body.wild || "")}`), D = q && WILD_NODES[q.wild];
     if (!D) throw err(400, "Itt nincs mit gyűjteni.");
     if (Math.abs(w.x - q.x) + Math.abs(w.y - q.y) > 1) throw err(400, "Menj közelebb.");
@@ -669,7 +669,7 @@ router.post("/work/start", handle(async (req, uid) => {
     }
     job = { item: D.item, stage: D.stages ? D.stages[0] : D.stage, stages: D.stages || null, toolItem: D.tool || null, need: !!D.need, mult: D.mult || 1, gem: !!D.gem, skill: D.skill, kind: "wild",
             spot: `vadon:${req.body.wild}`, cd: D.cd, bonus: D.bonus || null };
-  } else throw err(400, "Mini-játékos gyűjtés csak Gyuri gazda tanyáján és a Nyugati vadonban van.");
+  } else throw err(400, "Mini-játékos gyűjtés csak Gyuri gazda tanyáján és a Nagy vadonban van.");
   return tx(uid, async (c, pl) => {
     let energy = null;
     // 12-06: az eszköz a szakmai szettből számít (Profil → Felszerelés → Szakmai), nem elég a táskában

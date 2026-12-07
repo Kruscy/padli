@@ -1,17 +1,19 @@
 /* ── PadliQuest frissítések (12-06): a wiki „📰 Frissítések” füle ebből dolgozik ──
    Új verziónál a lista ELEJÉRE kerül az új bejegyzés. new = újdonságok, fix = javítások, balance = egyensúly/hangolás. */
 export const CHANGELOG = [
-  { v: "0.14", date: "2026-12-07", title: "Látképek, farkasok, a vadon díszei",
+  { v: "0.14", date: "2026-12-07", title: "Látképek, farkasok, a Nagy vadon díszei",
     new: [
-      "Látképek: 10 kilátópont (🔭 Kilátó) — 8 a Nyugati vadonban, 1 a főtéren, 1 Gyuri tanyáján. Odaérve egy festett látkép nyílik meg, és bekerül a Naplóba, a 🖼️ Látképek fülre; ott bármikor visszanézheted. Gyűjtsd össze mindet!",
+      "Látképek: 10 kilátópont (🔭 Kilátó) — 8 a Nagy vadonban, 1 a főtéren, 1 Gyuri tanyáján. Odaérve egy festett látkép nyílik meg, és bekerül a Naplóba, a 🖼️ Látképek fülre; ott bármikor visszanézheted. Gyűjtsd össze mindet!",
       "Saját farkas-figura a vadonban (eddig a fenevadé állt ott).",
+      "További kilátópontok: a Mélykazamata kapuja és a keleti negyed a városban, a bérföld Gyuri tanyáján, és négy a Mélykazamatában (1., 3., 5., 8. szint) — összesen 17 látkép. A képek a hely valódi elrendezését mutatják.",
+      "A kilátó jele lüktető lila aura „Kilátó” felirattal; ha megszerezted, eltűnik a térképről.",
       "Csonkok és kidőlt farönkök a vadonban.",
     ],
     balance: [],
-    fix: ["A kivágható fa csonknak látszott — most gyökeres öreg tölgy kis fejsze-jellel; a nedvdús juhar őszi narancs fa mézcsepp-jellel."] },
-  { v: "0.13", date: "2026-12-07", title: "A Nyugati vadon",
+    fix: ["A „Nyugati vadon” új neve: Nagy vadon.", "A vadkamilla ikonja le volt vágva; a csipkebogyó bokron terem; a csalán csalán-csomó (nem egy elhagyott levél); a kidőlt farönk 1 mező, akkora, amennyi helyet elfoglal.", "A kivágható fa csonknak látszott — most gyökeres öreg tölgy kis fejsze-jellel; a nedvdús juhar őszi narancs fa mézcsepp-jellel."] },
+  { v: "0.13", date: "2026-12-07", title: "A Nagy vadon",
     new: [
-      "Új, nagy vidék a város nyugati kapuján túl: a Nyugati vadon (akkora, mint egy kazamataszint) — kanyargós út, erdők, patakok, tavak.",
+      "Új, nagy vidék a város nyugati kapuján túl: a Nagy vadon (akkora, mint egy kazamataszint) — kanyargós út, erdők, patakok, tavak.",
       "Elszórt gyűjtőhelyek mini-játékkal, energia nélkül, de mindenkinek külön visszanövési idővel — körbe kell járni: ritkán vas-, réz- és szénér, kivágható fák, nedvdús juhar (új alapanyag: Fanedv), vadkamilla, csipkebokor, vadlevendula, csalán, erdei gomba.",
       "Farkasvadászat mini-játékkal (lopakodás, csapás): Farkashús, gyakran a bőrük is. A farkasok falkákban (3–4) járnak.",
       "Sűrűbb vadon: kétszer-háromszor annyi gyűjtőhely (239), virágos rétek, bokrok, sziklák; a virágokból is lehet szedni (Vadvirág, néha kamilla, levendula, csalán).",

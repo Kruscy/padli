@@ -258,8 +258,8 @@ export const MATERIAL_RECIPES = {
 };
 /* honnan: a kiírásokhoz */
 export const MATERIAL_SOURCE = {
-  fanedv: "Nyugati vadon — nedvdús juharfák (késsel csapolható)", vadvirag: "Nyugati vadon — a virágos réteken (bárhol szedhető)", farkashus: "Nyugati vadon — farkasvadászat (a bőrük is jár)",
-  gyikhus: "a Nyugati vadon barlangja — a kígyóktól", denevercomb: "a Nyugati vadon barlangja — a denevérektől",
+  fanedv: "Nagy vadon — nedvdús juharfák (késsel csapolható)", vadvirag: "Nagy vadon — a virágos réteken (bárhol szedhető)", farkashus: "Nagy vadon — farkasvadászat (a bőrük is jár)",
+  gyikhus: "a Nagy vadon barlangja — a kígyóktól", denevercomb: "a Nagy vadon barlangja — a denevérektől",
   ezusterc: "Mélykazamata 2. szintjétől (ezüstér)", aranyrog: "Mélykazamata 4. szintjétől (aranyér)", mithrilerc: "Mélykazamata 6. szintjétől (mithrilér)",
   smaragd: "Mélykazamata 3. szintjétől (ritka zöld kristály)", topaz: "Mélykazamata 5. szintjétől (ritka napkő)",
   lelekkristaly: "a kazamata szintjeinek főellenségei és a kalandor vadászatainak szörnyei hagyják hátra",

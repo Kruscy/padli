@@ -218,7 +218,7 @@ export function buildDepth(entrance) {
   return { maps, mobs, first: floors[0] };
 }
 
-/* ── 12-07: kis barlang a Nyugati vadon közepén — gyors harc és gyűjtés; a szörnyek a harcoló szintjéhez igazodnak (adapt) ──
+/* ── 12-07: kis barlang a Nagy vadon közepén — gyors harc és gyűjtés; a szörnyek a harcoló szintjéhez igazodnak (adapt) ──
    Kanyargó járatok (véletlen sétákkal kivájva), a bejárat a bal szélen. Speciális húsok: kígyó → gyíkhús, denevér → denevércomb. */
 export function buildCave(exitTo) {
   const CW = 64, CH = 44, r = rng(31337), ri = (a, b) => a + Math.floor(r() * (b - a + 1));
