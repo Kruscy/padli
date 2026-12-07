@@ -1,7 +1,7 @@
 /* 12-06: a festett portrék verziója — új portré feltöltésekor emeld, különben a böngésző még órákig a korábbi 404-et mutatja */
 export const PORTRAIT_V = 3;
-import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210i";
-import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210i";
+import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210j";
+import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210j";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -399,16 +399,33 @@ export const WILD_NODE_LIST = [];
   const mark = (x, y, c = "p") => { st(x, y, c); road.add(`${x},${y}`); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) keep.add(`${x + dx},${y + dy}`); };
   // főút: keletről nyugatra kanyarog
   const ry = x => Math.round(70 + 22 * Math.sin(x / 26) + 9 * Math.sin(x / 9.5 + 1.3));
+  const caveX = 118, caveY = ry(caveX) + 16;
+  // patakok medre előre (12-07 (c): az út a patakok előtt kiegyenesedik, és egyenes híd vezet át)
+  const RIVER = new Set();
+  let rseed = 9001; const rr = () => (rseed = (rseed * 16807) % 2147483647) / 2147483647;   // külön véletlensor: a térkép többi része nem változik
+  for (const [i, sx] of [38, 76, 150, 176].entries()) {
+    let x = sx, v = 0, pl = null, pr = null;
+    for (let y = 0; y < VH; y++) {
+      v = Math.max(-0.55, Math.min(0.55, v + (rr() - 0.5) * 0.28)); x = Math.max(5, Math.min(VW - 9, x + v));
+      const w = 3 + Math.round(1 + Math.sin(y / 11 + i * 2.1));   // 3–5 mező
+      const L = Math.floor(x), R = L + w - 1, a = pl == null ? L : Math.min(L, pl), b = pr == null ? R : Math.max(R, pr);
+      for (let xx = a; xx <= b; xx++) if (!(Math.abs(xx - caveX) < 7 && Math.abs(y - caveY) < 7)) RIVER.add(`${xx},${y}`);
+      pl = L; pr = R;
+    }
+  }
+  const nearRiver = (x, y) => { for (let dx = -3; dx <= 3; dx++) for (const yy of [y - 1, y, y + 1, y + 2]) if (RIVER.has(`${x + dx},${yy}`)) return true; return false; };
   let py = ry(VW - 1);
-  for (let x = VW - 1; x >= 0; x--) { const ny = ry(x); for (let y = Math.min(py, ny); y <= Math.max(py, ny); y++) { mark(x, y); mark(x, y + 1); } py = ny; }
+  for (let x = VW - 1; x >= 0; x--) {
+    const ny = nearRiver(x, py) ? py : ry(x);   // a patak előtt és fölött nem kanyarodik (egyenes híd)
+    for (let y = Math.min(py, ny); y <= Math.max(py, ny); y++) { mark(x, y); mark(x, y + 1); if (ny !== py) { mark(x + 1, y); mark(x + 1, y + 1); } } py = ny;   // a lejtős részen szélesebb (különben a lépcsőfokok csak a sarkukkal érnek össze)
+  }
   WILD_ENTRY.y = ry(VW - 1);
   // északi mellékút a Fürdőházhoz (x≈100)
   const bx = y => Math.round(100 + 7 * Math.sin(y / 8));
   let px = bx(ry(100));
-  for (let y = ry(100); y >= 0; y--) { const nx = bx(y); for (let x = Math.min(px, nx); x <= Math.max(px, nx); x++) { mark(x, y); mark(x + 1, y); } px = nx; }
+  for (let y = ry(100); y >= 0; y--) { const nx = bx(y); for (let x = Math.min(px, nx); x <= Math.max(px, nx); x++) { mark(x, y); mark(x + 1, y); if (nx !== px) { mark(x, y + 1); mark(x + 1, y + 1); } } px = nx; }
   const northX = bx(0);
   // ösvény a barlanghoz (az út alatt, x≈118)
-  const caveX = 118, caveY = ry(caveX) + 16;
   for (let y = ry(caveX) + 2; y <= caveY + 3; y++) { mark(caveX + 1, y); mark(caveX + 2, y); }
   // tavak
   const lakes = [];
@@ -419,19 +436,17 @@ export const WILD_NODE_LIST = [];
     for (let y = cy - ry2; y <= cy + ry2; y++) for (let x = cx - rx; x <= cx + rx; x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry2) ** 2 <= 1) st(x, y, "w");
     lakes.push([cx, cy]); i++;
   }
-  // patakok: északról délre, lágyan kanyarogva, 3–5 mező szélesen (12-07 (b): a 2 mezős, ugráló meder „lyukasnak” látszott —
-  // a vízcsempének kell belső mező; az átlós lépéseknél az előző sor medrét is kitöltjük, hogy ne szakadjon meg). Az úton gázló.
-  let rseed = 9001; const rr = () => (rseed = (rseed * 16807) % 2147483647) / 2147483647;   // külön véletlensor: a térkép többi része nem változik
-  for (const [i, sx] of [38, 76, 150, 176].entries()) {
-    let x = sx, v = 0, pl = null, pr = null;
-    for (let y = 0; y < VH; y++) {
-      v = Math.max(-0.55, Math.min(0.55, v + (rr() - 0.5) * 0.28)); x = Math.max(5, Math.min(VW - 9, x + v));
-      const w = 3 + Math.round(1 + Math.sin(y / 11 + i * 2.1));   // 3–5 mező
-      const L = Math.floor(x), R = L + w - 1, a = pl == null ? L : Math.min(L, pl), b = pr == null ? R : Math.max(R, pr);
-      for (let xx = a; xx <= b; xx++) if (!road.has(`${xx},${y}`) && !(Math.abs(xx - caveX) < 7 && Math.abs(y - caveY) < 7)) st(xx, y, "w");
-      pl = L; pr = R;
-    }
-  }
+  // patakok (a medret fent számoltuk): 3–5 mező szélesek, lágyan kanyarognak; az úton fahíd (B: járható, alatta víz)
+  for (const k of RIVER) { const [x, y] = k.split(",").map(Number); st(x, y, road.has(k) ? "B" : "w"); }
+  // a híd egyenes téglalap: a két útsoron a patak teljes szélességében, és a végei egy mezővel a partra futnak (Q: híd, alatta út)
+  { const seenB = new Set();
+    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) if (g[y][x] === "B" && !seenB.has(`${x},${y}`)) {
+      const grp = [], qq = [[x, y]]; seenB.add(`${x},${y}`);
+      while (qq.length) { const [a, b] = qq.pop(); grp.push([a, b]); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = `${a + dx},${b + dy}`; if (g[b + dy]?.[a + dx] === "B" && !seenB.has(k)) { seenB.add(k); qq.push([a + dx, b + dy]); } } }
+      if (grp.length < 4) { for (const [a, b] of grp) st(a, b, "p"); continue; }   // ha az út csak súrolja a partot: nincs „híd a semmibe”, ott a parton fut
+      const x0 = Math.min(...grp.map(c => c[0])) - 1, x1 = Math.max(...grp.map(c => c[0])) + 1, rows = [...new Set(grp.map(c => c[1]))];
+      for (const yy of rows) for (let xx = x0; xx <= x1; xx++) if (road.has(`${xx},${yy}`)) st(xx, yy, g[yy][xx] === "w" || g[yy][xx] === "B" ? "B" : "Q");
+    } }
   // erdők: foltokban, az úttól távolabb
   for (let i = 0; i < 95; i++) {
     const cx = ri(3, VW - 4), cy = ri(3, VH - 4), R = ri(3, 9);
