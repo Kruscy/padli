@@ -10,7 +10,7 @@ export const CHANGELOG = [
       "Csonkok és kidőlt farönkök a vadonban.",
     ],
     balance: [],
-    fix: ["A „Nyugati vadon” új neve: Nagy vadon.", "A vadkamilla ikonja le volt vágva; a csipkebogyó bokron terem; a csalán csalán-csomó (nem egy elhagyott levél); a fák csonkja 1 mező, akkora, amennyi helyet elfoglal.", "A kivágható fa csonknak látszott — most gyökeres öreg tölgy kis fejsze-jellel; a nedvdús juhar őszi narancs fa mézcsepp-jellel."] },
+    fix: ["A „Nyugati vadon” új neve: Nagy vadon.", "A vadkamilla ikonja le volt vágva; a csipkebogyó bokron terem; a csalán csalán-csomó (nem egy elhagyott levél); a fák csonkja mind a 4 mezőjén foglalt (eddig alá lehetett sétálni).", "A kivágható fa csonknak látszott — most gyökeres öreg tölgy kis fejsze-jellel; a nedvdús juhar őszi narancs fa mézcsepp-jellel."] },
   { v: "0.13", date: "2026-12-07", title: "A Nagy vadon",
     new: [
       "Új, nagy vidék a város nyugati kapuján túl: a Nagy vadon (akkora, mint egy kazamataszint) — kanyargós út, erdők, patakok, tavak.",

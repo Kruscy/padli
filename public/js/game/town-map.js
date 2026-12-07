@@ -1,7 +1,7 @@
 /* 12-06: a festett portrék verziója — új portré feltöltésekor emeld, különben a böngésző még órákig a korábbi 404-et mutatja */
 export const PORTRAIT_V = 3;
-import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210o";
-import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210o";
+import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210p";
+import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210p";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -479,9 +479,12 @@ export const VIEW_SPOTS = [{ id: "v_varos", map: "town", x: 28, y: 20 }, { id: "
   for (const [ch, want] of [["S", 170], ["L", 110]]) for (let i = 0, t = 0; i < want && t < 30000; t++) {
     const x = dri(3, VW - 4), y = dri(3, VH - 5);
     if (g[y][x] !== "g" || keep.has(`${x},${y}`) || (ch === "L" && g[y - 1][x] !== "g")) continue;
+    // a csonk 2×2 mező (a jobb oldali és a fölötte lévő mezők is foglaltak: Z — rajzolni nem kell, csak járhatatlan)
+    if (ch === "S" && [[1, 0], [0, -1], [1, -1]].some(([dx, dy]) => g[y + dy]?.[x + dx] !== "g" || keep.has(`${x + dx},${y + dy}`))) continue;
     const nearT = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0]].some(([dx, dy]) => g[y + dy]?.[x + dx] === "t");
     if (!nearT && dr() < 0.6) continue;
     st(x, y, ch); i++;
+    if (ch === "S") for (const [dx, dy] of [[1, 0], [0, -1], [1, -1]]) st(x + dx, y + dy, "Z");
   }
   // lezárt kijáratok: nyugaton a Kikötő, északon a Fürdőház (tábla + kőakadály)
   const westY = ry(0);
@@ -492,7 +495,7 @@ export const VIEW_SPOTS = [{ id: "v_varos", map: "town", x: 28, y: 20 }, { id: "
   const houses = [{ x: caveX, y: caveY, sprite: [464, 320, 48, 48], door: 1, name: "Barlang", id: "barlang" }];
   for (const hs of houses) { hs.w = 3; hs.h = 3; for (let y = hs.y; y < hs.y + 3; y++) for (let x = hs.x; x < hs.x + 3; x++) st(x, y, "H"); }
   // elérhetőség (szélességi keresés a keleti bejárattól) — gyűjtőhely csak elérhető helyre kerül
-  const WB = new Set(["t", "w", "H", "x", "s", "n", "S", "L"]), reach = new Set([`${VW - 2},${WILD_ENTRY.y}`]), qq = [[VW - 2, WILD_ENTRY.y]];
+  const WB = new Set(["t", "w", "H", "x", "s", "n", "S", "L", "Z"]), reach = new Set([`${VW - 2},${WILD_ENTRY.y}`]), qq = [[VW - 2, WILD_ENTRY.y]];
   while (qq.length) { const [x, y] = qq.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = `${nx},${ny}`; if (nx < 0 || ny < 0 || nx >= VW || ny >= VH || reach.has(k) || WB.has(g[ny][nx])) continue; reach.add(k); qq.push([nx, ny]); } }
   const used = new Set();
   const nearWater = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy]?.[x + dx] === "w");
