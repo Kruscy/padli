@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210k";
-import { DIALOGS } from "./dialogs.js?v=20261210k";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210k";
-import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210k";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210k";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210k";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210k";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210k";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210l";
+import { DIALOGS } from "./dialogs.js?v=20261210l";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210l";
+import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210l";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210l";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210l";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210l";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210l";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -115,6 +115,9 @@ function buildTown(g, OBJECTS, map) {
       } else add("TilesetNature", [48, 288, 48, 48], X - 16, Y - 32, y);
     }
     else if (c === "n") add("TilesetNature", [16, 160, 16, 16], X, Y, y);
+    else if (c === "S") add("TilesetNature", (x + y) % 2 ? [0, 128, 32, 32] : [32, 128, 32, 32], X - 8, Y - 16, y);   // 12-07: csonk
+    else if (c === "L") { if (!("i:tiles/FallenLog.png" in IMG)) { IMG["i:tiles/FallenLog.png"] = null; loadImg("i:tiles/FallenLog.png", `${A}tiles/FallenLog.png`); }
+      add("i:tiles/FallenLog.png", [(x * 3 + y) % 2 ? 0 : 32, 0, 32, 16], X - 8, Y, y); }   // 12-07: kidőlt (fekvő) farönk
     else if (c === "x") add("TilesetNature", [240, 160, 32, 32], X - 8, Y - 16, y);
     else if (c === "s") add("TilesetElement", [96, 48, 16, 32], X, Y - 16, y);
     else if (c === "b") add("TilesetElement", [0, 0, 16, 16], X, Y, y);
@@ -128,9 +131,10 @@ function buildTown(g, OBJECTS, map) {
     if (t === "vas") add("TilesetNature", [64, 224, 16, 16], X, Y, sp.y);
     else if (t === "rez") add("TilesetNature", [64, 240, 16, 16], X, Y, sp.y);
     else if (t === "szen") add("TilesetNature", [96, 224, 16, 16], X, Y, sp.y);
-    else if (t === "fa") add("TilesetNature", [0, 128, 32, 32], X - 8, Y - 16, sp.y);
-    else if (t === "nedv") { add("TilesetNature", [32, 0, 32, 32], X - 8, Y - 16, sp.y); add(ii("i:items/honey.png"), [0, 0, 16, 16], X + 2, Y + 2, sp.y + 0.01, { dw: 10, dh: 10 }); }
-    else if (t === "farkas") add(ii("i:chars/Fenevad.png"), [0, 0, 16, 16], X, Y - 2, sp.y);
+    // 12-07 (c): a kivágható fa gyökeres öreg tölgy fejszejellel, a nedvdús juhar őszi narancs fa mézcseppel — elüt a sima erdőtől
+    else if (t === "fa") { add("TilesetNature", [96, 0, 32, 32], X - 8, Y - 16, sp.y); add(ii("i:items/axe.png"), [0, 0, 16, 16], X + 4, Y + 5, sp.y + 0.01, { dw: 9, dh: 9 }); }
+    else if (t === "nedv") { add("TilesetNature", [144, 288, 48, 48], X - 16, Y - 32, sp.y); add(ii("i:items/honey.png"), [0, 0, 16, 16], X + 3, Y + 4, sp.y + 0.01, { dw: 10, dh: 10 }); }
+    else if (t === "farkas") ii("i:chars/Farkas.png");   // 12-07: a farkasokat a rajzolás teszi ki (eltűnnek, ha levadászták — wolfGone)
     else { const ic = ITEMS[WILD_NODES[t]?.item]?.icon; if (ic) add(ii(`i:items/${ic}`), [0, 0, 16, 16], X + 2, Y + 2, sp.y, { dw: 12, dh: 12 }); }
   }
   for (const d of map.deco || []) {                 // díszek (siló, víztorony, munkapad…); „i:” = tárgyikon
@@ -241,6 +245,8 @@ let path = [], talkAfter = null;
 const keys = [];
 let dialogOpen = false, ws = null, stopReconnect = false;
 let scale = 3, camX = 0, camY = 0, myBubble = null, mapReady = false;
+let wolfGone = new Set(), wolfPoll = null;   // 12-07: a vadon levadászott farkasai
+const loadWolves = () => fetch("/api/game/wolves").then(r => r.json()).then(j => { wolfGone = new Set(j.gone || []); }).catch(() => {});
 let cur = TOWN, curId = "town", portalAfter = null, waitPortal = 0, gatherAfter = null, spotAfter = null, placing = null;
 let farmPoll = null;         // a tanyán 20 mp-enként frissül az állapot (a béres arat, a vetés érik)
 let playerAfter = null;      // másik játékos: odamegyünk, és megnyitjuk a karakterlapját
@@ -281,6 +287,7 @@ function connect() {
       others.clear(); for (const p of m.players) addOther(p);
       $("gPlace").textContent = curId === "tanya" ? "🌾 Gyuri gazda tanyája" : curId === "vadon" ? "🌲 Nyugati vadon" : curId === "barlang" ? "🦇 A vadon barlangja" : cur.kind === "town" ? "🏘️ Townia" : cur.kind === "dungeon" ? `🕳️ ${cur.name}` : curId.startsWith("home:") ? "🏠 Otthonod" : curId.startsWith("shop:") ? "🏪 Boltod" : `🏠 ${cur.name}`;
       clearInterval(shopPoll); shopPoll = null;
+      clearInterval(wolfPoll); wolfPoll = null; if (curId === "vadon") { loadWolves(); wolfPoll = setInterval(loadWolves, 60e3); }
       if (curId === "fogado" || curId === "fogado2") loadShift().then(() => innHud(true)); else innHud(false);
       clearInterval(farmPoll); farmPoll = null;
       if (curId === "tanya" || Object.values(WORKSITES).some(w => w.map === curId.split(":")[0])) { loadState(); farmPoll = setInterval(loadState, 15000); }
@@ -294,6 +301,7 @@ function connect() {
     else if (m.t === "g:mobs") { if (m.map === curId) mobs = m.mobs; }
     else if (m.t === "g:toast") { toast(m.text, true); waitPortal = 0; }
     else if (m.t === "g:note") toast(m.text);
+    else if (m.t === "g:wolves") wolfGone = new Set(m.gone || []);   // 12-07: levadászott farkasok (5–10 perc múlva visszajönnek)
     else if (m.t === "g:courier" && me) {   // 12-06: a kis futár a Céhház ajtajától hozzád szalad
       courier = { t0: performance.now(), ms: m.ms || 6000, from: [37, 26], to: [me.x, me.y], items: m.items || [] };
       toast(`📦 Csomagod jött${m.from ? ` (${m.from})` : ""} — a futár már szalad hozzád!`);
@@ -907,6 +915,8 @@ function render(now) {
   const list = [];
   const vx0 = camX / S - 64, vy0 = camY / S - 64, vx1 = (camX + W) / S + 64, vy1 = (camY + H) / S + 64;
   const dyn = [];
+  if (curId === "vadon") for (const sp of cur.spots) if (sp.wild === "farkas" && !wolfGone.has(sp.action.slice(5)))   // 12-07: élő farkasok
+    dyn.push({ img: "i:chars/Farkas.png", s: [(sp.x + sp.y) % 2 ? 16 : 0, 0, 16, 16], x: sp.x * T, y: sp.y * T - 1, base: sp.y });
   if (curId.startsWith("home:")) for (const r of gameState()?.home || []) {
     const f = FURNITURE[r.item]; if (!f) continue;
     let img = f.src === "h" ? "TilesetHouse" : "TilesetElement", s = f.s;

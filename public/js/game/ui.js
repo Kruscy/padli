@@ -3,12 +3,12 @@ import { ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, xpForLevel
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
   JOB_MIN_LVL, jobMax, jobMinutes, sellShopFor, WORKS, workYield, ENERGY_GIVE, DURABILITY, maxDur, repairCost, UPGRADE, MAX_Q, FARM_SPOTS, hasQ, buyPriceQ, bestInputQ, buffOf, BUFF_MINUTES, LUCKY_LVL, luckMinutes,
   GEAR, SLOTS, PIECE_NAMES, TOOL_KINDS, COMBAT_SLOTS, LIFE_SLOTS, STAT_NAMES, TIERS, fitsSlot, gearStats, setBonus, toolOf, reservedOf, wearLevel, gearCat, CLASS_HU, MATERIAL_SOURCE, STATION_TOOL, TOOL_FX,
-  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY, maxTargetQ, starUnits, WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive, knowsRecipe, EXAM_MASTER, recipeShop, RECIPE_SHOP_LVL } from "./craft-data.js?v=20261210k";
-import { runStages } from "./minigames.js?v=20261210k";
-import { PLACE_INFO, NPC_INFO } from "./journal-data.js?v=20261210k";
-import { MOBS, MAPS as GMAPS, PORTRAIT_V } from "./town-map.js?v=20261210k";
-import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261210k";
-import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261210k";
+  SNACK_MINUTES, snackOf, SNACK_TEXT, xpFalloff, sellFactor, stockCap, WORKER_DAILY, maxTargetQ, starUnits, WORKSHOP_STATIONS, workshopFee, WORKSHOP_FX, workshopActive, knowsRecipe, EXAM_MASTER, recipeShop, RECIPE_SHOP_LVL } from "./craft-data.js?v=20261210l";
+import { runStages } from "./minigames.js?v=20261210l";
+import { PLACE_INFO, NPC_INFO, VIEW_INFO } from "./journal-data.js?v=20261210l";
+import { MOBS, MAPS as GMAPS, PORTRAIT_V } from "./town-map.js?v=20261210l";
+import { ELEMENTS, SKILLS as CSKILLS, STATUS, ATTRS, MAX_SKILL_RANK, CLASS_STATS, ENEMIES, rankMult, MERCS, RACE_ELEMENT, WEAPONS, ARMOR, BATTLE_ITEMS, HUNTS, healOf, manaOf, SPECIAL } from "./combat-data.js?v=20261210l";
+import { GENDERS, RACES, CLASSES, PIXEL_TEMPLATES, PIXEL_EXTRAS, PIXEL_SWATCHES, recolorSprite, defaultPixelOpts } from "./avatar-data.js?v=20261210l";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";
@@ -916,17 +916,19 @@ export async function openJournal(tab = "item", sel = null) {
     mob: Object.keys(ENEMIES).sort((a, b) => (ENEMIES[a].lvl - ENEMIES[b].lvl) || a.localeCompare(b)),
     place: Object.keys(PLACE_INFO),
     npc: Object.keys(NPC_INFO),
+    view: Object.keys(VIEW_INFO),
   };
-  const TABS = { item: "🎒 Tárgyak", mob: "👹 Szörnyek", place: "🗺️ Helyek", npc: "🧑 Szereplők" };
+  const TABS = { item: "🎒 Tárgyak", mob: "👹 Szörnyek", place: "🗺️ Helyek", npc: "🧑 Szereplők", view: "🖼️ Látképek" };
   const tabs = `<div class="gtabs">${Object.entries(TABS).map(([k, l]) => `<button type="button" data-jtab="${k}" class="${k === tab ? "on" : ""}">${l} <small>${lists[k].filter(id => has(k, id)).length}/${lists[k].length}</small></button>`).join("")}</div>`;
   const tile = id => {
     const known = has(tab, id);
     if (!known) return `<button type="button" class="gjt unknown" disabled><span class="gjq">❓</span><small>???</small></button>`;
-    const pic = tab === "item" ? icon(id, 32) : tab === "mob" ? mobPic(ENEMIES[id], 32) : tab === "place" ? `<span class="gjq">${PLACE_INFO[id].icon}</span>` : npcFace(id);
-    const name = tab === "item" ? ITEMS[id].name : tab === "mob" ? ENEMIES[id].name : tab === "place" ? PLACE_INFO[id].name : NPC_INFO[id].name;
+    const pic = tab === "item" ? icon(id, 32) : tab === "mob" ? mobPic(ENEMIES[id], 32) : tab === "place" ? `<span class="gjq">${PLACE_INFO[id].icon}</span>` : tab === "view" ? `<img class="gjview" src="${A}views/${id}-kis.webp" alt="">` : npcFace(id);
+    const name = tab === "item" ? ITEMS[id].name : tab === "mob" ? ENEMIES[id].name : tab === "place" ? PLACE_INFO[id].name : tab === "view" ? VIEW_INFO[id].name : NPC_INFO[id].name;
     return `<button type="button" class="gjt ${sel === id ? "on" : ""}" data-jsel="${id}">${pic}<small>${esc(name)}</small></button>`;
   };
-  let detail = `<p class="gmuted">Koppints egy felfedezett bejegyzésre. Amivel még nem találkoztál, az ❓ — fedezd fel!</p>`;
+  let detail = tab === "view" ? `<p class="gmuted">A térkép kilátópontjain (🔭 Kilátó) festett látképeket fedezhetsz fel — itt bármikor visszanézheted őket. ${lists.view.filter(id => has("view", id)).length}/${lists.view.length} megvan.</p>`
+    : `<p class="gmuted">Koppints egy felfedezett bejegyzésre. Amivel még nem találkoztál, az ❓ — fedezd fel!</p>`;
   if (sel && has(tab, sel)) {
     if (tab === "item") detail = `<div class="ginfo">${icon(sel, 40)}<div><b>${esc(ITEMS[sel].name)}</b>${itemInfo(sel).map(t => `<small>${esc(t)}</small>`).join("")}${howToGet(sel).map(t => `<small>${t}</small>`).join("")}</div></div>`;
     else if (tab === "mob") {
@@ -936,7 +938,8 @@ export async function openJournal(tab = "item", sel = null) {
         ${e.abil ? `<small class="gabil">⚡ ${esc(e.abil)}</small>` : ""}${e.status ? `<small>Találatkor: ${STATUS[e.status.id]?.emoji || ""} ${esc(STATUS[e.status.id]?.name || e.status.id)} (${Math.round(e.status.chance * 100)}%)</small>` : ""}
         <small>💰 ${e.xp} XP · ${e.gold} bronz${drops ? ` · zsákmány: ${drops}` : ""}</small>
         <small>📍 ${esc(mobWhere(sel).join("; ") || "ismeretlen helyen")}</small></div></div>`;
-    } else if (tab === "place") detail = `<div class="ginfo"><span class="gjq big">${PLACE_INFO[sel].icon}</span><div><b>${esc(PLACE_INFO[sel].name)}</b><small>${esc(PLACE_INFO[sel].desc)}</small></div></div>`;
+    } else if (tab === "view") detail = `<div class="gviewbig"><img src="${A}views/${sel}.webp" alt=""><b>${esc(VIEW_INFO[sel].name)}</b><small>${esc(VIEW_INFO[sel].desc)} · 📍 ${esc({ town: "Townia", tanya: "Gyuri tanyája", vadon: "Nyugati vadon" }[VIEW_INFO[sel].map] || "")}</small></div>`;
+    else if (tab === "place") detail = `<div class="ginfo"><span class="gjq big">${PLACE_INFO[sel].icon}</span><div><b>${esc(PLACE_INFO[sel].name)}</b><small>${esc(PLACE_INFO[sel].desc)}</small></div></div>`;
     else detail = `<div class="ginfo">${npcFace(sel, true)}<div><b>${esc(NPC_INFO[sel].name)}</b><small>${esc(NPC_INFO[sel].desc)}</small><small>📍 ${esc(PLACE_INFO[NPC_INFO[sel].where]?.name || "")}</small></div></div>`;
   }
   const body = panel("📖 Napló", `${tabs}${detail}<div class="gjgrid">${lists[tab].map(tile).join("")}</div>`);
@@ -1598,6 +1601,7 @@ export function runAction(action) {
   else if (kind === "craft") openCraft(arg);
   else if (kind === "farm") startWork({ spot: arg });
   else if (kind === "wild") startWork({ wild: arg });   // 12-07: Nyugati vadon
+  else if (kind === "view") openView(arg);   // 12-07: kilátópont
   else if (kind === "locked") toast(arg === "kikoto" ? "⚓ A Kikötő még épül — hamarosan hajók indulnak innen!" : "♨️ A Fürdőház még épül — hamarosan megnyitja kapuit!");
   else if (action === "energy:give") openEnergyGive();
   else if (action === "farmmgr") openFarm();
@@ -1605,7 +1609,7 @@ export function runAction(action) {
   else if (action === "forge") openForge();
   else if (action === "padli:ask") openAsk();
   else if (kind === "exam") openExam(arg);   // 12-07
-  else if (kind === "appr") import("./workshops.js?v=20261210k").then(m => m.startShift(arg));   // 12-06 (g): bedolgozás mini-játékkal
+  else if (kind === "appr") import("./workshops.js?v=20261210l").then(m => m.startShift(arg));   // 12-06 (g): bedolgozás mini-játékkal
   else if (action === "arena:heal") api("arena/heal", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
   else if (action === "guard:kit") api("guard/kit", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
   else if (action === "guard:ok") api("guard/ok", {}).then(j => toast(j.msg)).catch(e => toast(e.message, true));
@@ -1630,8 +1634,8 @@ export function runAction(action) {
   else if (action === "map") openMapPanel();
   else if (action === "questlog") openQuestLog();
   else if (action === "quest:fenevad") openQuestFenevad();
-  else if (action === "bakery:start") import("./bakery.js?v=20261210k").then(m => m.startBakery());
-  else if (action === "inn:start") import("./inn.js?v=20261210k").then(m => m.startShift());
+  else if (action === "bakery:start") import("./bakery.js?v=20261210l").then(m => m.startBakery());
+  else if (action === "inn:start") import("./inn.js?v=20261210l").then(m => m.startShift());
 }
 addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); if (e.code === "KeyK" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openQuestLog(); if (e.code === "KeyM" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openMapPanel(); if (e.code === "KeyI" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openBag(); if (e.code === "KeyP" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openProfile(); if (e.code === "KeyT" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openParty(); if (e.code === "KeyN" && document.activeElement?.id !== "gSay" && $("gPanel").hidden) openJournal(); });
 
@@ -1646,4 +1650,14 @@ export async function openExam(skill) {
       <p class="gmuted">${ex.gate === 5 ? "Az" : "A"} ${ex.gate}. szint végén megáll a tapasztalatod, amíg le nem teszed a vizsgát. Most: ${s2.lvl}. szint${ex.capped ? " — ✋ megállt a tapasztalat" : ""}. A vizsgadarab bármilyen csillagú lehet; ${knowsRecipe(S.recipes, ex.item) ? "a receptjét ismered." : "⚠️ a receptjét még nem ismered!"} Nálad: ${n} db.</p>
       <div class="gbtns" style="justify-content:flex-start"><button type="button" id="exGo" ${s2.lvl >= ex.gate && n > 0 ? "" : "disabled"}>🎓 Leadom a vizsgadarabot</button></div></div></div>`);
   body.querySelector("#exGo").onclick = async () => { try { const j = await api("exam", { skill }); toast(j.msg); openExam(skill); } catch (er) { toast(er.message, true); } };
+}
+
+/* 12-07: kilátópont — a látkép megnyílik, és bekerül a Naplóba (🖼️ Látképek) */
+export async function openView(id) {
+  let j; try { j = await api("view", { id }); } catch (e) { return toast(e.message, true); }
+  const v = VIEW_INFO[id];
+  const body = panel(`🔭 ${esc(v.name)}`, `<div class="gviewbig"><img src="${A}views/${id}.webp" alt="">
+      ${j.fresh ? `<p class="gviewnew">🎉 Új látkép a Naplódban! (${j.count}/${j.total})</p>` : ""}<small>${esc(v.desc)}</small></div>
+    <div class="gbtns"><button type="button" id="gvAlbum">🖼️ Látképeim</button></div>`);
+  body.querySelector("#gvAlbum").onclick = () => openJournal("view", id);
 }

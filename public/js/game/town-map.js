@@ -1,7 +1,7 @@
 /* 12-06: a festett portrék verziója — új portré feltöltésekor emeld, különben a böngésző még órákig a korábbi 404-et mutatja */
 export const PORTRAIT_V = 3;
-import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210k";
-import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210k";
+import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210l";
+import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210l";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -111,6 +111,7 @@ const DOORS = new Map(HOUSES.map(hs => [`${hs.x + hs.door},${hs.y + hs.h - 1}`, 
 export const TOWN = {
   id: "town", kind: "town", name: "Townia",
   w: W, h: H, grid, houses: HOUSES, npcs: NPCS, looks: LOOKS,
+  spots: [{ x: 28, y: 20, action: "view:v_varos", label: "🔭 Kilátó", view: "v_varos" }],   // 12-07: kilátópont (látkép)
   spawn: [24, 23],
   blocked: (x, y) => x < 0 || y < 0 || x >= W || y >= H || BLOCK.has(grid[y][x]) || npcAt.has(`${x},${y}`),
   portal: (x, y) => {
@@ -364,6 +365,7 @@ export const MOBS = {
     { x: 29, y: 10, action: "craft:tanya", label: "🌾 Munkapad" },
     { x: 10, y: 15, action: "farmmgr", label: "🧑‍🌾 Bérföld" },
     { x: 38, y: 9, action: "farmtower", label: "💧 Víztorony" },
+    { x: 20, y: 12, action: "view:v_tanya", label: "🔭 Kilátó", view: "v_tanya" },   // 12-07: kilátópont
     ...FARM_BEDS.map((b, i) => ({ x: b.x, y: b.y, action: `plot:${i}`, label: null, bed: i }))];
   const FBLOCK = new Set(["t", "w", "H", "n", "b", "l", "s", "c", "x"]);
   MAPS.tanya = {
@@ -391,6 +393,7 @@ export const MOBS = {
 const VW = 200, VH = 140;
 const WILD_ENTRY = { x: VW - 2, y: 0 };
 export const WILD_NODE_LIST = [];
+export const VIEW_SPOTS = [{ id: "v_varos", map: "town", x: 28, y: 20 }, { id: "v_tanya", map: "tanya", x: 20, y: 12 }];   // a vadoniakat lent teszi hozzá
 {
   const g = Array.from({ length: VH }, () => Array(VW).fill("g"));
   let sd = 424242; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, ri = (a, b) => a + Math.floor(rn() * (b - a + 1));
@@ -464,6 +467,15 @@ export const WILD_NODE_LIST = [];
     if (g[y][x] !== "g" || keep.has(`${x},${y}`)) continue;
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy][x + dx] === "t")) { st(x, y, "n"); i++; } }
   for (let i = 0, t = 0; i < 140 && t < 8000; t++) { const x = ri(3, VW - 4), y = ri(3, VH - 4); if (g[y][x] === "g" && !keep.has(`${x},${y}`)) { st(x, y, "x"); i++; } }
+  // 12-07 (c): csonkok (S) és kidőlt farönkök (L) — az erdőszéleken és a tisztásokon (külön véletlensorral)
+  let dseed = 777; const dr = () => (dseed = (dseed * 16807) % 2147483647) / 2147483647, dri = (a, b) => a + Math.floor(dr() * (b - a + 1));
+  for (const [ch, want] of [["S", 170], ["L", 110]]) for (let i = 0, t = 0; i < want && t < 30000; t++) {
+    const x = dri(3, VW - 4), y = dri(3, VH - 5);
+    if (g[y][x] !== "g" || keep.has(`${x},${y}`) || (ch === "L" && g[y - 1][x] !== "g")) continue;
+    const nearT = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0]].some(([dx, dy]) => g[y + dy]?.[x + dx] === "t");
+    if (!nearT && dr() < 0.6) continue;
+    st(x, y, ch); i++;
+  }
   // lezárt kijáratok: nyugaton a Kikötő, északon a Fürdőház (tábla + kőakadály)
   const westY = ry(0);
   for (const y of [westY, westY + 1]) { st(0, y, "x"); }
@@ -473,7 +485,7 @@ export const WILD_NODE_LIST = [];
   const houses = [{ x: caveX, y: caveY, sprite: [464, 320, 48, 48], door: 1, name: "Barlang", id: "barlang" }];
   for (const hs of houses) { hs.w = 3; hs.h = 3; for (let y = hs.y; y < hs.y + 3; y++) for (let x = hs.x; x < hs.x + 3; x++) st(x, y, "H"); }
   // elérhetőség (szélességi keresés a keleti bejárattól) — gyűjtőhely csak elérhető helyre kerül
-  const WB = new Set(["t", "w", "H", "x", "s", "n"]), reach = new Set([`${VW - 2},${WILD_ENTRY.y}`]), qq = [[VW - 2, WILD_ENTRY.y]];
+  const WB = new Set(["t", "w", "H", "x", "s", "n", "S", "L"]), reach = new Set([`${VW - 2},${WILD_ENTRY.y}`]), qq = [[VW - 2, WILD_ENTRY.y]];
   while (qq.length) { const [x, y] = qq.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = `${nx},${ny}`; if (nx < 0 || ny < 0 || nx >= VW || ny >= VH || reach.has(k) || WB.has(g[ny][nx])) continue; reach.add(k); qq.push([nx, ny]); } }
   const used = new Set();
   const nearWater = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy]?.[x + dx] === "w");
@@ -508,8 +520,20 @@ export const WILD_NODE_LIST = [];
   }
   const NODE_AT = new Map(WILD_NODE_LIST.map(q => [`${q.x},${q.y}`, q]));
   let CAVE = null;
+  // 12-07 (c): kilátópontok (látképek) — a célhoz legközelebbi szabad, elérhető mezőre
+  const freeNear = (tx, ty) => { for (let d = 0; d < 12; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+    const x = tx + dx, y = ty + dy, k = `${x},${y}`; if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+    if (reach.has(k) && !NODE_AT.has(k) && !road.has(k) && "gf".includes(g[y]?.[x])) return [x, y]; } return [tx, ty]; };
+  const meadow = (() => { let best = null, bn = -1; for (let y = 6; y < VH - 6; y += 2) for (let x = 6; x < VW - 6; x += 2) { let n = 0; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (g[y + dy][x + dx] === "f") n++; if (n > bn) { bn = n; best = [x, y]; } } return best; })();
+  const bridge = (() => { for (let x = 60; x < VW; x++) for (let y = 0; y < VH; y++) if (g[y][x] === "Q") return [x, y - 2]; return [60, 60]; })();
+  const wolf0 = WILD_NODE_LIST.find(q => q.type === "farkas");
+  const L0 = lakes[0] || [50, 30];
+  const VIEW_AT = { v_kapu: [VW - 7, WILD_ENTRY.y - 3], v_to: [L0[0], L0[1] + 9], v_hid: bridge, v_tisztas: meadow, v_farkas: [wolf0.x + 4, wolf0.y + 3],
+    v_barlang: [caveX + 5, caveY + 3], v_tenger: [5, westY - 3], v_hegyek: [northX + 4, 4] };
+  for (const [id, [tx, ty]] of Object.entries(VIEW_AT)) { const [x, y] = freeNear(tx, ty); VIEW_SPOTS.push({ id, map: "vadon", x, y }); }
   const spots = [
     ...WILD_NODE_LIST.map(q => ({ x: q.x, y: q.y, action: `wild:${q.id}`, label: null, wild: q.type })),
+    ...VIEW_SPOTS.filter(v => v.map === "vadon").map(v => ({ x: v.x, y: v.y, action: `view:${v.id}`, label: "🔭 Kilátó", view: v.id })),
     { x: 2, y: westY, action: "locked:kikoto", label: "⚓ Kikötő — hamarosan" },
     { x: northX, y: 2, action: "locked:furdohaz", label: "♨️ Fürdőház — hamarosan" },
   ];

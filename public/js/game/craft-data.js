@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210k";
-export * from "./gear-data.js?v=20261210k";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210l";
+export * from "./gear-data.js?v=20261210l";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -286,7 +286,7 @@ export const WILD_NODES = {
   levendula: { name: "Vadlevendula", item: "levendula", stage: "reap", tool: "sarlo", skill: "alch", cd: 35, n: 16 },
   csalan:  { name: "Csalános",       item: "csalan", stage: "reap", tool: "sarlo", skill: "alch", cd: 30, n: 16 },
   gomba:   { name: "Erdei gomba",    item: "gomba",  stage: "pick", tool: "kes", skill: "cook", cd: 35, n: 26 },
-  farkas:  { name: "Farkasfalka nyoma", item: "farkashus", stages: ["sneak", "strike"], skill: "farm", cd: 45, n: 7, pack: [3, 4], bonus: { bor: 0.7 } }   // n falka, falkánként 3–4 farkas,
+  farkas:  { name: "Farkasfalka nyoma", item: "farkashus", stages: ["sneak", "strike"], skill: "farm", cd: 1, n: 7,   /* 12-07: a farkas levadászva mindenkinél eltűnik 5–10 percre (szerver: WOLF_GONE) */ pack: [3, 4], bonus: { bor: 0.7 } }   // n falka, falkánként 3–4 farkas,
 };
 Object.assign(RECIPES.vadasztal.in, { kigyohus: 2 });
 Object.assign(RECIPES.hoslakoma.in, { langmag: 2, deneverszarny: 2 });

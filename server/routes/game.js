@@ -15,13 +15,13 @@ import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import { bossGate } from "../lib/battle.js";
 import { addWear } from "../lib/game-gear.js";
 import { GAME_GUIDE } from "../lib/game-guide.js";
-import { NPC_INFO } from "../../public/js/game/journal-data.js";
+import { NPC_INFO, VIEW_INFO } from "../../public/js/game/journal-data.js";
 import { callGemini } from "../lib/gemini-client.js";
 import padliConfig from "../padli-config.js";   // harcmotor (a városi szerver WebSocketjén fut)
 import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL, BATTLE_ITEMS, HUNTS, HUNT_MAP, healOf, manaOf } from "../../public/js/game/combat-data.js";
 import { NODES } from "../../public/js/game/dungeon-gen.js";
 import { GENDERS, RACES, CLASSES, avatarPrompt, ART_NEG, BG, cleanPixelOpts } from "../../public/js/game/avatar-data.js";
-import { MAPS, LOCKED } from "../../public/js/game/town-map.js";
+import { MAPS, LOCKED, VIEW_SPOTS } from "../../public/js/game/town-map.js";
 import { SCROLL_RECIPE, FARM_SPOTS, FARMED, ITEMS, RECIPES, SHOPS, GIVERS, buyPrice, sellPrice, levelOf, skillOf, qualityOf, catOf, SKILLS, FURNITURE, SHOP_TYPES, SHOP_RENT, HELPER_WAGE, moneyText, QUEST_FENEVAD,
   STOCKED, WORKSHOPS, GATHERED, shopItems, STOCK_BASE, STOCK_LOW, STOCK_WANT, commissionFee, guildPay, commissionNeed,
   CROPS, FARM_BEDS, FARM_RENT, FARM_WORKER_WAGE, FARM_WORKER_LVL, FARM_TOWER, farmBeds, cropMinutes, cropYield, HOME_PRICE, INN_ROOM_PRICE,
@@ -643,6 +643,11 @@ async function setEnergy(c, pl, v) {
   pl.energy = v; pl.energy_at = new Date();
 }
 const WORK_SKILL = { kamilla: "alch", csipkebogyo: "alch" };
+/* 12-07: a vadon farkasai — levadászva 5–10 percre eltűnnek mindenkinél */
+const WOLF_GONE = new Map();
+const wolvesGone = () => { const now = Date.now(); for (const [k, t] of WOLF_GONE) if (t <= now) WOLF_GONE.delete(k); return [...WOLF_GONE.keys()]; };
+setInterval(() => { const before = WOLF_GONE.size, g = wolvesGone(); if (g.length !== before) sendToMap("vadon", { t: "g:wolves", gone: g }); }, 30e3).unref();
+router.get("/wolves", (req, res) => res.json({ gone: wolvesGone() }));
 router.post("/work/start", handle(async (req, uid) => {
   const w = at(uid);
   let job;
@@ -655,6 +660,12 @@ router.post("/work/start", handle(async (req, uid) => {
     const q = MAPS.vadon.spots.find(sp => sp.action === `wild:${String(req.body.wild || "")}`), D = q && WILD_NODES[q.wild];
     if (!D) throw err(400, "Itt nincs mit gyűjteni.");
     if (Math.abs(w.x - q.x) + Math.abs(w.y - q.y) > 1) throw err(400, "Menj közelebb.");
+    if (q.wild === "farkas") {   // 12-07: a levadászott farkas mindenkinél eltűnik 5–10 percre
+      const gone = WOLF_GONE.get(req.body.wild);
+      if (gone && gone > Date.now()) throw err(400, `Ez a farkas már elfutott — kb. ${Math.ceil((gone - Date.now()) / 60e3)} perc múlva visszajön. Keress egy másik falkát!`);
+      WOLF_GONE.set(String(req.body.wild), Date.now() + (5 + crypto.randomInt(6)) * 60e3);
+      sendToMap("vadon", { t: "g:wolves", gone: wolvesGone() });
+    }
     job = { item: D.item, stage: D.stages ? D.stages[0] : D.stage, stages: D.stages || null, toolItem: D.tool || null, need: !!D.need, mult: D.mult || 1, gem: !!D.gem, skill: D.skill, kind: "wild",
             spot: `vadon:${req.body.wild}`, cd: D.cd, bonus: D.bonus || null };
   } else throw err(400, "Mini-játékos gyűjtés csak Gyuri gazda tanyáján és a Nyugati vadonban van.");
@@ -857,9 +868,19 @@ router.get("/who", handle(async (req, uid) => {
 router.get("/journal", handle(async (req, uid) => {
   await pool.query(`INSERT INTO game_discover (user_id, kind, key) VALUES ($1, 'place', 'town') ON CONFLICT DO NOTHING`, [uid]);
   const { rows } = await pool.query(`SELECT kind, key FROM game_discover WHERE user_id = $1`, [uid]);
-  const out = { item: [], mob: [], place: [], npc: [] };
+  const out = { item: [], mob: [], place: [], npc: [], view: [] };
   for (const r of rows) out[r.kind]?.push(r.key);
   return out;
+}));
+/* 12-07: kilátópont — odaérve felfedezed a látképet (Napló → 🖼️ Látképek) */
+router.post("/view", handle(async (req, uid) => {
+  const id = String(req.body.id || ""), info = VIEW_INFO[id], sp = VIEW_SPOTS.find(v => v.id === id);
+  if (!info || !sp) throw err(400, "Ismeretlen kilátópont.");
+  const w = at(uid);
+  if (w.map !== sp.map || Math.abs(w.x - sp.x) + Math.abs(w.y - sp.y) > 2) throw err(400, "Menj közelebb a kilátóponthoz.");
+  const r = await pool.query(`INSERT INTO game_discover (user_id, kind, key) VALUES ($1, 'view', $2) ON CONFLICT DO NOTHING`, [uid, id]);
+  const { rows: [{ n }] } = await pool.query(`SELECT count(*)::int n FROM game_discover WHERE user_id = $1 AND kind = 'view'`, [uid]);
+  return { id, fresh: r.rowCount > 0, count: n, total: Object.keys(VIEW_INFO).length };
 }));
 router.post("/discover", handle(async (req, uid) => {
   const key = String(req.body.key || "");

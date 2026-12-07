@@ -1,5 +1,7 @@
 /* ── A Napló leírásai (12-05): helyek és szereplők. A tárgyak és a szörnyek leírása a craft-data / combat-data adataiból készül. ── */
 export const PLACE_INFO = {
+  vadon: { icon: "🌲", name: "Nyugati vadon", desc: "A város nyugati kapuján túl: kanyargós út, erdők, patakok, tavak. Érc, fa, fanedv, virágok, gomba és farkasfalkák — körbe kell járni őket. Nyugaton a kikötő, északon a fürdőház még épül." },
+  barlang: { icon: "🦇", name: "A vadon barlangja", desc: "Kis barlang a vadon közepén: a szörnyek a harcoló szintjéhez igazodnak. Barlangi gyíkhús és denevércomb." },
   town: { icon: "🏘️", name: "Townia", desc: "A város. Középen a szökőkút Padlival, körös-körül a házak; keletre a lakó- és üzletnegyed, a főúton tovább Gyuri tanyája, északon a Mélykazamata kőboltíve. A virágokról kamillát, a bokrokról csipkebogyót szedhetsz." },
   konyvtar: { icon: "📚", name: "Könyvtár", desc: "A Könyvtáros birodalma. Visszatérés-tekercset ír neked, ami a kazamatából egy pillanat alatt kihoz." },
   pekseg: { icon: "🥖", name: "Pékség", desc: "Pék néni pékségében reggeli műszakot vállalhatsz: süss, szolgáld ki a vevőket, és fizet érte." },
@@ -55,3 +57,18 @@ export const NPC_INFO = {
   "merc-morgana": { name: "Morgana", where: "cehhaz", desc: "Felbérelhető kalandor-társ a Céhházban." },
   "merc-drakos": { name: "Drakos", where: "cehhaz", desc: "Felbérelhető kalandor-társ a Céhházban." },
 };
+
+/* 12-07: Látképek (Napló → 🖼️ Látképek) — a térkép kilátópontjain („🔭 Kilátó”) fedezheted fel őket; festett kép, később bármikor visszanézhető. */
+export const VIEW_INFO = {
+  v_varos:   { map: "town",   name: "Townia főtere",          desc: "A szökőkút csobogása, a színes házak és a virágládák — itt kezdődött minden." },
+  v_tanya:   { map: "tanya",  name: "Gyuri tanyája alkonyatkor", desc: "Szénaboglyák, a piros pajta és a víztorony a lemenő nap fényében." },
+  v_kapu:    { map: "vadon",  name: "A vadon kapuja",         desc: "A kanyargós út itt tűnik el a fák között. Innen már nincs városi zaj, csak madárfütty." },
+  v_to:      { map: "vadon",  name: "Tükörtó",                desc: "Olyan sima a víz, hogy a fák kétszer látszanak: egyszer a parton, egyszer a tóban." },
+  v_hid:     { map: "vadon",  name: "Az öreg fahíd",          desc: "A deszkák nyikorognak, alattuk csillog a patak. Vajon ki építette, és mikor?" },
+  v_tisztas: { map: "vadon",  name: "Virágos tisztás",        desc: "Pillangók, vadvirágok, napfény. A vadon legbékésebb zuga." },
+  v_farkas:  { map: "vadon",  name: "Farkasdomb",             desc: "Éjjel innen hallani a falkák üvöltését. Nappal csak a nyomaikat találod." },
+  v_barlang: { map: "vadon",  name: "A barlang szája",        desc: "Mohos kőboltív, mélyéről hideg szél és furcsa neszek szűrődnek ki." },
+  v_tenger:  { map: "vadon",  name: "Kilátás a tengerre",     desc: "A fák között feltűnik a tenger és egy kikötőváros árbócai. Egyszer majd odajutsz…" },
+  v_hegyek:  { map: "vadon",  name: "Hegyek a fürdőház felé", desc: "Havas csúcsok, a völgyben gőzölgő forrás és piros tetős fürdőház. Egyszer majd megnyitja kapuit…" },
+};
+

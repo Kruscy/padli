@@ -1,6 +1,14 @@
 /* ── PadliQuest frissítések (12-06): a wiki „📰 Frissítések” füle ebből dolgozik ──
    Új verziónál a lista ELEJÉRE kerül az új bejegyzés. new = újdonságok, fix = javítások, balance = egyensúly/hangolás. */
 export const CHANGELOG = [
+  { v: "0.14", date: "2026-12-07", title: "Látképek, farkasok, a vadon díszei",
+    new: [
+      "Látképek: 10 kilátópont (🔭 Kilátó) — 8 a Nyugati vadonban, 1 a főtéren, 1 Gyuri tanyáján. Odaérve egy festett látkép nyílik meg, és bekerül a Naplóba, a 🖼️ Látképek fülre; ott bármikor visszanézheted. Gyűjtsd össze mindet!",
+      "Saját farkas-figura a vadonban (eddig a fenevadé állt ott).",
+      "Csonkok és kidőlt farönkök a vadonban.",
+    ],
+    balance: [],
+    fix: ["A kivágható fa csonknak látszott — most gyökeres öreg tölgy kis fejsze-jellel; a nedvdús juhar őszi narancs fa mézcsepp-jellel."] },
   { v: "0.13", date: "2026-12-07", title: "A Nyugati vadon",
     new: [
       "Új, nagy vidék a város nyugati kapuján túl: a Nyugati vadon (akkora, mint egy kazamataszint) — kanyargós út, erdők, patakok, tavak.",
