@@ -22,3 +22,26 @@ server/cache/*.json
 fix-staging/
 # Helyi futási adatok (pl. heti poszter-előnézetek)
 /data/
+
+# 2026-12-07: a játék (PadliQuest) külön tárolóban van: github.com/Kruscy/padliquest — helyben a `gq` paranccsal (/opt/padliquest.git)
+/public/jatek.html
+/public/jatek-top.html
+/public/jatek-wiki.html
+/public/js/game/
+/public/js/jatek-top.js
+/public/js/jatek-wiki.js
+/public/assets/game/
+/server/routes/game.js
+/server/lib/battle.js
+/server/lib/game-town.js
+/server/lib/game-stats.js
+/server/lib/game-guide.js
+/server/lib/game-goals.js
+/server/lib/game-gear.js
+/server/lib/game-analytics.js
+/server/lib/pixel-avatar.js
+/server/scripts/art-worker.js
+/server/scripts/game-report.mjs
+/server/scripts/income-calc.mjs
+/server/scripts/auto-equip-1206.mjs
+/server/scripts/recipes-migrate-1207.mjs
