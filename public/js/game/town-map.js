@@ -1,7 +1,7 @@
 /* 12-06: a festett portrék verziója — új portré feltöltésekor emeld, különben a böngésző még órákig a korábbi 404-et mutatja */
 export const PORTRAIT_V = 3;
-import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210g";
-import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210g";
+import { buildDepth, buildCave } from "./dungeon-gen.js?v=20261210h";
+import { FARM_SPOTS, FARM_BEDS, WILD_NODES } from "./craft-data.js?v=20261210h";
 /* ── Padlizsán-város térképe — a böngésző és a szerver (game-town.js) is ezt használja ──
    Grafika: Ninja Adventure Asset Pack (Pixel-boy & AAA, CC0) — /assets/game/
    Mezőkódok: g fű, f virágos fű, p földút, w víz, t fa, n bokor, H ház (foglalt), s útjelző tábla,
@@ -419,12 +419,17 @@ export const WILD_NODE_LIST = [];
     for (let y = cy - ry2; y <= cy + ry2; y++) for (let x = cx - rx; x <= cx + rx; x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry2) ** 2 <= 1) st(x, y, "w");
     lakes.push([cx, cy]); i++;
   }
-  // patakok: északról délre kanyarognak; az úton gázló (az út marad)
-  for (const sx of [38, 76, 150, 176]) {
-    let x = sx;
+  // patakok: északról délre, lágyan kanyarogva, 3–5 mező szélesen (12-07 (b): a 2 mezős, ugráló meder „lyukasnak” látszott —
+  // a vízcsempének kell belső mező; az átlós lépéseknél az előző sor medrét is kitöltjük, hogy ne szakadjon meg). Az úton gázló.
+  let rseed = 9001; const rr = () => (rseed = (rseed * 16807) % 2147483647) / 2147483647;   // külön véletlensor: a térkép többi része nem változik
+  for (const [i, sx] of [38, 76, 150, 176].entries()) {
+    let x = sx, v = 0, pl = null, pr = null;
     for (let y = 0; y < VH; y++) {
-      x += (rn() < 0.33 ? -1 : rn() < 0.5 ? 1 : 0); x = Math.max(4, Math.min(VW - 5, x));
-      for (const xx of [x, x + 1]) if (!road.has(`${xx},${y}`) && !(Math.abs(xx - caveX) < 6 && Math.abs(y - caveY) < 6)) st(xx, y, "w");
+      v = Math.max(-0.55, Math.min(0.55, v + (rr() - 0.5) * 0.28)); x = Math.max(5, Math.min(VW - 9, x + v));
+      const w = 3 + Math.round(1 + Math.sin(y / 11 + i * 2.1));   // 3–5 mező
+      const L = Math.floor(x), R = L + w - 1, a = pl == null ? L : Math.min(L, pl), b = pr == null ? R : Math.max(R, pr);
+      for (let xx = a; xx <= b; xx++) if (!road.has(`${xx},${y}`) && !(Math.abs(xx - caveX) < 7 && Math.abs(y - caveY) < 7)) st(xx, y, "w");
+      pl = L; pr = R;
     }
   }
   // erdők: foltokban, az úttól távolabb
