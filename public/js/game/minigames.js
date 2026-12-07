@@ -1,6 +1,6 @@
 /* ── Mini-játékok a készítéshez: mindegyik 0–100 pontot ad, ebből lesz a minőség (craft-data.js qualityOf) ──
    Telefonon a nagy gombbal, gépen szóközzel is játszható. A szerver ellenőrzi az eltelt időt is. */
-import { ITEMS, STAGE_NAMES } from "./craft-data.js?v=20261210h";
+import { ITEMS, STAGE_NAMES } from "./craft-data.js?v=20261210i";
 
 const HELP = {
   heat: "Tartsd a vasat a zöld sávban! Nyomkodd a fújtatót, de ne hevítsd túl.",

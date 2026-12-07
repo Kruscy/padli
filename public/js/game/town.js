@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210h";
-import { DIALOGS } from "./dialogs.js?v=20261210h";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210h";
-import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210h";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210h";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210h";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210h";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210h";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210i";
+import { DIALOGS } from "./dialogs.js?v=20261210i";
+import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210i";
+import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210i";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210i";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210i";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210i";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210i";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -80,6 +80,15 @@ function buildTown(g, OBJECTS, map) {
       const same = (xx, yy) => { const q = kind(xx, yy); return q === null || q === k; };
       const mask = (same(x, y - 1) ? 1 : 0) | (same(x + 1, y) ? 2 : 0) | (same(x, y + 1) ? 4 : 0) | (same(x - 1, y) ? 8 : 0);
       tile(k === "p" ? "TilesetFloor" : "TilesetWater", ...autoTile(mask, k === "p" ? FLOOR : WATER), x, y);
+      // 12-07: belső sarkok a víznél — ha a két oldalszomszéd víz, de az átlós nem, az a negyed a „sziget”-csempék sarkából jön
+      // (eddig a lépcsős partoknál kilógott a víz-textúra sarka). Csempék a TilesetWater-ben: NW (6,8), NE (5,8), SW (6,7), SE (5,7).
+      if (k === "w") {
+        const wat = (xx, yy) => { const q = kind(xx, yy); return q === null || q === "w"; };
+        const N = wat(x, y - 1), E = wat(x + 1, y), S = wat(x, y + 1), Wd = wat(x - 1, y), h = T / 2;
+        for (const [ok, dx, dy, tx, ty] of [[N && Wd && !wat(x - 1, y - 1), 0, 0, 6, 8], [N && E && !wat(x + 1, y - 1), 1, 0, 5, 8],
+                                            [S && Wd && !wat(x - 1, y + 1), 0, 1, 6, 7], [S && E && !wat(x + 1, y + 1), 1, 1, 5, 7]])
+          if (ok) g.drawImage(IMG.TilesetWater, tx * T + dx * h, ty * T + dy * h, h, h, x * T + dx * h, y * T + dy * h, h, h);
+      }
     }
     if (c === "f") {
       const fl = [[0, 176], [16, 176], [48, 176], [32, 176]][Math.floor(r() * 4)];
