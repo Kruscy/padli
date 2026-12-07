@@ -15,7 +15,7 @@ import { makeSprite, makeSpriteFromOpts } from "../lib/pixel-avatar.js";
 import { bossGate } from "../lib/battle.js";
 import { addWear } from "../lib/game-gear.js";
 import { GAME_GUIDE } from "../lib/game-guide.js";
-import { NPC_INFO, VIEW_INFO } from "../../public/js/game/journal-data.js";
+import { NPC_INFO, VIEW_INFO, ACH_INFO } from "../../public/js/game/journal-data.js";
 import { callGemini } from "../lib/gemini-client.js";
 import padliConfig from "../padli-config.js";   // harcmotor (a városi szerver WebSocketjén fut)
 import { statsFor, applyAlloc, pointsFree, ATTRS, SKILLS as CSKILLS, skillsFor, MAX_SKILL_RANK, combatLevel, ENEMIES, recommendedLevel, RACE_ELEMENT, WEAPONS, ARMOR, qualityMult, MERCS, MAX_MERCS, mercPrice, SPECIAL, BATTLE_ITEMS, HUNTS, HUNT_MAP, healOf, manaOf } from "../../public/js/game/combat-data.js";
@@ -739,6 +739,10 @@ router.post("/gather", handle((req, uid) => {
       const r = await c.query(`INSERT INTO game_gather (user_id, spot, at) VALUES ($1, $2, now()) ON CONFLICT (user_id, spot) DO UPDATE SET at = now()
                                WHERE game_gather.at < now() - interval '20 minutes' RETURNING spot`, [uid, `vadon:f:${x},${y}`]);
       if (!r.rowCount) throw err(400, "Ezt a virágot nemrég szedted le — nézz körül, van még bőven!");
+      const { rows: [hv] } = await c.query(`SELECT bool_or(key = 'oreg_1') a, bool_or(key = 'oreg') b FROM game_discover WHERE user_id = $1 AND kind = 'event'`, [uid]);
+      if (hv?.a && !hv?.b && crypto.randomInt(100) < 12 && !(await c.query(`SELECT 1 FROM game_items WHERE user_id = $1 AND item = 'holdvirag' AND qty > 0`, [uid])).rowCount) {
+        await addItem(c, uid, "holdvirag", 2, 1); return { ...(await state(c, pl)), msg: "🌙 Egy holdvirág! Pont olyan, amilyet az öregember keres…" };
+      }
       const roll = crypto.randomInt(100), item = roll < 55 ? "vadvirag" : roll < 78 ? "kamilla" : roll < 90 ? "levendula" : "csalan";
       const n = item === "vadvirag" ? 1 + crypto.randomInt(2) : 1, gq = gatherQ(lvl(pl, "alch") + (lucky(pl) ? LUCK.gatherLvl : 0));
       await addItem(c, uid, item, gq, n); await goal(c, pl, "gather", n);
@@ -873,7 +877,7 @@ router.get("/who", handle(async (req, uid) => {
 router.get("/journal", handle(async (req, uid) => {
   await pool.query(`INSERT INTO game_discover (user_id, kind, key) VALUES ($1, 'place', 'town') ON CONFLICT DO NOTHING`, [uid]);
   const { rows } = await pool.query(`SELECT kind, key FROM game_discover WHERE user_id = $1`, [uid]);
-  const out = { item: [], mob: [], place: [], npc: [], view: [] };
+  const out = { item: [], mob: [], place: [], npc: [], view: [], event: [] };
   for (const r of rows) out[r.kind]?.push(r.key);
   return out;
 }));
@@ -2697,15 +2701,163 @@ const WILD_EVENTS = [
     text: "Egy régi, tollas kalap akadt fel egy ágra. Gazdája sehol.",
     choices: [["take", "🎩 Megtartom"], ["no", "Hagyom, hátha visszajön érte"]],
     act: { take: async (c, pl) => { await addItem(c, pl.user_id, "regi_kalap", 0, 1); return { msg: "A kalap a tiéd. Kicsit kopott, de elegáns!", items: [["regi_kalap", 1]] }; } } },
-  { id: "szarvas", w: 0.5, icon: "🦌", title: "Az erdő szelleme", cond: p => evNear(p, "t", 4), legend: true,
+  { id: "szarvas", w: 0.5, once: true, icon: "🦌", title: "Az erdő szelleme", cond: p => evNear(p, "t", 4), legend: true,
     text: "A fák között egy hófehér szarvas áll, és rád néz. Aztán lassan elindul — mintha azt akarná, hogy kövesd.",
     choices: [["follow", "🦌 Követem"], ["no", "Nem merem"]],
     act: { follow: async (c, pl) => { await addItem(c, pl.user_id, "szarvasagancs", 0, 1); for (const col of ["farm_xp", "alch_xp", "wood_xp"]) await c.query(`UPDATE game_players SET ${col} = ${col} + 40 WHERE user_id = $1`, [pl.user_id]);
       return { msg: "Egy titkos, napfényes tisztásra vezet. Ott elhullajtja az agancsát, és eltűnik a fényben. Legendás emléket szereztél! (+40 XP három szakmában)", items: [["szarvasagancs", 1]] }; } } },
-  { id: "ezerfa", w: 0.4, icon: "🌳", title: "Az ezeréves fa", cond: p => evNear(p, "t", 4), legend: true,
+  { id: "ezerfa", w: 0.4, once: true, icon: "🌳", title: "Az ezeréves fa", cond: p => evNear(p, "t", 4), legend: true,
     text: "Egy hatalmas, ezüstös lombú fa áll előtted — eddig sosem láttad itt. A törzse lassan lélegzik, és egyetlen mag hull a lábad elé.",
     choices: [["take", "🌱 Elteszem a magot"]],
     act: { take: async (c, pl) => { await addItem(c, pl.user_id, "ezeres_mag", 0, 1); return { msg: "Az Ezeréves mag a tiéd. Mire visszanézel, a fa már nincs ott…", items: [["ezeres_mag", 1]] }; } } },
+  /* ── 12-07 (b): egyszeri kalandok (once) — ha megtörtént, a Naplóba kerül (🏅 Kalandok), és nálad többé nem ismétlődik ── */
+  { id: "arany_mokus", w: 1.2, once: true, icon: "🐿️", title: "Az arany mókus", cond: p => evNear(p, "t"),
+    text: "Egy teljesen aranyszínű mókus szalad át előtted, megáll egy fa tövében, elás valamit — aztán rád kacsint, és eltűnik.",
+    choices: [["dig", "🌰 Megnézem, mit ásott el"]],
+    act: { dig: async (c, pl) => { await addItem(c, pl.user_id, "aranydio", 0, 1); return { msg: "Egy csillogó aranydió! A mókus a fa tetejéről figyel, mintha azt mondaná: „Megérdemled.”", items: [["aranydio", 1]] }; } } },
+  { id: "feher_roka", w: 1, once: true, icon: "🦊", title: "A fehér róka", cond: p => evNear(p, "t"),
+    text: "Egy hófehér róka bukkan elő, és csendben követni kezd. Ha megállsz, ő is megáll.",
+    choices: [["follow", "🤫 Hagyom, és csendben követem, amerre ő megy"], ["shoo", "Hess!"]],
+    act: { follow: async (c, pl) => { await addItem(c, pl.user_id, "fenygomba", 3, 2); await addItem(c, pl.user_id, "vadvirag", 3, 4);
+      return { msg: "A róka egy rejtett, napfényes tisztásra vezet, ahol világító gombák és csodaszép virágok nőnek. Aztán eltűnik a fák között.", items: [["fenygomba", 2], ["vadvirag", 4]] }; },
+      shoo: async () => ({ msg: "A fehér róka elszalad. Talán egyszer még visszatér…", noSeen: true }) } },
+  { id: "sundiszno", w: 1.2, once: true, icon: "🦔", title: "A sündisznó szállítmánya", cond: () => true,
+    text: "Egy sündisznó almákat görget maga előtt a tüskéin — de egy alma elgurult, és a sün tanácstalanul néz utána.",
+    choices: [["help", "🍎 Visszagurítom neki"]],
+    act: { help: async (c, pl) => { await addItem(c, pl.user_id, "alma", 2, 3); return { msg: "A sün hálásan prüszköl, és két almát otthagy neked. Hármat. Jó, négyet nem.", items: [["alma", 3]] }; } } },
+  { id: "bagoly", w: 1, once: true, icon: "🦉", title: "Az öreg bagoly", cond: p => evNear(p, "t"),
+    text: "Egy öreg bagoly szól le az ágról: „Kérdezek, vándor. Minél többet veszel el belőle, annál nagyobb lesz. Mi az?”",
+    choices: [["gödör", "🕳️ A gödör"], ["fa", "🌳 A fa"], ["folyo", "🌊 A folyó"]],
+    act: { "gödör": async (c, pl) => { await addItem(c, pl.user_id, "terkepdarab", 0, 1); await c.query(`UPDATE game_players SET coins = coins + 50 WHERE user_id = $1`, [pl.user_id]);
+      return { msg: "„Bölcs vagy” — huhogja a bagoly, és egy régi térképdarabot ejt a lábad elé. Alatta egy kis erszény is lapult (+50 bronz).", items: [["terkepdarab", 1]] }; },
+      fa: async () => ({ msg: "A bagoly csalódottan elfordítja a fejét. Talán egyszer újra kérdez…", noSeen: true }),
+      folyo: async () => ({ msg: "A bagoly csalódottan elfordítja a fejét. Talán egyszer újra kérdez…", noSeen: true }) } },
+  { id: "nyul", w: 2, once: true, icon: "🐇", title: "A bokor támadása", cond: p => evNear(p, "n"),
+    text: "Ahogy elhaladsz egy bokor mellett, valami hatalmas zörgéssel kiugrik belőle!",
+    choices: [["scream", "😱 Aaaa!"]],
+    act: { scream: async () => ({ msg: "…egy nyúl volt. Már messze jár. Senki sem látta, igaz? 😅" }) } },
+  { id: "rossz_irany", w: 1.5, once: true, icon: "🧭", title: "Rossz irányba!", cond: () => true,
+    text: "Egy vándor megállít: „Elnézést, a város merre van?” Mielőtt válaszolnál, rájössz, hogy fogalmad sincs.",
+    choices: [["guess", "👉 „Arra… azt hiszem.”"]],
+    act: { guess: async (c, pl) => { await addItem(c, pl.user_id, "terkepdarab", 0, 1);
+      return { msg: "„Ugyan, ugyan” — nevet a vándor —, „én itt nőttem fel! Tessék, ezzel nem tévedsz el.” — és a kezedbe nyom egy térképdarabot.", items: [["terkepdarab", 1]] }; } } },
+  { id: "szarka", w: 1.5, once: true, icon: "🐦‍⬛", title: "A tolvaj szarka", cond: p => evNear(p, "t"),
+    text: "Egy szarka lecsap, kikap valamit a táskádból, és felrepül vele egy magas fa tetejére!",
+    choices: [["climb", "🧗 Felmászom érte (⚡10)"], ["let", "Hadd legyen az övé"]],
+    act: { climb: async (c, pl) => { const e = energyNow(pl); if (e.now < 10) throw err(400, "Ehhez nincs elég energiád (⚡10)."); await setEnergy(c, pl, e.now - 10);
+      await addItem(c, pl.user_id, "toll", 0, 3); await c.query(`UPDATE game_players SET coins = coins + 25 WHERE user_id = $1`, [pl.user_id]);
+      return { msg: "A fészekben megvan, amit elvitt — és még pár fényes bronz meg toll is (+25 bronz). A szarka sértődötten károg.", items: [["toll", 3]] }; },
+      let: async () => ({ msg: "A szarka büszkén kárörög a fa tetején. Hát… jó szórakozást." }) } },
+  { id: "mehek", w: 1.5, once: true, icon: "🐝", title: "A méhek bosszúja", cond: p => evNear(p, "t"),
+    text: "Véletlenül nekidőlsz egy odvas fának — és az odú hirtelen nagyon hangosan zümmögni kezd.",
+    choices: [["run", "🏃 FUSS!"], ["calm", "🍯 Nyugodtan, lassan elveszem a mézet"]],
+    act: { run: async () => ({ msg: "Fél perc vágta, három csípés. Legközelebb nem dőlsz neki minden fának." }),
+      calm: async (c, pl) => { await addItem(c, pl.user_id, "mez", 3, 2); return { msg: "Pár csípés árán két lép mézet szereztél. Kicsit dagadt az orrod, de megérte.", items: [["mez", 2]] }; } } },
+  { id: "kecske", w: 1.2, once: true, icon: "🐐", title: "Az eltévedt kecske", cond: () => true,
+    text: "Egy kecske követni kezd. Bárhová mész, ott van. Bégetve.",
+    choices: [["pet", "🐐 Megsimogatom"]],
+    act: { pet: async (c, pl) => { await addItem(c, pl.user_id, "tej", 2, 2); return { msg: "A kecske végül megunja, és hazaballag — de előtte „hálából” hagy neked egy kis tejet. Ne kérdezd, hogyan.", items: [["tej", 2]] }; } } },
+  { id: "gyanus_ko", w: 1.2, once: true, icon: "🪨", title: "A gyanús kő", cond: p => evNear(p, "x"),
+    text: "Megvizsgálsz egy követ… ami hirtelen kinyitja a szemét, felpattan, és apró kőlábain elszalad!",
+    choices: [["chase", "🏃 Utána!"]],
+    act: { chase: async (c, pl) => { await addItem(c, pl.user_id, "erositoko", 0, 1); return { msg: "Egy kőkölyök volt! Menekülés közben elhagyott egy darabot magából — egy Erősítőkövet.", items: [["erositoko", 1]] }; } } },
+  { id: "gombahaz", w: 1.2, once: true, icon: "🍄", title: "A túl nagy gomba", cond: p => evNear(p, "t"),
+    text: "Egy óriási gomba alól apró ajtó nyílik, és egy aprócska lény néz ki rád: „Vendég! Rég volt vendégem!”",
+    choices: [["visit", "🫖 Bekukkantok egy teára"]],
+    act: { visit: async (c, pl) => { await addItem(c, pl.user_id, "fenygomba", 2, 1); const e = energyNow(pl); await setEnergy(c, pl, Math.min(e.max, e.now + 15));
+      return { msg: "Gombatea, gombasüti, gombamesék. Felfrissültél (⚡ +15), és útravalónak kapsz egy világító gombát.", items: [["fenygomba", 1]] }; } } },
+  { id: "nadrag", w: 1.2, once: true, icon: "👖", title: "A leesett nadrág", cond: p => evNear(p, "t"),
+    text: "Egy faágon egy nadrág leng a szélben. Pár lépéssel arrébb egy nagyon zavarban lévő vándor bujkál egy bokor mögött.",
+    choices: [["help", "🙈 Leszedem, és nem nézek oda"]],
+    act: { help: async (c, pl) => { await c.query(`UPDATE game_players SET coins = coins + 40 WHERE user_id = $1`, [pl.user_id]); return { msg: "A vándor hálásan (és gyorsan) felöltözik, és 40 bronzot nyom a kezedbe: „Ez maradjon köztünk!”" }; } } },
+  { id: "lampas", w: 1, once: true, icon: "🏮", title: "A lebegő lámpás", cond: () => evNight(),
+    text: "Egy pislákoló lámpás lebeg el melletted — senki sem tartja. Lassan úszik a fák közé.",
+    choices: [["follow", "🏮 Követem"]],
+    act: { follow: async (c, pl) => { const gold = 40 + crypto.randomInt(41), got = []; await c.query(`UPDATE game_players SET coins = coins + $2 WHERE user_id = $1`, [pl.user_id, gold]);
+      for (let k = 0; k < 2; k++) { const it = deepIngredient(4); if (it) { await addItem(c, pl.user_id, it, hasQ(it) ? 3 : 0, 1); got.push([it, 1]); } }
+      return { msg: `A lámpás egy benőtt kőfal tövéhez vezet, ahol egy régi ládika lapul: ${gold} bronz és ${got.map(([i]) => ITEMS[i].name).join(", ")}. A lámpás kialszik.`, items: got }; } } },
+  { id: "tundergyuru", w: 1, once: true, icon: "🍄", title: "A tündérgyűrű", cond: p => evNear(p, "t"),
+    text: "Gombák nőnek tökéletes körben, a közepén halvány fény táncol. Mintha zenét hallanál…",
+    choices: [["step", "✨ Belépek a körbe"], ["no", "Jobb ezt nem bolygatni"]],
+    act: { step: async (c, pl) => { await addItem(c, pl.user_id, "szerencse", 3, 1); return { msg: "Egy pillanatra apró szárnyak suhannak körülötted, nevetés csilingel. Amikor kilépsz, egy Szerencsefőzet van a zsebedben.", items: [["szerencse", 1]] }; },
+      no: async () => ({ msg: "Okos döntés — a tündérekkel nem jó tréfálni. A fény lassan elhalványul.", noSeen: true }) } },
+  { id: "ido_megall", w: 0.8, once: true, icon: "⏳", title: "Az idő megáll", cond: () => true,
+    text: "Egy kis tisztáson minden mozdulatlan: a madarak a levegőben, a lepkék, a fűszálak. Csak egyetlen virág hajladozik a szélben.",
+    choices: [["pick", "🌸 Leszakítom a virágot"], ["watch", "Csak nézem"]],
+    act: { pick: async (c, pl) => { await addItem(c, pl.user_id, "idotlen_virag", 0, 1); return { msg: "Amint megérinted, minden újra megmozdul. A virág a kezedben marad — és sosem fog elhervadni.", items: [["idotlen_virag", 1]] }; },
+      watch: async () => ({ msg: "Egy örökkévalóságig nézed — aztán egy pislantás, és minden újra mozog. Mintha meg sem történt volna." }) } },
+  { id: "szellem", w: 1, once: true, icon: "👻", title: "Az elveszett szellem", cond: () => evNight(),
+    text: "Egy halvány alak suttog a fák között: „A kalapom… a tollas kalapom… nem láttad?”",
+    choices: [["give", "🎩 Odaadom a régi tollas kalapot"], ["no", "Sajnos nem láttam"]],
+    act: { give: async (c, pl) => { await takeItem(c, pl.user_id, "regi_kalap", 1); await addItem(c, pl.user_id, "rubin", 0, 1);
+      return { msg: "A szellem a fejére teszi a kalapot, és mosolyogva szertefoszlik. Ahol állt, egy rubin csillog a fűben.", items: [["rubin", 1]] }; },
+      no: async () => ({ msg: "A szellem szomorúan továbblebeg. Talán ha egyszer megtalálod a kalapot…", noSeen: true }) } },
+  { id: "beszelo_fa", w: 1, once: true, icon: "🌳", title: "A beszélő fa", cond: p => evNear(p, "t", 2),
+    text: "Egy öreg fa kérge megmozdul, és mély hangon szól: „Ülj le, kis vándor. Mesélek neked a régi időkről, amikor még nem volt város.”",
+    choices: [["listen", "👂 Meghallgatom"]],
+    act: { listen: async (c, pl) => { for (const col of ["wood_xp", "alch_xp", "farm_xp"]) await c.query(`UPDATE game_players SET ${col} = ${col} + 20 WHERE user_id = $1`, [pl.user_id]);
+      return { msg: "Mesél a sárkányokról, akik a kazamata mélyén alszanak, a tengerről nyugaton, és a fürdőházról északon, ahol a hegy szelleme lakik. Okosabb lettél (+20 XP három szakmában)." }; } } },
+  { id: "atjaro", w: 0.7, once: true, icon: "🌀", title: "A titkos átjáró", cond: p => evNear(p, "t"),
+    text: "Egy vastag fa mögött néhány pillanatra egy fénylő kapu nyílik. A túloldalán… egy másik erdő?",
+    choices: [["step", "🌀 Átlépek, gyorsan!"], ["no", "Nem merem"]],
+    act: { step: async (c, pl) => { const [it, q] = [["rubin", 0], ["smaragd", 0], ["csillagpor", 0]][crypto.randomInt(3)]; await addItem(c, pl.user_id, it, q, 1);
+      return { msg: `Egy pillanatra egy ezüst fákkal teli világban állsz. Felkapsz valamit a földről — ${ITEMS[it].name} —, és a kapu már húz is vissza.`, items: [[it, 1]] }; },
+      no: async () => ({ msg: "A kapu bezárul. Talán egyszer újra kinyílik…", noSeen: true }) } },
+  { id: "oreg_1", w: 1.2, icon: "👴", title: "A magányos öregember", cond: (p, f) => !f.has("oreg_1"),
+    text: "Egy idős ember ül az út mellett: „Fiatalkoromban minden este ezen az úton jártam a feleségemhez. Mindig egy holdvirágot vittem neki… Ha egyszer látsz egyet, hoznád nekem?”",
+    choices: [["yes", "🌙 Keresni fogok egyet"]],
+    act: { yes: async () => ({ msg: "Az öreg elmosolyodik. (Holdvirágot a Nagy vadon virágai között találhatsz — csak ha szedsz.)" }) } },
+  { id: "oreg", w: 3, once: true, icon: "👴", title: "Szép emlékek", cond: (p, f, inv) => f.has("oreg_1") && inv.has("holdvirag"),
+    text: "Az öregember újra ott ül. Amikor meglátja a holdvirágot a kezedben, könnyes lesz a szeme.",
+    choices: [["give", "🌙 Odaadom a holdvirágot"]],
+    act: { give: async (c, pl) => { await takeItem(c, pl.user_id, "holdvirag", 1); await c.query(`UPDATE game_players SET coins = coins + 150 WHERE user_id = $1`, [pl.user_id]);
+      const rc = deepRecipe(4); if (rc) await addItem(c, pl.user_id, rc, 0, 1);
+      return { msg: `„Pont ilyen volt…” — suttogja. Hálából egy régi erszényt (150 bronz)${rc ? ` és egy megsárgult receptet (${ITEMS[rc].name})` : ""} ad neked.`, items: rc ? [[rc, 1]] : [] }; } } },
+  { id: "tanonc", w: 1.2, once: true, icon: "🪓", title: "Az eltévedt tanonc", cond: () => true,
+    text: "Egy fiatal favágó-tanonc ül egy farönkön, és tanácstalanul nézi a térképét: „Eltévedtem… a városba kellene visszajutnom.”",
+    choices: [["guide", "🧭 Elkísérem az útig (⚡15)"], ["no", "Mondom, merre menjen"]],
+    act: { guide: async (c, pl) => { const e = energyNow(pl); if (e.now < 15) throw err(400, "Ehhez nincs elég energiád (⚡15)."); await setEnergy(c, pl, e.now - 15);
+      await addItem(c, pl.user_id, "koszonolevel", 0, 1); await c.query(`UPDATE game_players SET coins = coins + 60 WHERE user_id = $1`, [pl.user_id]);
+      return { msg: "Kiérve az útra a tanonc megölel, és búcsúzóul egy levelet nyom a kezedbe: „Csak otthon olvasd el!” Benne 60 bronz és egy hálás köszönet.", items: [["koszonolevel", 1]] }; },
+      no: async () => ({ msg: "A tanonc bólint, és elindul. Remélhetőleg jó irányba…", noSeen: true }) } },
+  { id: "lovag_1", w: 1, icon: "🛡️", title: "Az elfeledett lovag", cond: (p, f) => !f.has("lovag_1"),
+    text: "Egy rozsdás páncél áll egy mohos sír mellett, mintha őrködne. A sírkövön csak ennyi: „Hazafelé tartott.” A páncél kesztyűjében egy napló.",
+    choices: [["take", "📖 Elveszem a naplót"]],
+    act: { take: async (c, pl) => { await addItem(c, pl.user_id, "rozsdas_naplo", 0, 1); return { msg: "A napló egy lovagé, aki a háborúból tartott haza, de sosem érkezett meg. (Tartsd magadnál — hátha egyszer kiderül, mi történt vele.)", items: [["rozsdas_naplo", 1]] }; } } },
+  { id: "lovag", w: 3, once: true, icon: "🛡️", title: "Az elfeledett hős", cond: (p, f, inv) => f.has("lovag_1") && inv.has("rozsdas_naplo") && evNight(),
+    text: "Éjjel egy áttetsző lovag áll az úton, mintha keresne valamit. Amikor meglátja nálad a naplót, megáll.",
+    choices: [["read", "📖 Felolvasom neki az utolsó oldalt"]],
+    act: { read: async (c, pl) => { await takeItem(c, pl.user_id, "rozsdas_naplo", 1); await addItem(c, pl.user_id, "lovag_gyuru", 0, 1); await c.query(`UPDATE game_players SET combat_xp = combat_xp + 150 WHERE user_id = $1`, [pl.user_id]);
+      return { msg: "„…hazafelé tartottam.” A lovag lehajtja a fejét, majd felnéz — és mosolyog. „Köszönöm. Most már hazamehetek.” A pecsétgyűrűjét hagyja nálad. (+150 harci XP)", items: [["lovag_gyuru", 1]] }; } } },
+  { id: "egyszeri", w: 0.7, once: true, icon: "🎭", title: "A soha vissza nem térő kereskedő", cond: () => true,
+    text: "Egy maszkos kereskedő áll az út mentén, egyetlen tekerccsel a kezében. „Csak most, csak neked. Holnap már nem leszek itt — soha többé.”",
+    choices: [["open", "🎭 Megnézem"], ["no", "Nem kérem"]],
+    shop: () => { const rc = deepRecipe(8); return rc ? [{ item: rc, q: 0, qty: 1, price: Math.round(ITEMS[rc].value * 0.9) }] : []; } },
+  { id: "fekete_szarvas", w: 0.25, once: true, legend: true, icon: "🦌", title: "Az éjszaka őrzője", cond: () => evNight(),
+    text: "Holdfényben egy fekete szarvas lép ki a fák közül, és méltóságteljesen átkel előtted. Egy pillanatra összenéztek.",
+    choices: [["bow", "🙇 Fejet hajtok"]],
+    act: { bow: async (c, pl) => { await addItem(c, pl.user_id, "fekete_szobor", 0, 1); return { msg: "A szarvas visszabiccent, és eltűnik az éjszakában. Ahol állt, egy kis fekete szobrocska maradt.", items: [["fekete_szobor", 1]] }; } } },
+  { id: "palack", w: 0.3, once: true, legend: true, icon: "🍾", title: "Régi üzenet", cond: p => evNear(p, "w", 2),
+    text: "A part menti sásban egy régi, viaszpecsétes palack ringatózik. Benne egy megsárgult levél.",
+    choices: [["read", "📜 Elolvasom"]],
+    act: { read: async (c, pl) => { await addItem(c, pl.user_id, "palackposta", 0, 1); return { msg: "„Aki ezt olvassa: száz éve itt álltam, és azt kívántam, bárcsak valaki egyszer megtalálná. Köszönöm, hogy te voltál az.”", items: [["palackposta", 1]] }; } } },
+  { id: "hullocsillag", w: 0.25, once: true, legend: true, icon: "🌠", title: "Csillagvadász", cond: () => evNight(),
+    text: "Fényes csík az égen — és egy hullócsillag csapódik a földbe, alig pár lépésre tőled!",
+    choices: [["take", "🌠 Odarohanok"]],
+    act: { take: async (c, pl) => { await addItem(c, pl.user_id, "csillagdarab", 0, 1); await addItem(c, pl.user_id, "csillagpor", 0, 3); return { msg: "Egy még meleg csillagdarab — és körülötte csillogó por. A kezed napokig világítani fog.", items: [["csillagdarab", 1], ["csillagpor", 3]] }; } } },
+  { id: "pillango", w: 0.3, once: true, legend: true, icon: "🦋", title: "Élő virágoskert", cond: (p) => evNear(p, "f", 2),
+    text: "Egy hatalmas, szivárványszínű pillangó száll a válladra, és hosszan ott marad, mintha virág lennél.",
+    choices: [["still", "🦋 Mozdulatlanul várok"]],
+    act: { still: async (c, pl) => { await addItem(c, pl.user_id, "pillango_bross", 0, 1); return { msg: "Amikor végül elrepül, egy pillangószárny-alakú bross marad a válladon.", items: [["pillango_bross", 1]] }; } } },
+  { id: "konyvtar_fa", w: 0.25, once: true, legend: true, icon: "📚", title: "A titkos könyvtáros", cond: p => evNear(p, "t", 2),
+    text: "Egy odvas fa belsejében apró polcokat látsz, rajtuk parányi könyvekkel. Egy aprócska tábla: „Vigyél egyet, hozz egyet.”",
+    choices: [["take", "📚 Elveszek egyet"]],
+    act: { take: async (c, pl) => { await addItem(c, pl.user_id, "apro_konyv", 0, 1); const rc = deepRecipe(6); if (rc) await addItem(c, pl.user_id, rc, 0, 1);
+      return { msg: `Az apró könyv lapjai között egy recept rejtőzik${rc ? `: ${ITEMS[rc].name}` : ""}. Egyszer majd hozol helyette egyet…`, items: [["apro_konyv", 1], ...(rc ? [[rc, 1]] : [])] }; } } },
+  { id: "korona", w: 0.2, once: true, legend: true, icon: "👑", title: "A múlt öröksége", cond: () => evNight(),
+    text: "Egy királyi szellem lebeg feléd, kezében egy régi korona. „Nincs már kinek adnom. Legyen a tiéd, aki még emlékszik.”",
+    choices: [["take", "👑 Elfogadom"]],
+    act: { take: async (c, pl) => { await addItem(c, pl.user_id, "regi_korona", 0, 1); return { msg: "A szellem fejet hajt, és szertefoszlik. A korona meglepően könnyű.", items: [["regi_korona", 1]] }; } } },
 ];
 async function mokus(c, pl, got) {
   const { rows } = await c.query(`SELECT item, q FROM game_items WHERE user_id = $1 AND qty > 0 AND item = ANY($2) LIMIT 5`, [pl.user_id, ["csipkebogyo", "kamilla", "alma", "gomba", "vadvirag", "kenyer"]]);
@@ -2725,7 +2877,9 @@ async function wildStep(p) {
   if (Math.random() >= (p.id === 4 ? 0.5 : EV_CHANCE)) return;   // a 4-es a tesztjátékos (nem valódi játékos)
   const { rows } = await pool.query(`SELECT key FROM game_discover WHERE user_id = $1 AND kind = 'event'`, [p.id]);
   const flags = new Set(rows.map(r => r.key));
-  const ev = pickW(WILD_EVENTS.filter(e => e.cond(p, flags) && !(e.legend && flags.has(e.id))));   // a legendás csak egyszer
+  const { rows: inv0 } = await pool.query(`SELECT DISTINCT item FROM game_items WHERE user_id = $1 AND qty > 0 AND item = ANY($2)`, [p.id, ["holdvirag", "rozsdas_naplo", "regi_kalap", "gomba"]]);
+  const inv = new Set(inv0.map(r => r.item));
+  const ev = pickW(WILD_EVENTS.filter(e => e.cond(p, flags, inv) && !((e.once || e.legend) && flags.has(e.id))));   // az egyszeri kalandok csak egyszer
   if (!ev) return;
   const shop = ev.shop ? ev.shop() : null, token = crypto.randomBytes(8).toString("hex");
   EV_PENDING.set(p.id, { token, id: ev.id, shop, exp: now + EV_TTL, opened: false }); EV_COOL.set(p.id, now + EV_COOL_MS);
@@ -2741,8 +2895,11 @@ router.post("/event/act", handle((req, uid) => {
   if (!ev.act?.[choice]) { EV_PENDING.delete(uid); return { msg: choice === "no" || choice === "let" ? "Továbbállsz." : "…", done: true }; }
   return tx(uid, async (c, pl) => {
     const r = await ev.act[choice](c, pl);
-    await seenEvent(c, uid, ev.id); EV_PENDING.delete(uid);
-    return { ...(await state(c, pl)), ...r, done: true };
+    EV_PENDING.delete(uid);
+    if (r.noSeen) return { ...(await state(c, pl)), ...r, done: true };   // (pl. rossz megfejtés): később újra jöhet
+    const fresh = await seenEvent(c, uid, ev.id);
+    const ach = fresh && ACH_INFO[ev.id];   // 12-07 (b): egyszeri kaland → Napló, 🏅 Kalandok
+    return { ...(await state(c, pl)), ...r, ach: ach ? { id: ev.id, name: ach.name, icon: ach.icon, legend: !!ach.legend } : null, done: true };
   });
 }));
 router.post("/event/buy", handle((req, uid) => {
@@ -2755,7 +2912,8 @@ router.post("/event/buy", handle((req, uid) => {
     if (pl.coins < cost) throw err(400, "Nincs elég pénzed.");
     await c.query(`UPDATE game_players SET coins = coins - $2 WHERE user_id = $1`, [uid, cost]); pl.coins -= cost;
     await addItem(c, uid, it.item, it.q, n); it.qty -= n;
-    await seenEvent(c, uid, pe.id);
+    const fresh = await seenEvent(c, uid, pe.id), ach = fresh && ACH_INFO[pe.id];
+    if (ach) sendToUser(uid, { t: "g:note", text: `🏅 Új kaland a Naplódban: ${ach.icon} ${ach.name}` });
     return { ...(await state(c, pl)), msg: `Megvetted: ${n} × ${ITEMS[it.item].name} (${moneyText(cost)})`, shop: pe.shop.map((s, i) => ({ ...s, i, name: ITEMS[s.item]?.name })) };
   });
 }));

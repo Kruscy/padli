@@ -1,6 +1,16 @@
 /* ── PadliQuest frissítések (12-06): a wiki „📰 Frissítések” füle ebből dolgozik ──
    Új verziónál a lista ELEJÉRE kerül az új bejegyzés. new = újdonságok, fix = javítások, balance = egyensúly/hangolás. */
 export const CHANGELOG = [
+  { v: "0.16", date: "2026-12-07", title: "Kalandok — egyszeri találkozások a Nagy vadonban",
+    new: [
+      "Új Napló-fül: 🏅 Kalandok. A Nagy vadonban egyszeri, emlékezetes találkozások várnak (30 kaland) — ha megtörtént, bekerül ide, és nálad soha többé nem ismétlődik.",
+      "Állatok: arany mókus, fehér róka, sündisznó almákkal, rejtvényt feladó öreg bagoly. Vicces esetek: a bokor támadása, rossz irányba, tolvaj szarka, a méhek bosszúja, az eltévedt kecske, a gyanús kő, a túl nagy gomba, a fán lógó nadrág.",
+      "Titokzatos találkozások: lebegő lámpás, tündérgyűrű, az idő megáll, az elveszett szellem, a beszélő fa, a titkos átjáró.",
+      "Kétrészes történetek: a magányos öregember (holdvirág) és az elfeledett lovag (rozsdás napló); és egy kereskedő, akivel csak egyszer találkozol.",
+      "Legendás kalandok (akár sok száz óra alatt is csak egyszer): az éjszaka őrzője, régi üzenet, csillagvadász, élő virágoskert, a titkos könyvtáros, a múlt öröksége.",
+      "Az eseményeknek saját festett képük van.",
+    ],
+    balance: [], fix: [] },
   { v: "0.15", date: "2026-12-07", title: "Véletlen események a Nagy vadonban",
     new: [
       "Ha a Nagy vadonban letérsz az útról, néha történik valami: rejtett kis üzlet egy idegentől (alapanyag jó áron, ritkán felszerelés), világító gomba, bajba jutott róka (később visszatérhet egy ajándékkal), elhagyott hátizsák (néha térképdarab vagy rejtélyes levél), titokzatos vándorkereskedő, éjjel szentjánosbogarak, lopós mókus, kincset ásó kutya, piknikező utazó, madárfészek, gombaszedő törpe, elveszett kalap.",

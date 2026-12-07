@@ -1,9 +1,9 @@
 /* ── Townia harcképernyő (a szerver vezeti a harcot: server/lib/battle.js) ──
    Felül az ellenségek, alul a csapat; minden körben választasz (csapás időzítve / képesség / tárgy / védekezés / menekülés),
    aztán a szerver eseményeit sorban lejátsszuk (effekt, felugró szám, csíkok). */
-import { ITEMS } from "./craft-data.js?v=20261210v";
-import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261210v";
-import { toast, gameState, loadState } from "./ui.js?v=20261210v";
+import { ITEMS } from "./craft-data.js?v=20261210w";
+import { ELEMENTS, SKILLS, STATUS, ENEMIES, FX, BATTLE_ITEMS } from "./combat-data.js?v=20261210w";
+import { toast, gameState, loadState } from "./ui.js?v=20261210w";
 
 const $ = id => document.getElementById(id);
 const A = "/assets/game/";

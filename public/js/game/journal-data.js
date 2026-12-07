@@ -80,3 +80,38 @@ export const VIEW_INFO = {
   v_hegyek:  { map: "vadon",  name: "Hegyek a fürdőház felé", desc: "Havas csúcsok, a völgyben gőzölgő forrás és piros tetős fürdőház. Egyszer majd megnyitja kapuit…" },
 };
 
+
+/* 12-07: Kalandok (Napló → 🏅 Kalandok) — egyszeri, emlékezetes találkozások a Nagy vadonban. Ha megtörtént, nálad soha többé nem ismétlődik.
+   A leírás csak tipp; maga a történet a szerveren van (game.js WILD_EVENTS). */
+export const ACH_INFO = {
+  arany_mokus: { icon: "🐿️", name: "Aranyos találkozás",       hint: "Egy aranyszínű mókus…" },
+  feher_roka:  { icon: "🦊", name: "Az erdő barátja",          hint: "Egy ritka, fehér róka követni kezd." },
+  sundiszno:   { icon: "🦔", name: "Segítőkész vándor",        hint: "Valaki almákat görget…" },
+  bagoly:      { icon: "🦉", name: "Bölcsesség keresője",      hint: "Egy öreg bagoly rejtvényt ad fel." },
+  nyul:        { icon: "🐇", name: "Megijedtem!",              hint: "Valami kiugrik a bokorból." },
+  rossz_irany: { icon: "🧭", name: "Helyi idegenvezető",       hint: "Egy vándor útbaigazítást kér." },
+  szarka:      { icon: "🐦‍⬛", name: "Tollas bűnöző",            hint: "Egy szarka nagyon szereti a fényes dolgokat." },
+  mehek:       { icon: "🐝", name: "Mézes kaland",             hint: "Zümmögés egy odvas fában…" },
+  kecske:      { icon: "🐐", name: "Új útitárs",               hint: "Valaki nem akar leszakadni rólad." },
+  gyanus_ko:   { icon: "🪨", name: "Kőkemény meglepetés",      hint: "Az a kő mintha pislogott volna." },
+  gombahaz:    { icon: "🍄", name: "Gombaházi vendég",         hint: "Egy óriási gomba alatt lakik valaki." },
+  nadrag:      { icon: "👖", name: "Divatmentő",               hint: "Valami lóg egy faágon…" },
+  lampas:      { icon: "🏮", name: "Fénykövető",               hint: "Egy lámpás magától repül." },
+  tundergyuru: { icon: "🍄", name: "Tündérvendég",             hint: "Gombák körben, közepén fény." },
+  ido_megall:  { icon: "⏳", name: "Egy pillanat örökkévalósága", hint: "Egy tisztáson megáll az idő." },
+  szellem:     { icon: "👻", name: "Régi emlékek",             hint: "Egy szellem keres valamit, amit elhagyott." },
+  beszelo_fa:  { icon: "🌳", name: "Az erdő hallgatója",       hint: "Egy öreg fa mesél." },
+  atjaro:      { icon: "🌀", name: "Másik világ",              hint: "Egy fa mögött megnyílik valami." },
+  oreg:        { icon: "👴", name: "Szép emlékek",             hint: "Egy öregember az út mellett ül. (kétrészes)" },
+  tanonc:      { icon: "🪓", name: "Hős a hétköznapokban",     hint: "Valaki eltévedt az erdőben." },
+  lovag:       { icon: "🛡️", name: "Az elfeledett hős",        hint: "Rozsdás páncél egy régi sír mellett. (kétrészes)" },
+  egyszeri:    { icon: "🎭", name: "Ritka üzlet",              hint: "Egy kereskedő, akivel csak egyszer találkozol." },
+  szarvas:     { icon: "🦌", name: "Az erdő szelleme",         hint: "Legendás.", legend: true },
+  ezerfa:      { icon: "🌳", name: "Az ezeréves fa",           hint: "Legendás.", legend: true },
+  fekete_szarvas: { icon: "🦌", name: "Az éjszaka őrzője",     hint: "Legendás — csak éjjel.", legend: true },
+  palack:      { icon: "🍾", name: "Régi üzenet",              hint: "Legendás — víz mellett.", legend: true },
+  hullocsillag:{ icon: "🌠", name: "Csillagvadász",            hint: "Legendás — csak éjjel.", legend: true },
+  pillango:    { icon: "🦋", name: "Élő virágoskert",          hint: "Legendás.", legend: true },
+  konyvtar_fa: { icon: "📚", name: "A titkos könyvtáros",      hint: "Legendás.", legend: true },
+  korona:      { icon: "👑", name: "A múlt örököse",           hint: "Legendás.", legend: true },
+};

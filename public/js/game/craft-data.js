@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210v";
-export * from "./gear-data.js?v=20261210v";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210w";
+export * from "./gear-data.js?v=20261210w";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -273,6 +273,20 @@ Object.assign(ITEMS, {
   regi_kalap:  { name: "Régi tollas kalap", icon: "h-hatdouli.png", filter: "sepia(.6)", value: 30, desc: "Valaki elhagyta az erdőben. Kicsit kopott, de még mindig elegáns." },
   szarvasagancs: { name: "A fehér szarvas agancsa", icon: "horseshoe.png", filter: "saturate(0) brightness(1.9)", value: 0, trophy: true, desc: "Legendás emlék: a Nagy vadon szelleme, a fehér szarvas hagyta neked egy titkos tisztáson." },
   ezeres_mag:  { name: "Ezeréves mag",       icon: "berry.png", filter: "hue-rotate(80deg) saturate(2) brightness(1.3)", value: 0, trophy: true, desc: "Az ezeréves fa magja. Egyszer talán kikel egy különleges kertben…" },
+  // 12-07: egyszeri kalandok emlékei és ritka kincsei
+  aranydio:    { name: "Aranydió",            icon: "berry.png", filter: "sepia(1) saturate(4) hue-rotate(5deg) brightness(1.3)", value: 60, desc: "Egy aranyszínű mókus rejtette el. Fényes, kemény — és senki sem tudja, honnan van." },
+  holdvirag:   { name: "Holdvirág",           icon: "clover.png", filter: "hue-rotate(190deg) saturate(.6) brightness(1.6)", value: 20, desc: "Csak holdfénynél nyílik a vadon rétjein. Egy öregember nagyon keresi…" },
+  rozsdas_naplo: { name: "Rozsdás napló",     icon: "book-light.png", filter: "sepia(1) brightness(.8)", value: 0, desc: "Egy rég elfeledett lovag naplója. Az utolsó oldalon: „Ha valaki megtalálja, mondja meg nekik, hogy hazafelé tartottam.”" },
+  csillagpor:  { name: "Csillagpor",          icon: "gem-yellow.png", filter: "brightness(1.6) saturate(.6)", value: 50, desc: "Egy hullócsillag pora. Az alkimisták aranyáron veszik." },
+  koszonolevel:  { name: "Köszönőlevél",      icon: "paper.png", value: 0, trophy: true, desc: "Egy favágó-tanonc köszöni, hogy hazakísérted. „Sosem felejtem el!”" },
+  idotlen_virag: { name: "Időtlen virág",     icon: "clover.png", filter: "hue-rotate(300deg) saturate(2.4) brightness(1.3)", value: 0, trophy: true, desc: "Ott nyílt, ahol egy pillanatra megállt az idő. Sosem hervad el." },
+  fekete_szobor: { name: "Fekete szarvas szobrocska", icon: "horseshoe.png", filter: "brightness(.35)", value: 0, trophy: true, desc: "Az éjszaka őrzőjének emléke." },
+  palackposta:   { name: "Palackposta",       icon: "pot-empty.png", filter: "sepia(.5)", value: 0, trophy: true, desc: "Százéves üzenet egy palackban: „Aki ezt olvassa: a vadon emlékszik ránk.”" },
+  csillagdarab:  { name: "Hullócsillag-darab", icon: "gem-yellow.png", filter: "brightness(1.9) saturate(.3)", value: 0, trophy: true, desc: "Pontosan melletted ért földet. Még mindig meleg." },
+  pillango_bross:{ name: "Pillangószárny-bross", icon: "j-braceletpurple.png", value: 0, trophy: true, desc: "Egy ritka pillangó a válladra szállt, és ezt hagyta emlékül." },
+  apro_konyv:    { name: "Apró könyv",         icon: "book-plant.png", value: 0, trophy: true, desc: "Egy fa belsejében rejtőző, aprócska könyvtárból." },
+  regi_korona:   { name: "Régi korona",        icon: "cup-gold.png", value: 0, trophy: true, desc: "Egy szellem ajándéka — valaha egy elfeledett királyé volt." },
+  lovag_gyuru:   { name: "Lovagi pecsétgyűrű", icon: "j-braceletgold.png", value: 0, trophy: true, desc: "Az elfeledett lovag gyűrűje. Végre hazatért." },
   farkaspecsenye: { name: "Farkaspecsenye",  icon: "pan.png", filter: "sepia(.5) saturate(1.4) hue-rotate(-20deg)", value: 40, food: 45 },
   barlangi_porkolt: { name: "Barlangi pörkölt", icon: "bowl.png", filter: "hue-rotate(60deg) saturate(1.6)", value: 60, food: 60, buff: { kind: "combat", pct: 6 } },
 });
@@ -394,7 +408,7 @@ const RAW_CAT = { vaserc: "smith", rezerc: "smith", szen: "smith", fa: "wood", e
   buza: "farm", cukorrepa: "farm", homok: "farm",   // 12-06 (e): eddig a Kovács vette át (a Piacra valók)
   kigyohus: "cook", deneverszarny: "cook", langmag: "cook", csontvelo: "cook", oriascomb: "cook", kisertetfeny: "alch",
   levendula: "alch", csalan: "alch", mez: "alch", forrasviz: "alch", uvegcse: "alch", kamilla: "alch", csipkebogyo: "alch",
-  fenygomba: "alch", vadvirag: "alch", fanedv: "wood", farkashus: "cook", toll: "tailor", regi_kalap: "tailor", terkepdarab: "jewel" };   // 12-07: a vadon kincsei
+  fenygomba: "alch", vadvirag: "alch", holdvirag: "alch", csillagpor: "alch", aranydio: "jewel", fanedv: "wood", farkashus: "cook", toll: "tailor", regi_kalap: "tailor", terkepdarab: "jewel" };   // 12-07: a vadon kincsei
 export const catOf = item => ITEMS[item]?.recipe ? STATION_SKILL[RECIPES[ITEMS[item].recipe]?.station] || "cook" : ITEMS[item]?.trophy ? "trophy" : ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "smaragd", "topaz", "lelekkristaly", "selyem"].includes(item) ? "rare"
   : RECIPES[item] ? STATION_SKILL[RECIPES[item].station] : (RAW_CAT[item] || (SHOPS.piac.buy.includes(item) ? "cook" : "smith"));
 
@@ -690,7 +704,7 @@ for (const id of Object.keys(GEAR_ITEMS)) {
 }
 
 for (const id of Object.keys(DUNGEON_DROPS)) GATHERED.add(id);   // 12-06 (c)
-for (const id of ["fanedv", "farkashus", "gyikhus", "denevercomb", "vadvirag", "fenygomba"]) GATHERED.add(id);   // 12-07: a vadon és a barlang alapanyagai csillagosak   // 12-06 (c): a kazamatai zsákmány csillagos, a boltok nem hozzák be
+for (const id of ["fanedv", "farkashus", "gyikhus", "denevercomb", "vadvirag", "fenygomba", "holdvirag"]) GATHERED.add(id);   // 12-07: a vadon és a barlang alapanyagai csillagosak   // 12-06 (c): a kazamatai zsákmány csillagos, a boltok nem hozzák be
 
 /* ══ 12-07: receptek ══
    Csak az ismert receptekből lehet készíteni (a készítésnél csak ezek látszanak). Az 1. szintű receptek alapból ismertek.
