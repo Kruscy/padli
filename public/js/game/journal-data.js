@@ -59,7 +59,7 @@ export const NPC_INFO = {
 };
 
 /* 12-07: Látképek (Napló → 🖼️ Látképek) — a térkép kilátópontjain („🔭 Kilátó”) fedezheted fel őket; festett kép, később bármikor visszanézhető. */
-export const VIEW_V = 3;   // a látképek verziója (új képeknél emeld: views/<id>.v<N>.webp — a böngésző egy napig tárolja a régit)
+export const VIEW_V = 4;   // a látképek verziója (új képeknél emeld: views/<id>.v<N>.webp — a böngésző egy napig tárolja a régit)
 export const VIEW_INFO = {
   v_varos:   { map: "town",   name: "Townia főtere",          desc: "A szökőkút csobogása, a színes házak és a virágládák — itt kezdődött minden." },
   v_tanya:   { map: "tanya",  name: "Gyuri tanyája alkonyatkor", desc: "Szénaboglyák, a piros pajta és a víztorony a lemenő nap fényében." },
