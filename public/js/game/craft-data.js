@@ -4,8 +4,8 @@
    Ikonok: /assets/game/items/ (Ninja Adventure Asset Pack, CC0; a patkó és a szög saját rajz).
    A „filter” CSS-szűrő: ugyanabból a képből más színű változat (pl. rézérc, szárított kamilla). */
 
-import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210t";
-export * from "./gear-data.js?v=20261210t";
+import { GEAR, GEAR_ITEMS, GEAR_RECIPES, MATERIALS, MATERIAL_RECIPES, TIERS, TOOL_IDS } from "./gear-data.js?v=20261210v";
+export * from "./gear-data.js?v=20261210v";
 
 export const ITEMS = {
   // ── kovács nyersanyagok
@@ -267,6 +267,12 @@ Object.assign(ITEMS, {
   gyikhus:     { name: "Barlangi gyíkhús",  icon: "meat.png", filter: "hue-rotate(95deg) saturate(1.4)", value: 10 },
   denevercomb: { name: "Denevércomb",       icon: "meat.png", filter: "hue-rotate(250deg) saturate(.8) brightness(.8)", value: 9 },
   vadvirag:    { name: "Vadvirág",          icon: "clover.png", filter: "hue-rotate(250deg) saturate(2.2) brightness(1.1)", value: 2, desc: "Színes vadvirágcsokor a vadon rétjeiről. A Bájitalos és a Szabó (festéknek) is szívesen látja majd." },
+  fenygomba:   { name: "Világító gomba",    icon: "mushroom.png", filter: "hue-rotate(160deg) saturate(2) brightness(1.4)", value: 25, desc: "Halványan dereng a sötétben. Ritka — a Nagy vadon öreg fáinak tövében terem, néha egy törpe is cserél érte." },
+  terkepdarab: { name: "Térképdarab",       icon: "paper.png", filter: "sepia(.8)", value: 15, desc: "Egy régi térkép szakadt darabja. Ha egyszer összegyűlik mind, talán elvezet valahová…" },
+  toll:        { name: "Madártoll",         icon: "leaf.png", filter: "saturate(0) brightness(1.6)", value: 3, desc: "Puha, színes toll egy lehullott fészekből." },
+  regi_kalap:  { name: "Régi tollas kalap", icon: "h-hatdouli.png", filter: "sepia(.6)", value: 30, desc: "Valaki elhagyta az erdőben. Kicsit kopott, de még mindig elegáns." },
+  szarvasagancs: { name: "A fehér szarvas agancsa", icon: "horseshoe.png", filter: "saturate(0) brightness(1.9)", value: 0, trophy: true, desc: "Legendás emlék: a Nagy vadon szelleme, a fehér szarvas hagyta neked egy titkos tisztáson." },
+  ezeres_mag:  { name: "Ezeréves mag",       icon: "berry.png", filter: "hue-rotate(80deg) saturate(2) brightness(1.3)", value: 0, trophy: true, desc: "Az ezeréves fa magja. Egyszer talán kikel egy különleges kertben…" },
   farkaspecsenye: { name: "Farkaspecsenye",  icon: "pan.png", filter: "sepia(.5) saturate(1.4) hue-rotate(-20deg)", value: 40, food: 45 },
   barlangi_porkolt: { name: "Barlangi pörkölt", icon: "bowl.png", filter: "hue-rotate(60deg) saturate(1.6)", value: 60, food: 60, buff: { kind: "combat", pct: 6 } },
 });
@@ -387,7 +393,8 @@ export const SHOPS = {
 const RAW_CAT = { vaserc: "smith", rezerc: "smith", szen: "smith", fa: "wood", ezusterc: "jewel", aranyrog: "jewel", mithrilerc: "smith",
   buza: "farm", cukorrepa: "farm", homok: "farm",   // 12-06 (e): eddig a Kovács vette át (a Piacra valók)
   kigyohus: "cook", deneverszarny: "cook", langmag: "cook", csontvelo: "cook", oriascomb: "cook", kisertetfeny: "alch",
-  levendula: "alch", csalan: "alch", mez: "alch", forrasviz: "alch", uvegcse: "alch", kamilla: "alch", csipkebogyo: "alch" };
+  levendula: "alch", csalan: "alch", mez: "alch", forrasviz: "alch", uvegcse: "alch", kamilla: "alch", csipkebogyo: "alch",
+  fenygomba: "alch", vadvirag: "alch", fanedv: "wood", farkashus: "cook", toll: "tailor", regi_kalap: "tailor", terkepdarab: "jewel" };   // 12-07: a vadon kincsei
 export const catOf = item => ITEMS[item]?.recipe ? STATION_SKILL[RECIPES[ITEMS[item].recipe]?.station] || "cook" : ITEMS[item]?.trophy ? "trophy" : ["rubin", "ametiszt", "tuztekercs", "aranykehely", "szobor", "smaragd", "topaz", "lelekkristaly", "selyem"].includes(item) ? "rare"
   : RECIPES[item] ? STATION_SKILL[RECIPES[item].station] : (RAW_CAT[item] || (SHOPS.piac.buy.includes(item) ? "cook" : "smith"));
 
@@ -683,7 +690,7 @@ for (const id of Object.keys(GEAR_ITEMS)) {
 }
 
 for (const id of Object.keys(DUNGEON_DROPS)) GATHERED.add(id);   // 12-06 (c)
-for (const id of ["fanedv", "farkashus", "gyikhus", "denevercomb", "vadvirag"]) GATHERED.add(id);   // 12-07: a vadon és a barlang alapanyagai csillagosak   // 12-06 (c): a kazamatai zsákmány csillagos, a boltok nem hozzák be
+for (const id of ["fanedv", "farkashus", "gyikhus", "denevercomb", "vadvirag", "fenygomba"]) GATHERED.add(id);   // 12-07: a vadon és a barlang alapanyagai csillagosak   // 12-06 (c): a kazamatai zsákmány csillagos, a boltok nem hozzák be
 
 /* ══ 12-07: receptek ══
    Csak az ismert receptekből lehet készíteni (a készítésnél csak ezek látszanak). Az 1. szintű receptek alapból ismertek.

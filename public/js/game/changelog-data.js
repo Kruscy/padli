@@ -1,6 +1,13 @@
 /* ── PadliQuest frissítések (12-06): a wiki „📰 Frissítések” füle ebből dolgozik ──
    Új verziónál a lista ELEJÉRE kerül az új bejegyzés. new = újdonságok, fix = javítások, balance = egyensúly/hangolás. */
 export const CHANGELOG = [
+  { v: "0.15", date: "2026-12-07", title: "Véletlen események a Nagy vadonban",
+    new: [
+      "Ha a Nagy vadonban letérsz az útról, néha történik valami: rejtett kis üzlet egy idegentől (alapanyag jó áron, ritkán felszerelés), világító gomba, bajba jutott róka (később visszatérhet egy ajándékkal), elhagyott hátizsák (néha térképdarab vagy rejtélyes levél), titokzatos vándorkereskedő, éjjel szentjánosbogarak, lopós mókus, kincset ásó kutya, piknikező utazó, madárfészek, gombaszedő törpe, elveszett kalap.",
+      "Két legendás, egyszeri esemény: az erdő szelleme (fehér szarvas) és az ezeréves fa.",
+      "Új tárgyak: Világító gomba, Térképdarab, Madártoll, Régi tollas kalap, A fehér szarvas agancsa, Ezeréves mag.",
+    ],
+    balance: [], fix: [] },
   { v: "0.14", date: "2026-12-07", title: "Látképek, farkasok, a Nagy vadon díszei",
     new: [
       "Látképek: 10 kilátópont (🔭 Kilátó) — 8 a Nagy vadonban, 1 a főtéren, 1 Gyuri tanyáján. Odaérve egy festett látkép nyílik meg, és bekerül a Naplóba, a 🖼️ Látképek fülre; ott bármikor visszanézheted. Gyűjtsd össze mindet!",

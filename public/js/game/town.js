@@ -1,14 +1,14 @@
 /* ── Padlizsán-város — böngészős kliens (web, később az Android-appban és a Studióban is) ──
    Mozgás: nyilak / WASD, vagy koppintás a célra (útkereséssel). Beszélgetés: koppintás a
    szereplőre, vagy szóköz/E előtte állva. Chat: Enter. */
-import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210t";
-import { DIALOGS } from "./dialogs.js?v=20261210t";
-import { runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210t";
-import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210t";
-import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210t";
-import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210t";
-import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210t";
-import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210t";
+import { TOWN, MAPS, mapOf, FENEVAD, WORKSITES, PORTRAIT_V } from "./town-map.js?v=20261210v";
+import { DIALOGS } from "./dialogs.js?v=20261210v";
+import { openWildEvent, runAction, openPlayerCard, panel, setMapHandler, panelOpen, gather, ensureCharacter, myAvatar, setAvatarChangeHandler, gameState, pollShop, resetShopEvents, setPlaceHandler, placeFurniture, toast, loadState, openShopManager, farmState } from "./ui.js?v=20261210v";
+import { FURNITURE, ITEMS, RECIPES, WILD_NODES } from "./craft-data.js?v=20261210v";
+import { guestTap, recite, loadShift, hud as innHud, innShift, startShift } from "./inn.js?v=20261210v";
+import { initBattle, handleBattleMsg, battleOpen } from "./battle-ui.js?v=20261210v";
+import { ENEMIES, recommendedLevel, HUNTS, HUNT_MAP, SPECIAL } from "./combat-data.js?v=20261210v";
+import { MOBS as FLOOR_MOBS } from "./town-map.js?v=20261210v";
 /* Küldetés-célpontok (1. szakasz): a kalandor vadászatai és a Céhmester megbízásai. lair: hol lapul; markOnly: a szint saját
    főellensége (az amúgy is ott áll) — csak a térképen jelöljük. */
 function questTargets() {
@@ -63,7 +63,11 @@ function built(map) {
   c.width = map.w * T; c.height = map.h * T;
   const objects = [];
   (map.kind === "town" ? buildTown : map.kind === "dungeon" ? buildDungeon : buildRoom)(c.getContext("2d"), objects, map);
-  return (BUILT[map.id] = { cv: c, objects });
+  // 12-07: soronkénti csoportosítás — képkockánként csak a látható sorok tárgyait nézzük (a vadonban ~6000 tárgy van;
+  // eddig minden képkockán új tömbbe másoltuk mindet, és a szemétgyűjtés szaggatta a mozgást)
+  const rows = [];
+  for (const o of objects) { const r = Math.max(0, Math.floor(o.y / T)); (rows[r] ||= []).push(o); }
+  return (BUILT[map.id] = { cv: c, objects, rows });
 }
 function buildTown(g, OBJECTS, map) {
   g.imageSmoothingEnabled = false;
@@ -304,7 +308,8 @@ function connect() {
     else if (m.t === "g:mobs") { if (m.map === curId) mobs = m.mobs; }
     else if (m.t === "g:toast") { toast(m.text, true); waitPortal = 0; }
     else if (m.t === "g:note") toast(m.text);
-    else if (m.t === "g:wolves") wolfGone = new Set(m.gone || []);   // 12-07: levadászott farkasok (5–10 perc múlva visszajönnek)
+    else if (m.t === "g:wolves") wolfGone = new Set(m.gone || []);
+    else if (m.t === "g:event") openWildEvent(m.ev);   // 12-07: véletlen esemény a vadonban   // 12-07: levadászott farkasok (5–10 perc múlva visszajönnek)
     else if (m.t === "g:courier" && me) {   // 12-06: a kis futár a Céhház ajtajától hozzád szalad
       courier = { t0: performance.now(), ms: m.ms || 6000, from: [37, 26], to: [me.x, me.y], items: m.items || [] };
       toast(`📦 Csomagod jött${m.from ? ` (${m.from})` : ""} — a futár már szalad hozzád!`);
@@ -907,7 +912,10 @@ function render(now) {
   camY = Math.round(Math.max(0, Math.min(mapH - H, (mfy + .5) * T * S - H / 2)));
   if (mapW < W) camX = -Math.round((W - mapW) / 2);
   if (mapH < H) camY = -Math.round((H - mapH) / 2);
-  ctx.drawImage(B.cv, -camX, -camY, mapW, mapH);
+  {   // 12-07: csak a látható szeletet rajzoljuk (a vadon alapja 3200×2240 px — eddig minden képkockán egészben, felnagyítva)
+    const sx = Math.max(0, camX / S), sy = Math.max(0, camY / S), sw = Math.min(B.cv.width - sx, W / S + 1), sh = Math.min(B.cv.height - sy, H / S + 1);
+    if (sw > 0 && sh > 0) ctx.drawImage(B.cv, sx, sy, sw, sh, Math.round(sx * S - camX), Math.round(sy * S - camY), sw * S, sh * S);
+  }
 
   if (path.length) {   // célpont jelölése
     const [tx, ty] = path[path.length - 1];
@@ -971,7 +979,9 @@ function render(now) {
   }
   // a titkos szörny: csak a küldetésen lévőnek, a keleti erdő szélén
   if (curId === "town" && gameState()?.quests?.fenevad?.stage === 2) list.push({ base: FENEVAD.y + .01, x: FENEVAD.x, y: FENEVAD.y, sprite: "Fenevad", dir: "down", name: `Holdfény-fenevad (${recommendedLevel("fenevad")}+)`, npc: { name: "Holdfény-fenevad" }, frame: Math.floor(now / 400) % 2 });
-  for (const o of [...B.objects, ...dyn]) if (o.x < vx1 && o.x + o.s[2] > vx0 && o.y < vy1 && o.y + o.s[3] > vy0) list.push({ base: o.base, obj: o });
+  const inView = o => o.x < vx1 && o.x + (o.dw || o.s[2]) > vx0 && o.y < vy1 && o.y + (o.dh || o.s[3]) > vy0;
+  for (let r = Math.max(0, Math.floor(vy0 / T)), r1 = Math.floor(vy1 / T); r <= r1; r++) for (const o of B.rows[r] || []) if (inView(o)) list.push({ base: o.base, obj: o });
+  for (const o of dyn) if (inView(o)) list.push({ base: o.base, obj: o });
   const walkFrame = Math.floor(now / 110) % 4;
   for (const n of cur.npcs) list.push({ base: n.y + .01, x: n.x, y: n.y, sprite: n.sprite, dir: n.dir, name: n.name, npc: n, frame: 0 });
   for (const o of others.values()) {
