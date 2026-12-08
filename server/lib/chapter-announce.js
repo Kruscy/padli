@@ -3,7 +3,7 @@
    a server/scripts/flush-chapter-announcements.js (cron, 5 percenként) fél óránként
    összevonja (műveként a részszámokat összeadva) és egyben küldi ki. */
 import { pool } from "../db.js";
-import { Client, GatewayIntentBits, AttachmentBuilder } from "discord.js";
+import { Client, GatewayIntentBits, AttachmentBuilder, MessageFlags } from "discord.js";
 import sharp from "sharp";
 import https from "https";
 import http from "http";
@@ -183,11 +183,13 @@ export async function sendChapterAnnouncement(list, onSent = async () => {}) {
         const header = i === 0 ? `📚 **Új fejezetek érkeztek!** (${list.length} sorozat)\n` : "";
         const parts = splitLinks(links, 1900 - header.length);
 
-        await channel.send({ content: header + (parts[0] || ""), files: [attachment] });
+        /* 12-08: a linkekből a Discord magától előnézetet (beágyazást) csinál a mű oldalának leírásával —
+           a borítós kép már mindent mutat, ezért a link-előnézeteket kikapcsoljuk (a csatolt kép marad) */
+        await channel.send({ content: header + (parts[0] || ""), files: [attachment], flags: MessageFlags.SuppressEmbeds });
         await onSent(chunk);
         for (const extra of parts.slice(1)) {
           // a poszt már kint van: a maradék linkek hibája miatt nem küldjük újra az egészet
-          await channel.send({ content: extra }).catch(e => console.error("❌ További linkek nem mentek ki:", e.message));
+          await channel.send({ content: extra, flags: MessageFlags.SuppressEmbeds }).catch(e => console.error("❌ További linkek nem mentek ki:", e.message));
         }
       }
 
