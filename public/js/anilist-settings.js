@@ -6,14 +6,18 @@ async function loadAniListStatus() {
     const disconnected = document.getElementById("anilist-disconnected");
     const connected = document.getElementById("anilist-connected");
 
+    const syncEl = document.getElementById("anilistSyncState");   // 2026-12-08: eddig hiányzott (ReferenceError)
+    const adultEl = document.getElementById("anilistSyncAdult");
+    if (adultEl) adultEl.checked = !!data.syncAdult;
+
     if (data.connected) {
       disconnected.classList.add("hidden");
       connected.classList.remove("hidden");
       // 🔥 SYNC INFO
       if (data.pending > 0) {
-        syncEl.textContent = `⏳ Szinkron folyamatban (${data.pending})`;
+        if (syncEl) syncEl.textContent = `⏳ Szinkron folyamatban (${data.pending})`;
       } else {
-        syncEl.textContent = `✔ Minden szinkronizálva`;
+        if (syncEl) syncEl.textContent = `✔ Minden szinkronizálva`;
       }
     } else {
       disconnected.classList.remove("hidden");
@@ -24,6 +28,19 @@ async function loadAniListStatus() {
     console.error("ANILIST STATUS ERROR:", err);
   }
 }
+
+// 18+ művek szinkronja
+document.getElementById("anilistSyncAdult")?.addEventListener("change", async e => {
+  const on = e.target.checked;
+  try {
+    const r = await fetch("/api/anilist/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ syncAdult: on }) });
+    if (!r.ok) throw new Error();
+    loadAniListStatus();
+  } catch {
+    e.target.checked = !on;
+    alert("Nem sikerült menteni, próbáld újra.");
+  }
+});
 
 // connect
 document.getElementById("anilistConnectBtn")?.addEventListener("click", () => {

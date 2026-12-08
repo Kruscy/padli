@@ -1,4 +1,5 @@
 import { pool } from "../db.js";
+import { ADULT_GENRE_EXISTS_SQL } from "../lib/age.js";
 import express from "express";
 import fetch from "node-fetch";
 import { requireLogin } from "../middleware/auth.js";
@@ -317,7 +318,7 @@ router.get("/status", requireLogin, async (req, res) => {
 
     // 🔥 user adatok
     const userRes = await pool.query(`
-      SELECT anilist_connected, anilist_token
+      SELECT anilist_connected, anilist_token, anilist_sync_adult
       FROM users
       WHERE id = $1
     `, [userId]);
@@ -334,11 +335,27 @@ router.get("/status", requireLogin, async (req, res) => {
     res.json({
       connected: user?.anilist_connected || false,
       hasToken: !!user?.anilist_token,
+      syncAdult: !!user?.anilist_sync_adult,
       pending: parseInt(queueRes.rows[0].pending, 10) || 0
     });
 
   } catch (err) {
     console.error("ANILIST STATUS ERROR:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+/* 18+ művek szinkronja (alapból ki) */
+router.post("/settings", requireLogin, async (req, res) => {
+  try {
+    const on = req.body?.syncAdult === true;
+    await pool.query(`UPDATE users SET anilist_sync_adult = $2 WHERE id = $1`, [req.session.user.id, on]);
+    if (!on) {   // a még sorban álló 18+ bejegyzések se menjenek ki
+      await pool.query(`UPDATE anilist_queue q SET processed = true WHERE q.user_id = $1 AND q.processed = false
+        AND EXISTS (SELECT 1 FROM manga m WHERE m.anilist_id = q.anilist_id AND ${ADULT_SQL})`, [req.session.user.id]);
+    }
+    res.json({ success: true, syncAdult: on });
+  } catch (err) {
+    console.error("ANILIST SETTINGS ERROR:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -353,9 +370,21 @@ console.log("ANILIST DISCONNECTED:", req.session.user.id);
   res.json({ success: true });
 });
 
+/* 2026-12-08: 18+ művek (AniList-felnőtt jelzés vagy Hentai/Ecchi műfaj) csak akkor mennek AniListre,
+   ha a felhasználó a Beállítások → AniList fülön bekapcsolta (users.anilist_sync_adult). */
+const ADULT_SQL = `(COALESCE(m.anilist_is_adult, false) OR ${ADULT_GENRE_EXISTS_SQL})`;
+async function adultBlocked(userId, anilistId) {
+  const { rows: [r] } = await pool.query(`
+    SELECT u.anilist_sync_adult AS ok,
+           EXISTS (SELECT 1 FROM manga m WHERE m.anilist_id = $2 AND ${ADULT_SQL}) AS adult
+    FROM users u WHERE u.id = $1`, [userId, anilistId]);
+  return !!r && r.adult && !r.ok;
+}
+
 export async function syncToAniList(userId, anilistId, progress) {
 
   if (!anilistId || progress == null) return;
+  if (await adultBlocked(userId, anilistId)) { writeLog(`🔞 KIHAGYVA (18+, nincs bekapcsolva) | USER:${userId} | ANILIST:${anilistId}`); return; }
 
   progress = Math.floor(progress);
 
@@ -425,7 +454,7 @@ router.post("/queue", requireLogin, async (req, res) => {
 
     // ===== USER =====
     const userRes = await pool.query(`
-      SELECT anilist_token, anilist_connected, username
+      SELECT anilist_token, anilist_connected, username, anilist_sync_adult
       FROM users
       WHERE id = $1
     `, [userId]);
@@ -448,10 +477,10 @@ router.post("/queue", requireLogin, async (req, res) => {
     // felhasználót, akinél a "rossz" (anilist_id nélküli) duplikátum
     // jönne ki elsőnek.
     const mangaRes = await pool.query(`
-      SELECT anilist_id, title
-      FROM manga
-      WHERE slug = $1
-      ORDER BY (anilist_id IS NOT NULL) DESC, id ASC
+      SELECT m.anilist_id, m.title, ${ADULT_SQL} AS adult
+      FROM manga m
+      WHERE m.slug = $1
+      ORDER BY (m.anilist_id IS NOT NULL) DESC, m.id ASC
     `, [slug]);
 
     if (!mangaRes.rows.length) {
@@ -464,6 +493,11 @@ router.post("/queue", requireLogin, async (req, res) => {
     if (!manga.anilist_id) {
       writeLog(`❌ NINCS ANILIST ID: ${manga.title} | USER:${user.username}`);
       return res.json({ ok: true });
+    }
+
+    if (manga.adult && !user.anilist_sync_adult) {   // 18+: csak bekapcsolt kapcsolóval
+      writeLog(`🔞 KIHAGYVA (18+): ${manga.title} | USER:${user.username}`);
+      return res.json({ ok: true, skipped: "adult" });
     }
 
     const anilistId = manga.anilist_id;
@@ -538,7 +572,7 @@ router.get("/compare", requireLogin, async (req, res) => {
     const userId = req.session.user.id;
 
     const userRes = await pool.query(
-      `SELECT anilist_connected, anilist_token FROM users WHERE id = $1`,
+      `SELECT anilist_connected, anilist_token, anilist_sync_adult FROM users WHERE id = $1`,
       [userId]
     );
     const user = userRes.rows[0];
@@ -552,7 +586,8 @@ router.get("/compare", requireLogin, async (req, res) => {
       FROM reading_progress rp
       JOIN manga m ON m.id = rp.manga_id
       WHERE rp.user_id = $1 AND m.anilist_id IS NOT NULL
-    `, [userId]);
+        AND ($2 OR NOT ${ADULT_SQL})
+    `, [userId, !!user.anilist_sync_adult]);
 
     if (!progressRes.rows.length) {
       return res.json({ mismatches: [] });

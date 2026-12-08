@@ -267,6 +267,11 @@
 
   <div id="anilist-connected" class="hidden">
     <p class="connected-text">✔ Összekapcsolva</p>
+    <p id="anilistSyncState" style="opacity:.8;margin:4px 0 12px"></p>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;cursor:pointer;max-width:560px">
+      <input type="checkbox" id="anilistSyncAdult" style="width:20px;height:20px;margin-top:2px;flex:none">
+      <span><b>🔞 18+ művek szinkronizálása</b><br><small style="opacity:.75">Ha be van kapcsolva, a 18+ (felnőtt, hentai, ecchi) művekben elért haladásod is megjelenik az AniList-profilodon. Alapból ki van kapcsolva: ezek nem kerülnek fel az AniListre.</small></span>
+    </label>
     <button id="anilistDisconnectBtn" class="disconnect-btn">
       Leválasztás
     </button>
@@ -279,7 +284,7 @@
 </div>
 <div id="footer"></div>
 <script src="/js/footer.js?v=20260619"></script>
-<script src="/js/anilist-settings.js?v=20260325"></script>
+<script src="/js/anilist-settings.js?v=20261208"></script>
 <script src="/js/patreon-settings.js?v=20260619"></script>
 <script src="/js/stripe-settings.js?v=20261202c"></script>
 <script src="/js/discord-settings.js?v=20261004"></script>
