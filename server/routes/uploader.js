@@ -16,6 +16,7 @@ import { trackUploadRequest, handleClientUploadReport } from "../lib/upload-log.
 import { processUploadedCover } from "../lib/cover-image.js";
 import { notifyNtfy } from "../lib/ntfy.js";
 import { logAdminAction } from "../lib/admin-log.js";
+import { manageScope } from "../lib/manga-manage.js";
 import { resolveChapterTarget, createFixToken, loadFixToken, stagedFilePath, commitFix, cleanupStaging } from "../lib/chapter-fix.js";
 import { deleteChapter, deleteManga, deletePath, moveChapter, restoreTrash, listOwnManga, listOwnChapters, listTrash, startJob, getJob, registerIdleCheck, inside } from "../lib/content-trash.js";
 
@@ -808,13 +809,16 @@ router.post("/bugfix-close", requireUploader, express.json(), async (req, res) =
     : [];
   if (!ids.length) return res.json({ closed: 0 });
 
+  // Csak a saját (vagy fordítóként megjelölt) művek hibajegyei zárhatók le
+  const scope = await manageScope(req.session.user);
   const { rows } = await pool.query(
     `UPDATE bug_reports
      SET is_closed = true, close_reason = $1, closed_without_fix = false,
          closed_at = NOW(), closed_by = $2
      WHERE id = ANY($3::int[]) AND is_closed = false
+       AND ($4 OR manga_slug = ANY($5::text[]))
      RETURNING id, manga_slug, chapter, image_file`,
-    ["Feltöltő javította (újrafeltöltés)", req.session.user.id, ids]
+    ["Feltöltő javította (újrafeltöltés)", req.session.user.id, ids, scope.all, [...scope.slugs]]
   );
 
   // CF cache purge fejezetenkénti csoportosítással, hogy a javított kép

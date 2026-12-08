@@ -361,6 +361,8 @@ function renderChapterBugChapters(slug, chapters, isAdmin) {
 }
 
 function renderChapterBugCard(r, isAdmin, showTitle) {
+  /* A saját műve rész-hibajegyeit a feltöltő is kezelheti; CF-frissítés csak adminnak */
+  const canManage = isAdmin || !!r.can_manage;
   const typeLabel = CHAPTER_TYPE_LABELS[r.type] || r.type;
   const titleLine = showTitle ? `
     <div style="padding:10px 16px 0;color:#c4b5fd;font-weight:700;font-size:.9rem;">📖 ${escapeHtml(r.manga_title || r.manga_slug)} · ${escapeHtml(r.chapter)}</div>
@@ -392,10 +394,10 @@ function renderChapterBugCard(r, isAdmin, showTitle) {
       class="btn-fix" style="background:#4f46e5;margin-top:8px;">🔮 Egész fejezet Padlicrome-ba</button>
   ` : '';
 
-  const adminBar = isAdmin ? `
+  const adminBar = canManage ? `
     <div class="admin-bar" style="margin-top:10px;">
       ${!r.is_fixed ? `<button onclick="markChapterBugFixed(${r.id})" class="btn-apply">✅ Javítva (+ CF cache frissítés)</button>` : ''}
-      ${!r.is_fixed ? `<button onclick="purgeChapterCache('${escapeHtml(r.manga_slug)}','${escapeHtml(r.chapter)}','${escapeHtml(r.provider||'')}',${r.id},this)" class="btn-fix" style="background:#1e40af;">🔄 Csak CF cache frissítés</button>` : ''}
+      ${!r.is_fixed && isAdmin ? `<button onclick="purgeChapterCache('${escapeHtml(r.manga_slug)}','${escapeHtml(r.chapter)}','${escapeHtml(r.provider||'')}',${r.id},this)" class="btn-fix" style="background:#1e40af;">🔄 Csak CF cache frissítés</button>` : ''}
       <button onclick="deleteChapterBug(${r.id})" class="btn-delete">🗑️ Törlés</button>
     </div>
   ` : '';
@@ -458,7 +460,7 @@ function openChapterCompare(id) {
     const statusTxt = f.is_applied
       ? `<span style="color:#86efac">✅ élesítve</span>`
       : `<span style="color:#fbbf24">⏳ vár jóváhagyásra</span>`;
-    const actionBtns = !f.is_applied ? `
+    const actionBtns = !f.is_applied && (r.can_manage || window.currentUser?.role === 'admin') ? `
       <div style="display:flex;gap:8px;margin-top:8px;">
         <button onclick="approveChapterFix(${f.id},${id})" class="btn-apply" style="font-size:.78rem;padding:5px 12px;">✅ Jóváhagyás</button>
         <button onclick="rejectChapterFix(${f.id},${id})" class="btn-delete" style="font-size:.78rem;padding:5px 12px;">❌ Nem felel meg</button>
@@ -657,7 +659,7 @@ function renderImageReport(report) {
           <span>📅 ${formatDate(report.created_at)}</span>
         </div>
       </div>
-      ${isExpanded ? renderReportDetails(report, isAdmin) : ''}
+      ${isExpanded ? renderReportDetails(report, isAdmin || !!report.can_manage) : ''}
     </div>
   `;
 }
@@ -666,6 +668,8 @@ function renderImageReport(report) {
    REPORT RÉSZLETEK
    ────────────────────────────────────────────────────────── */
 function renderReportDetails(report, isAdmin) {
+  /* isAdmin itt: kezelheti-e (admin vagy a mű feltöltője). A kép-korrekció csak valódi adminnak. */
+  const realAdmin = !!report.is_admin;
   const hasFixes = report.fixes?.length > 0;
   const fixes = report.fixes || [];
   const fixIdx = fixIndexes[report.id] || 0;
@@ -717,7 +721,8 @@ function renderReportDetails(report, isAdmin) {
       </div>
     ` : '';
 
-    const pointToggleHtml = isAdmin ? `
+    /* A saját javításáért a feltöltő nem adhat magának pontot (a szerver is tiltja) */
+    const pointToggleHtml = isAdmin && (realAdmin || activeFix?.fixed_by !== window.currentUser?.id) ? `
       <label class="toggle-label">
         <span>Pont jár érte:</span>
         <label class="toggle-switch">
@@ -775,7 +780,7 @@ function renderReportDetails(report, isAdmin) {
           <div class="admin-bar">
             <button onclick="openCloseReasonModal(${report.id})" class="btn-close">❌ Lezárás</button>
             <button onclick="deleteBugReport(${report.id})" class="btn-delete">🗑️ Törlés</button>
-            ${activeFix ? `
+            ${activeFix && realAdmin ? `
               <button onclick="openEditorForCorrection(${activeFix.id}, '${escapeHtml(activeFix.fixed_image_url)}', '${escapeHtml(report.manga_slug)}', '${escapeHtml(report.chapter)}', ${report.image_index ?? 0}, '${escapeHtml(report.provider || '')}')" class="btn-fix" style="background:#7c3aed">✏️ Finomítás az editorban</button>
             ` : ''}
           </div>` : ''}
@@ -817,7 +822,7 @@ function renderReportDetails(report, isAdmin) {
       ${isAdmin ? `
         <div class="admin-bar">
           <button onclick="reopenBugReport(${report.id})" class="btn-reopen">🔓 Újranyitás</button>
-          ${appliedFix ? `
+          ${appliedFix && realAdmin ? `
             <label class="toggle-label">
               <span>Pont jár érte:</span>
               <label class="toggle-switch">

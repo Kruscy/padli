@@ -6,6 +6,11 @@ import { r2, BUCKET, localPathToR2Key } from "../r2.js";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { applyAllFixesForChapter, applyBugFix } from "../lib/apply-bug-fix.js";
 import { stagedFixPath } from "../lib/safe-path.js";
+import { manageScope, scopeAllows, requireManage, blockSelfAward } from "../lib/manga-manage.js";
+
+/* Feltöltő a saját művének rész-hibajegyeit is kezelheti (2026-12-08) */
+const manageBug = requireManage(async req => (await pool.query(`SELECT manga_slug FROM chapter_bug_reports WHERE id = $1`, [Number(req.params.id) || 0])).rows[0]?.manga_slug);
+const manageFix = requireManage(async req => (await pool.query(`SELECT manga_slug FROM bug_fixes WHERE id = $1`, [Number(req.params.fixId) || 0])).rows[0]?.manga_slug);
 
 const router = express.Router();
 
@@ -59,7 +64,8 @@ router.get("/", requireLogin, async (req, res) => {
     if (type)       { query += ` AND cbr.type = $${++n}`;       params.push(type); }
     query += " ORDER BY cbr.report_count DESC, cbr.created_at DESC";
     const { rows } = await pool.query(query, params);
-    res.json(rows.map(r => ({ ...r, manga_title: r.manga_title_db || r.manga_title || r.manga_slug, fixed_by_name: r.fixed_by_name_db })));
+    const scope = await manageScope(req.session.user);
+    res.json(rows.map(r => ({ ...r, can_manage: scopeAllows(scope, r.manga_slug), is_admin: scope.all, manga_title: r.manga_title_db || r.manga_title || r.manga_slug, fixed_by_name: r.fixed_by_name_db })));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -112,11 +118,12 @@ router.post("/", requireLogin, async (req, res) => {
 });
 
 /* ── POST /api/chapter-bugs/:id/fix – adminként javítva ─── */
-router.post("/:id/fix", requireAdmin, async (req, res) => {
+router.post("/:id/fix", manageBug, async (req, res) => {
   try {
     const { rows: bug } = await pool.query(`SELECT * FROM chapter_bug_reports WHERE id=$1`, [req.params.id]);
     if (!bug.length) return res.status(404).json({ error: "Nem található" });
     const b = bug[0];
+    await blockSelfAward(req.manageScope, req.session.user.id, "manga_slug = $2 AND chapter = $3", [b.manga_slug, b.chapter]);
 
     // 1. Minden erre a fejezetre beküldött, még alkalmazatlan javítás
     //    (pl. egész fejezetes PadliCrome importból) alkalmazása — a staging
@@ -152,11 +159,12 @@ router.post("/:id/fix", requireAdmin, async (req, res) => {
 /* ── POST /api/chapter-bugs/fix/:fixId/approve – EGY kép jóváhagyása ──
    Rész-szintű importból származó javítások közül egyenként is jóvá
    lehet hagyni egy-egy képet, nem csak az egész fejezetet egyszerre. */
-router.post("/fix/:fixId/approve", requireAdmin, async (req, res) => {
+router.post("/fix/:fixId/approve", manageFix, async (req, res) => {
   try {
     const { rows } = await pool.query(`SELECT * FROM bug_fixes WHERE id=$1`, [req.params.fixId]);
     if (!rows.length) return res.status(404).json({ error: "Javítás nem található" });
     if (rows[0].is_applied) return res.json({ ok: true, alreadyApplied: true });
+    await blockSelfAward(req.manageScope, req.session.user.id, "id = $2", [rows[0].id]);
 
     const result = await applyBugFix(req.params.fixId, req.session.user.id);
     res.json({ ok: true, ...result });
@@ -168,7 +176,7 @@ router.post("/fix/:fixId/approve", requireAdmin, async (req, res) => {
    jóváírt pontok visszavonódnak, és a kép egyedi hibajegyként kerül
    vissza a "Javítani való" fülre — NEM rész-szintű hibajegyként,
    mert a többi kép a fejezetből lehet, hogy már rendben van. */
-router.post("/fix/:fixId/reject", requireAdmin, async (req, res) => {
+router.post("/fix/:fixId/reject", manageFix, async (req, res) => {
   try {
     const { rows } = await pool.query(`SELECT * FROM bug_fixes WHERE id=$1`, [req.params.fixId]);
     if (!rows.length) return res.status(404).json({ error: "Javítás nem található" });
@@ -245,7 +253,7 @@ router.post("/purge", requireAdmin, async (req, res) => {
 });
 
 /* ── DELETE /api/chapter-bugs/:id ────────────────────────── */
-router.delete("/:id", requireAdmin, async (req, res) => {
+router.delete("/:id", manageBug, async (req, res) => {
   try {
     const { rows } = await pool.query(`SELECT * FROM chapter_bug_reports WHERE id=$1`, [req.params.id]);
     if (!rows.length) return res.status(404).json({ error: "Nem található" });

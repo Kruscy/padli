@@ -8,6 +8,13 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import multer from "multer";
 import { applyBugFix } from "../lib/apply-bug-fix.js";
 import { BUGFIX_STAGING_DIR, findChapter, isImageBuffer, isSafeName, resolveInside } from "../lib/safe-path.js";
+import { manageScope, scopeAllows, requireManage, blockSelfAward } from "../lib/manga-manage.js";
+
+/* Feltöltő a saját művének hibajegyeit kezelheti (2026-12-08) */
+const reportSlug = async req => (await pool.query(`SELECT manga_slug FROM bug_reports WHERE id = $1`, [Number(req.params.id) || 0])).rows[0]?.manga_slug;
+const fixSlug = async req => (await pool.query(`SELECT manga_slug FROM bug_fixes WHERE id = $1`, [Number(req.params.id) || 0])).rows[0]?.manga_slug;
+const manageReport = requireManage(reportSlug);
+const manageFix = requireManage(fixSlug);
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
@@ -100,7 +107,8 @@ router.get("/", requireLogin, async (req, res) => {
     query += ` ORDER BY br.created_at DESC`;
 
     const { rows } = await pool.query(query, params);
-    res.json(rows);
+    const scope = await manageScope(req.session.user);
+    res.json(rows.map(r => ({ ...r, can_manage: scopeAllows(scope, r.manga_slug), is_admin: scope.all })));
 
   } catch (err) {
     console.error("GET BUG REPORTS ERROR:", err);
@@ -322,7 +330,7 @@ router.post("/", requireLogin, async (req, res) => {
    ══════════════════════════════════════════════════════════ */
 
 /* ── POST /api/bug-reports/:id/close – lezárás (javítva/indokkal) ── */
-router.post("/:id/close", requireAdmin, async (req, res) => {
+router.post("/:id/close", manageReport, async (req, res) => {
   try {
     const { closed, close_reason, closed_without_fix } = req.body;
     const userId = req.session.user.id;
@@ -363,7 +371,7 @@ router.post("/:id/close", requireAdmin, async (req, res) => {
 });
 
 /* ── POST /api/bug-reports/:id/reopen – újranyitás ────── */
-router.post("/:id/reopen", requireAdmin, async (req, res) => {
+router.post("/:id/reopen", manageReport, async (req, res) => {
   try {
     const { rows } = await pool.query(`
       UPDATE bug_reports
@@ -388,7 +396,7 @@ router.post("/:id/reopen", requireAdmin, async (req, res) => {
 });
 
 /* ── DELETE /api/bug-reports/:id – törlés ────────────── */
-router.delete("/:id", requireAdmin, async (req, res) => {
+router.delete("/:id", manageReport, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `DELETE FROM bug_reports WHERE id = $1 RETURNING id`,
@@ -460,12 +468,14 @@ router.post("/fix/:id/vote", requireLogin, async (req, res) => {
 });
 
 /* ── PATCH /api/bug-reports/fix/:id/award-points – pontrendszer toggle ── */
-router.patch("/fix/:id/award-points", requireAdmin, async (req, res) => {
+router.patch("/fix/:id/award-points", manageFix, async (req, res) => {
   try {
     const { award_points } = req.body;
+    // Nem admin a saját javítására nem kapcsolhat be pontot
     const { rows } = await pool.query(
-      `UPDATE bug_fixes SET award_points=$1 WHERE id=$2 RETURNING id, award_points`,
-      [award_points !== false, parseInt(req.params.id)]
+      `UPDATE bug_fixes SET award_points = $1 AND ($3 OR fixed_by IS DISTINCT FROM $4)
+       WHERE id=$2 RETURNING id, award_points`,
+      [award_points !== false, parseInt(req.params.id), !!req.manageScope?.all, req.session.user.id]
     );
     if (!rows.length) return res.status(404).json({ error: "Nem található" });
     res.json({ ok: true, ...rows[0] });
@@ -537,8 +547,9 @@ router.post("/fix/upload", requireLogin, upload.single("image"), async (req, res
 });
 
 /* ── POST /api/bug-reports/fix/:id/apply – admin alkalmazza ── */
-router.post("/fix/:id/apply", requireAdmin, async (req, res) => {
+router.post("/fix/:id/apply", manageFix, async (req, res) => {
   try {
+    await blockSelfAward(req.manageScope, req.session.user.id, "id = $2", [Number(req.params.id)]);
     const result = await applyBugFix(req.params.id, req.session.user.id);
     res.json(result);
   } catch (err) {
@@ -753,12 +764,8 @@ router.post("/:id/comments", requireLogin, async (req, res) => {
 /* ──────────────────────────────────────────────────────────
    POST /api/bug-reports/:id/close-with-reason - Lezárás indokkal
    ────────────────────────────────────────────────────────── */
-router.post("/:id/close-with-reason", requireLogin, async (req, res) => {
+router.post("/:id/close-with-reason", manageReport, async (req, res) => {
   try {
-    if (req.session.user.role !== "admin") {
-      return res.status(403).json({ error: "Admin only" });
-    }
-
     const { id } = req.params;
     const { reason } = req.body;
 
