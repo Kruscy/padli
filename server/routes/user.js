@@ -258,4 +258,74 @@ router.delete("/api-keys/:id", requireLogin, async (req, res) => {
   }
 });
 
+
+/* ══ 2026-12-09: felugró kérdések (user_prompts) és a 2026-os év-értékelő ══
+   game: „Kipróbálnád a PadliQuestet?” — 2026-12-10 12:00-tól (Budapest) mindenkinek, aki még nem játszik; „Érdekel” → a játék oldala;
+         „Nem” → egy nap múlva még egyszer megkérdezzük; ha akkor sem, többet nem.
+   wrapped2026: az év-értékelő — egyelőre csak adminoknak; bármelyik válasz után nem jön fel újra (a bal oldali menüből elérhető). */
+const GAME_PROMPT_FROM = new Date("2026-12-10T11:00:00Z");   // 12:00 Budapest (téli idő)
+const WRAPPED_ADMIN_ONLY = true;
+const isAdminUser = u => u?.role === "admin";
+router.get("/prompts", requireLogin, async (req, res) => {
+  try {
+    const uid = req.session.user.id, out = [];
+    const { rows } = await pool.query(`SELECT key, shown, last_shown, answer FROM user_prompts WHERE user_id = $1`, [uid]);
+    const P = Object.fromEntries(rows.map(r => [r.key, r]));
+    if (!WRAPPED_ADMIN_ONLY || isAdminUser(req.session.user)) { if (!P.wrapped2026?.answer) out.push("wrapped2026"); }
+    if (Date.now() >= GAME_PROMPT_FROM) {
+      const g = P.game, { rows: [pl] } = await pool.query(`SELECT 1 FROM game_players WHERE user_id = $1`, [uid]);
+      const due = !g || (g.answer === "no" && g.shown < 2 && Date.now() - new Date(g.last_shown) >= 864e5);
+      if (!pl && due && g?.answer !== "yes") out.push("game");
+    }
+    res.json({ prompts: out });
+  } catch (e) { console.error("[felugró]", e.message); res.json({ prompts: [] }); }
+});
+router.post("/prompts/answer", requireLogin, async (req, res) => {
+  const key = String(req.body?.key || ""), answer = req.body?.answer === "yes" ? "yes" : "no";
+  if (!["game", "wrapped2026"].includes(key)) return res.status(400).json({ error: "Ismeretlen kérdés." });
+  await pool.query(`INSERT INTO user_prompts (user_id, key, shown, last_shown, answer) VALUES ($1, $2, 1, now(), $3)
+    ON CONFLICT (user_id, key) DO UPDATE SET shown = user_prompts.shown + 1, last_shown = now(), answer = $3`, [req.session.user.id, key, answer]);
+  res.json({ ok: true });
+});
+/* az év-értékelő adatai — mindig CSAK a kérő saját adatai */
+router.get("/wrapped/2026", requireLogin, async (req, res) => {
+  if (WRAPPED_ADMIN_ONLY && !isAdminUser(req.session.user)) return res.status(403).json({ error: "Az év-értékelő még készül — hamarosan mindenki megkapja!" });
+  const uid = req.session.user.id, Y0 = "2026-01-01", Y1 = "2027-01-01";
+  const one = async (sql, p = [uid]) => (await pool.query(sql, p)).rows[0] || {};
+  const all = async (sql, p = [uid]) => (await pool.query(sql, p)).rows;
+  try {
+    const u = await one(`SELECT username, avatar, created_at, (now()::date - created_at::date) AS days FROM users WHERE id = $1`);
+    const reads = await one(`SELECT count(*)::int n, count(DISTINCT manga_id)::int manga, min(read_at) first FROM chapter_reads WHERE user_id = $1 AND read_at >= $2 AND read_at < $3`, [uid, Y0, Y1]);
+    const topManga = await all(`SELECT m.title, m.slug, m.cover_url, count(*)::int n FROM chapter_reads r JOIN manga m ON m.id = r.manga_id
+      WHERE r.user_id = $1 AND r.read_at >= $2 AND r.read_at < $3 GROUP BY m.id ORDER BY n DESC LIMIT 5`, [uid, Y0, Y1]);
+    const series = await one(`SELECT count(*)::int n FROM reading_progress WHERE user_id = $1 AND updated_at >= $2`, [uid, Y0]);
+    const furthest = await one(`SELECT m.title, rp.highest_chapter ch FROM reading_progress rp JOIN manga m ON m.id = rp.manga_id
+      WHERE rp.user_id = $1 AND rp.highest_chapter ~ '[0-9]' ORDER BY NULLIF(substring(rp.highest_chapter from '([0-9]+(\\.[0-9]+)?)'), '')::numeric DESC NULLS LAST LIMIT 1`);
+    const genres = await all(`SELECT g.name, count(*)::int n FROM reading_progress rp JOIN manga_genre mg ON mg.manga_id = rp.manga_id JOIN genre g ON g.id = mg.genre_id
+      WHERE rp.user_id = $1 AND rp.updated_at >= $2 GROUP BY g.name ORDER BY n DESC LIMIT 3`, [uid, Y0]);
+    const hour = await one(`SELECT extract(hour FROM read_at)::int h, count(*)::int n FROM chapter_reads WHERE user_id = $1 AND read_at >= $2 GROUP BY 1 ORDER BY 2 DESC LIMIT 1`, [uid, Y0]);
+    const wday = await one(`SELECT extract(isodow FROM read_at)::int d, count(*)::int n FROM chapter_reads WHERE user_id = $1 AND read_at >= $2 GROUP BY 1 ORDER BY 2 DESC LIMIT 1`, [uid, Y0]);
+    const bestDay = await one(`SELECT (read_at)::date d, count(*)::int n FROM chapter_reads WHERE user_id = $1 AND read_at >= $2 GROUP BY 1 ORDER BY 2 DESC LIMIT 1`, [uid, Y0]);
+    const rank = await one(`WITH t AS (SELECT user_id, count(*) n FROM chapter_reads WHERE read_at >= $2 GROUP BY user_id)
+      SELECT (SELECT count(*) FROM t)::int readers, (SELECT count(*) FROM t WHERE n > COALESCE((SELECT n FROM t WHERE user_id = $1), 0))::int ahead`, [uid, Y0]);
+    const ratings = await one(`SELECT count(*)::int n, round(avg(rating)::numeric, 1)::float avg FROM manga_rating WHERE user_id = $1 AND created_at >= $2`, [uid, Y0]);
+    const shelf = await one(`SELECT count(*)::int n FROM want_to_read WHERE user_id = $1`);
+    const bugs = await one(`SELECT (SELECT count(*) FROM bug_reports WHERE user_id = $1 AND created_at >= $2)::int + (SELECT count(*) FROM chapter_bug_reports WHERE reported_by = $1 AND created_at >= $2)::int AS reports,
+      (SELECT count(*) FROM bug_fixes WHERE fixed_by = $1 AND created_at >= $2)::int AS fixes, (SELECT COALESCE(sum(points), 0) FROM user_points WHERE user_id = $1 AND earned_at >= $2)::int AS points`, [uid, Y0]);
+    const social = await one(`SELECT (SELECT count(*) FROM poll_votes WHERE user_id = $1 AND voted_at >= $2)::int votes, (SELECT count(*) FROM wishlist_likes WHERE user_id = $1 AND created_at >= $2)::int likes,
+      (SELECT count(*) FROM wishlist WHERE user_id = $1 AND created_at >= $2)::int wishes, (SELECT count(*) FROM chat_messages WHERE author_id = $1 AND created_at >= $2)::int chat,
+      (SELECT count(*) FROM manga_comments WHERE user_id = $1 AND deleted_at IS NULL AND created_at >= $2)::int comments`, [uid, Y0]);
+    const sup = await one(`SELECT tier, active FROM patreon_status WHERE user_id = $1`);
+    const game = await one(`SELECT p.combat_xp, p.coins, p.class, p.created_at, (SELECT count(*) FROM game_battle_log b WHERE b.at >= $2 AND b.result = 'win' AND b.party @> jsonb_build_array(jsonb_build_object('uid', $1::int)))::int wins
+      FROM game_players p WHERE p.user_id = $1`, [uid, Y0]);
+    const site = await one(`SELECT (SELECT COALESCE(sum(read_count), 0) FROM daily_stats WHERE stat_date >= $1)::bigint reads, (SELECT count(*) FROM users)::int users, (SELECT count(*) FROM manga)::int manga`, [Y0]);
+    res.json({ year: 2026, user: { name: u.username, avatar: u.avatar, since: u.created_at, days: u.days },
+      reads: { ...reads, since: "2026-11-09", top: topManga, series: series.n, furthest: furthest.title ? furthest : null, genres, hour: hour.h ?? null, wday: wday.d ?? null, bestDay: bestDay.d ? bestDay : null,
+        rank: reads.n ? { readers: rank.readers, top: Math.max(1, Math.ceil((rank.ahead + 1) / Math.max(1, rank.readers) * 100)) } : null },
+      ratings, shelf: shelf.n, bugs, social, supporter: sup.tier && sup.tier !== "Free" ? { tier: sup.tier, active: !!sup.active } : null,
+      game: game.class ? { cls: game.class, xp: game.combat_xp, coins: game.coins, wins: game.wins, since: game.created_at } : null,
+      site: { reads: Number(site.reads), users: site.users, manga: site.manga } });
+  } catch (e) { console.error("[év-értékelő]", e.message); res.status(500).json({ error: "Nem sikerült összeállítani az év-értékelőt." }); }
+});
+
 export default router;

@@ -84,6 +84,7 @@ async function initAdminControls() {
   const user = await res.json();
 
   try { initDiscordPrompt(user); } catch (e) { console.error("Discord-sáv hiba:", e); }
+  try { initSitePrompts(); } catch (e) { console.error("Felugró hiba:", e); }
 
   // Feltöltő gomb: Admin vagy Uploader tiernek
   const uploaderBtn = document.getElementById("uploaderBtn");
@@ -98,6 +99,7 @@ async function initAdminControls() {
   }
 
   if (user.role !== "admin") return;
+  document.getElementById("wrappedLink")?.classList.remove("hidden");   /* 2026-12-09: év-értékelő (egyelőre csak admin) */
 
   /* ===== SCAN GOMB (csak Ascyra — a szerver is ellenőrzi) ===== */
   const scanBtn = document.getElementById("scanBtn");
@@ -147,6 +149,28 @@ usersBtn.addEventListener("click", () => {
    Aktív támogató, aki még nem kapcsolta össze a Discord-fiókját: a fejléc
    alatt egy sáv, egy kattintással indul az összekapcsolás. A ✕ 14 napra
    elrejti. A szerver (/api/auth/me → discord_prompt_role) dönti el, kinek jár. */
+/* 2026-12-09: felugró kérdések — PadliQuest-meghívó (12-10 12:00-tól), 2026 év-értékelő (adminoknak); a szerver dönti el, mi jöjjön */
+async function initSitePrompts() {
+  if (/^\/(reader|jatek|ev-ertekelo)/.test(location.pathname) || document.getElementById("sitePromptBox")) return;
+  const r = await fetch("/api/user/prompts").then(x => x.ok ? x.json() : null).catch(() => null);
+  const key = r?.prompts?.[0]; if (!key) return;
+  const T = { game: ["🎮 Kipróbálnád a játékunkat?", "Készül a PadliQuest, a közös böngészős kalandjátékunk — még fejlesztés alatt áll, de már játszható. Van kedved kipróbálni?", "/jatek.html"],
+              wrapped2026: ["🎁 Elkészült a 2026-os év-értékelőd!", "Megnézed, mennyit olvastál, mik voltak a kedvenceid, és mit csináltál idén az oldalon?", "/ev-ertekelo-2026.html"] }[key];
+  const box = document.createElement("div"); box.id = "sitePromptBox";
+  box.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px;";
+  const card = document.createElement("div");
+  card.style.cssText = "max-width:420px;width:100%;background:linear-gradient(135deg,#2e1065,#831843);color:#fff;border-radius:18px;padding:24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:inherit;";
+  const h = document.createElement("h2"); h.textContent = T[0]; h.style.cssText = "margin:0 0 10px;font-size:22px;";
+  const p = document.createElement("p"); p.textContent = T[1]; p.style.cssText = "margin:0 0 18px;line-height:1.45;";
+  const row = document.createElement("div"); row.style.cssText = "display:flex;gap:10px;justify-content:center;flex-wrap:wrap;";
+  const mk = (txt, yes) => { const b = document.createElement("button"); b.type = "button"; b.textContent = txt;
+    b.style.cssText = yes ? "background:#fff;color:#5b21b6;font-weight:800;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;" : "background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:10px;padding:10px 18px;cursor:pointer;";
+    b.addEventListener("click", async () => { await fetch("/api/user/prompts/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, answer: yes ? "yes" : "no" }) }).catch(() => {}); box.remove(); if (yes) location.href = T[2]; });
+    return b; };
+  row.append(mk("Érdekel", true), mk("Nem érdekel", false));
+  card.append(h, p, row); box.append(card); document.body.append(box);
+}
+
 function initDiscordPrompt(user) {
   const role = user?.discord_prompt_role;
   if (!role || document.getElementById("discordPromptBar")) return;
