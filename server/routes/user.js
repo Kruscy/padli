@@ -264,7 +264,7 @@ router.delete("/api-keys/:id", requireLogin, async (req, res) => {
          „Nem” → egy nap múlva még egyszer megkérdezzük; ha akkor sem, többet nem.
    wrapped2026: az év-értékelő — egyelőre csak adminoknak; bármelyik válasz után nem jön fel újra (a bal oldali menüből elérhető). */
 const GAME_PROMPT_FROM = new Date("2026-12-10T11:00:00Z");   // 12:00 Budapest (téli idő)
-const WRAPPED_ADMIN_ONLY = true;
+const WRAPPED_ADMIN_ONLY = false;   /* 2026-12-10: mindenkinek kiadva */
 const isAdminUser = u => u?.role === "admin";
 router.get("/prompts", requireLogin, async (req, res) => {
   try {

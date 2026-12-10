@@ -3,11 +3,18 @@
   position: fixed;
   top: 64px;               /* header magasság */
   left: 0;
-  width: 240px;
+  width: 272px;               /* border-box: a régi 240 + 2×16 belső margó */
+  max-width: 85vw;
   height: calc(100vh - 64px);
+  height: calc(100dvh - 64px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  box-sizing: border-box;
   background: #121418;
   box-shadow: 2px 0 20px rgba(0,0,0,.4);
-  padding: 16px;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-100%);
   transition: transform .25s ease;
   z-index: 1000;

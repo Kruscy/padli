@@ -98,8 +98,9 @@ async function initAdminControls() {
     myUploadsBtn?.addEventListener("click", () => { window.location.href = "/my-uploads.html"; });
   }
 
+  document.getElementById("wrappedLink")?.classList.remove("hidden");   /* 2026-12-10: év-értékelő mindenkinek (bejelentkezve) */
+
   if (user.role !== "admin") return;
-  document.getElementById("wrappedLink")?.classList.remove("hidden");   /* 2026-12-09: év-értékelő (egyelőre csak admin) */
 
   /* ===== SCAN GOMB (csak Ascyra — a szerver is ellenőrzi) ===== */
   const scanBtn = document.getElementById("scanBtn");
