@@ -3,6 +3,7 @@ import express from "express";
 import fsSync from "fs";
 import pathSync from "path";
 import { pool } from "../db.js";
+import { nameOf } from "../lib/display-name.js";
 import { r2, BUCKET, localPathToR2Key } from "../r2.js";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import multer from "multer";
@@ -680,7 +681,7 @@ router.get("/:id/comments", requireLogin, async (req, res) => {
         c.comment,
         c.created_at,
         u.id as user_id,
-        u.username,
+        COALESCE(u.display_name, u.username) AS username,   -- 12-13: megjelenő név
         u.role
       FROM bug_report_comments c
       JOIN users u ON u.id = c.user_id
@@ -726,7 +727,7 @@ router.post("/:id/comments", requireLogin, async (req, res) => {
     if (bugReport.rows.length > 0) {
       const reportUserId = bugReport.rows[0].user_id;
       const { manga_slug, chapter, image_index } = bugReport.rows[0];
-      const commenterName = req.session.user.username;
+      const commenterName = (await nameOf(userId)) || req.session.user.username;   /* 12-13 */
       const msg = `${commenterName} válaszolt a hibajegyre (${manga_slug} Ch${chapter} #${image_index})`;
       const link = `/bug-reports.html?id=${id}`;
 
@@ -746,7 +747,7 @@ router.post("/:id/comments", requireLogin, async (req, res) => {
 
     // User adatok lekérése a válaszhoz
     const user = await pool.query(`
-      SELECT id, username, role FROM users WHERE id = $1
+      SELECT id, COALESCE(display_name, username) AS username, role FROM users WHERE id = $1
     `, [userId]);
 
     res.json({

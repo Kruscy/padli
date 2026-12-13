@@ -1,6 +1,7 @@
 import express from "express";
 import multer from "multer";
 import { pool } from "../db.js";
+import { DN_MIN, DN_MAX, DN_COOLDOWN_DAYS, cleanDisplayName, forgetName } from "../lib/display-name.js";
 import path from "path";
 import sharp from "sharp";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
@@ -83,7 +84,7 @@ router.get("/me", async (req, res) => {
     const userId = req.session.user.id;
 
     const result = await pool.query(`
-      SELECT u.username, u.avatar, u.email, u.email_verified, p.tier
+      SELECT u.username, u.display_name, u.avatar, u.email, u.email_verified, p.tier
       FROM users u
       LEFT JOIN patreon_status p ON p.user_id = u.id
       WHERE u.id = $1
@@ -94,6 +95,8 @@ router.get("/me", async (req, res) => {
     res.json({
       id: userId,
       username: user.username,
+      display_name: user.display_name || null,
+      name: user.display_name || user.username,   /* 12-13: ami a fejlécben látszik */
       avatar: user.avatar || "https://padlizsanfansub.hu/assets/logo.png",
       tier: user.tier || null,
       role: req.session.user.role || "user",
@@ -106,6 +109,47 @@ router.get("/me", async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
+/* ── 12-13: megjelenő név (Profil) — lásd lib/display-name.js ── */
+const BARE_SQL = c => `regexp_replace(lower(translate(${c}, 'ÁÉÍÓÖŐÚÜŰáéíóöőúüű', 'AEIOOOUUUaeiooouuu')), '[^a-z0-9]', '', 'g')`;
+const bareOf = v => v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+router.get("/display-name", requireLogin, async (req, res) => {
+  const { rows: [u] } = await pool.query(`SELECT username, display_name, display_name_at FROM users WHERE id = $1`, [req.session.user.id]);
+  const next = u.display_name_at ? new Date(new Date(u.display_name_at).getTime() + DN_COOLDOWN_DAYS * 864e5) : null;
+  res.json({ username: u.username, display_name: u.display_name, can_change_at: next && next > new Date() ? next : null, min: DN_MIN, max: DN_MAX, cooldown_days: DN_COOLDOWN_DAYS });
+});
+router.post("/display-name", requireLogin, async (req, res) => {
+  try {
+    const uid = req.session.user.id;
+    const { rows: [u] } = await pool.query(`SELECT username, display_name, display_name_at FROM users WHERE id = $1`, [uid]);
+    const raw = String(req.body?.display_name ?? "").trim();
+    /* üresen vagy a saját felhasználónévvel: visszaállítás (bármikor) */
+    if (!raw || raw.toLowerCase() === u.username.toLowerCase()) {
+      await pool.query(`UPDATE users SET display_name = NULL WHERE id = $1`, [uid]);
+      forgetName(uid);
+      return res.json({ ok: true, display_name: null, name: u.username, msg: "Visszaállítva: a felhasználóneved látszik." });
+    }
+    const c = cleanDisplayName(raw);
+    if (!c.ok) return res.status(400).json({ error: c.error });
+    if (u.display_name === c.value) return res.json({ ok: true, display_name: c.value, name: c.value, msg: "Nem változott." });
+    if (u.display_name_at && Date.now() - new Date(u.display_name_at).getTime() < DN_COOLDOWN_DAYS * 864e5) {
+      const at = new Date(new Date(u.display_name_at).getTime() + DN_COOLDOWN_DAYS * 864e5);
+      return res.status(429).json({ error: `A megjelenő nevet ${DN_COOLDOWN_DAYS} naponta egyszer módosíthatod — legközelebb ${at.toLocaleDateString("hu-HU")}-tól.` });
+    }
+    /* ne egyezzen (kis/nagybetű, ékezet és elválasztók nélkül sem) más felhasználónevével vagy megjelenő nevével */
+    const bare = bareOf(c.value);
+    const { rows: clash } = await pool.query(
+      `SELECT 1 FROM users WHERE id <> $1 AND (${BARE_SQL("username")} = $2 OR (display_name IS NOT NULL AND ${BARE_SQL("display_name")} = $2)) LIMIT 1`, [uid, bare]);
+    if (clash.length) return res.status(409).json({ error: "Ez a név (vagy egy nagyon hasonló) már másé. Válassz másikat!" });
+    await pool.query(`UPDATE users SET display_name = $2, display_name_at = now() WHERE id = $1`, [uid, c.value]);
+    forgetName(uid);
+    res.json({ ok: true, display_name: c.value, name: c.value, msg: `Mentve! Mostantól „${c.value}” néven látszol. (Belépni továbbra is a felhasználóneveddel kell.)` });
+  } catch (e) {
+    if (e.code === "23505") return res.status(409).json({ error: "Ez a név már másé. Válassz másikat!" });
+    console.error("[megjelenő név]", e);
+    res.status(500).json({ error: "Nem sikerült menteni, próbáld újra." });
+  }
+});
+
 // Születési dátum lekérése
 // FONTOS: TO_CHAR-ral kérjük le szövegként, nem a nyers DATE oszlopot —
 // a pg driver a DATE-et helyi időzóna szerinti éjfélként JS Date objektummá

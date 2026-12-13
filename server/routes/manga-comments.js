@@ -71,7 +71,7 @@ router.get("/manga/:slug/comments", requireLogin, async (req, res) => {
     const [list, total, perm] = await Promise.all([
       pool.query(
         `SELECT c.id, c.body, c.spoiler, c.created_at, c.edited_at, c.user_id,
-                u.username, u.avatar, u.role
+                COALESCE(u.display_name, u.username) AS username, u.avatar, u.role   /* 12-13: megjelenő név */
            FROM manga_comments c LEFT JOIN users u ON u.id = c.user_id
           WHERE c.manga_id = $1 AND c.deleted_at IS NULL ${cond}
           ORDER BY c.id DESC LIMIT ${PAGE + 1}`, params),
@@ -106,7 +106,7 @@ router.post("/manga/:slug/comments", requireLogin, express.json(), async (req, r
       `INSERT INTO manga_comments (manga_id, user_id, body, spoiler) VALUES ($1, $2, $3, $4)
        RETURNING id, body, spoiler, created_at, edited_at, user_id`,
       [manga.id, user.id, body, !!req.body?.spoiler]);
-    const u = (await pool.query("SELECT username, avatar, role FROM users WHERE id = $1", [user.id])).rows[0] || {};
+    const u = (await pool.query("SELECT COALESCE(display_name, username) AS username, avatar, role FROM users WHERE id = $1", [user.id])).rows[0] || {};
     res.json({ ok: true, comment: shape({ ...rows[0], ...u }, req) });
   } catch (err) {
     console.error("[COMMENTS] post:", err.message);

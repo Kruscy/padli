@@ -8,6 +8,7 @@ import { sendToDiscord, sendImageToDiscord, broadcast, getGuildEmojis } from "..
 import { requireLogin } from "../middleware/auth.js";
 import { requireAnyAuth } from "../lib/flex-auth.js";
 import { handleChatMessageForAI } from "../padli-ai.js";
+import { nameOf } from "../lib/display-name.js";
 
 const router = express.Router();
 
@@ -26,22 +27,23 @@ const imageUpload = multer({
    helyette, hogy ne látszódjon a nyers R2-URL a beágyazott kép mellett. */
 async function saveAndSendMessage(user, content, discordRelay) {
   const userRes = await pool.query(
-    `SELECT avatar FROM users WHERE id = $1`,
+    `SELECT avatar, display_name FROM users WHERE id = $1`,
     [user.id]
   );
   const avatar = userRes.rows[0]?.avatar || null;
+  const shown = userRes.rows[0]?.display_name || user.username;   /* 12-13: megjelenő név (Profil) */
 
   await pool.query(
-    `INSERT INTO chat_messages (source, author, author_id, avatar, content)
-     VALUES ('web', $1, $2, $3, $4)`,
-    [user.username, user.id, avatar, content]
+    `INSERT INTO chat_messages (source, author, author_id, avatar, content, display_name)
+     VALUES ('web', $1, $2, $3, $4, $5)`,
+    [user.username, user.id, avatar, content, shown]
   );
 
   broadcast({
     type: "message",
     source: "web",
     author: user.username,
-    displayName: user.display_name || user.username,
+    displayName: shown,
     authorId: user.id,
     avatar: avatar,
     content: content,
@@ -50,13 +52,13 @@ async function saveAndSendMessage(user, content, discordRelay) {
 
   // A Discord-relé hibája (pl. bot offline) ne buktassa el a webes
   // küldést, ami eddigre már sikeresen megtörtént (mentve + broadcastolva).
-  const relay = discordRelay || (() => sendToDiscord(user.username, content));
+  const relay = discordRelay || (() => sendToDiscord(shown, content));
   await relay().catch(err => {
     console.error("Chat → Discord relay error:", err.message);
   });
   // Padli AI – figyel és válaszol ha szükséges
   handleChatMessageForAI(
-    { content: content, author: user.username, source: "web", authorId: user.id },
+    { content: content, author: shown, source: "web", authorId: user.id },
     broadcast,
     pool
   );
@@ -109,8 +111,9 @@ router.post("/send-image", requireAnyAuth, (req, res) => {
       }));
 
       const imageUrl = `${process.env.R2_PUBLIC_URL}/${key}`;
+      const shownName = (await nameOf(user.id)) || user.username;   /* 12-13 */
       await saveAndSendMessage(user, imageUrl, () =>
-        sendImageToDiscord(user.username, jpeg, "kep.jpg")
+        sendImageToDiscord(shownName, jpeg, "kep.jpg")
       );
       res.json({ ok: true, url: imageUrl });
     } catch (err) {

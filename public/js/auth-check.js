@@ -31,7 +31,7 @@ async function loadUser() {
     // ===== NÉV =====
     const nameEl = document.getElementById("menuUserName");
     if (nameEl) {
-      nameEl.textContent = user.username;
+      nameEl.textContent = user.name || user.username;   // 12-13: megjelenő név, ha van
     }
 
     // ===== TIER =====

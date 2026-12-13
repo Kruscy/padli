@@ -183,7 +183,7 @@ router.post("/auth/register", async (req, res) => {
 
     // Kis-/nagybetűben eltérő név se legyen (Zoli/zoli) — a belépés ilyenkor
     // nem tudná eldönteni, melyik fiókról van szó.
-    const uCheck = await pool.query("SELECT 1 FROM users WHERE lower(username) = lower($1)", [username]);
+    const uCheck = await pool.query("SELECT 1 FROM users WHERE lower(username) = lower($1) OR lower(display_name) = lower($1)", [username]);   /* 12-13: más megjelenő neve sem */
     if (uCheck.rowCount > 0) {
       return res.status(400).json({ error: "Ez a felhasználónév foglalt" });
     }
