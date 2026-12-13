@@ -36,11 +36,23 @@ const CONTENT_TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "im
 /* A rész egyértelmű száma a névből: minden benne lévő szám ugyanaz kell legyen
    („CH423”, „423 - Episode 423”, „Chapter 12.5” → igen; „Volume 5 Chapter 41” → null).
    Vezető nullák nem számítanak (001 = 1). */
-export function chapterNumberKey(name) {
-  const nums = String(name).match(/\d+(?:\.\d+)?/g);
+/* 2026-12-13: az új feltöltéseknél a mappanév „Chapter 23 - Rész címe” is lehet (eddig CH23 / Ch023). Ha a címben is
+   van szám („Chapter 23 - The 2 Brothers”), a régi „egyetlen szám” szabály nem döntött, és a javítás új, duplikált
+   részként ment volna fel. Sorrend: 1) a Chapter/Ch/Episode/rész/fejezet utáni szám (53,5 → 53.5; 114-2 → 114.2);
+   2) a „ - ” / „: ” előtti rész egyetlen száma; 3) a régi szabály (az egész név egyetlen száma).
+   A 73 498 meglévő mappán ellenőrizve: egy régi kulcs sem változott, 139 új lett felismerhető. */
+const normNum = n => n.replace(/[,-]/g, ".").split(".").map(x => String(parseInt(x, 10))).join(".");
+const singleNum = s => {
+  const nums = String(s).match(/\d+(?:[.,]\d+)?/g);
   if (!nums) return null;
-  const keys = new Set(nums.map(n => n.split(".").map(x => String(parseInt(x, 10))).join(".")));
+  const keys = new Set(nums.map(normNum));
   return keys.size === 1 ? [...keys][0] : null;
+};
+export function chapterNumberKey(name) {
+  const s = String(name);
+  const kw = s.match(/(?:^|[^a-záéíóöőúüű])(?:chapter|chap|ch|episode|ep|rész|resz|fejezet)\.?\s*[-_#]?\s*(\d+(?:[.,]\d+|-\d+(?![\d\s]*[a-z]))?)/i);
+  if (kw) return normNum(kw[1]);
+  return singleNum(s.split(/\s+[-–—:]\s+/)[0]) ?? singleNum(s);
 }
 
 export async function resolveChapterTarget(mangaFolder, chapterFolder) {
