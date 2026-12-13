@@ -62,6 +62,15 @@
     <div id="uploadDoneMsg" class="upload-done-msg hidden">✅ Minden fájl sikeresen feltöltve!</div>
     <div id="uploadErrorBox" class="upload-error-box hidden" role="alert"></div>
 
+    <!-- 12-13: a részek cseréje (a feltöltés után, részenként) — csík, hogy ne zárják be közben a lapot -->
+    <div id="fixStatusMsg" class="scan-status-msg hidden" role="status" aria-live="polite">
+      <div class="scan-status-text" id="fixStatusText"></div>
+      <div class="scan-progress-wrap">
+        <div class="scan-progress-bg"><div class="scan-progress-fill" id="fixProgressFill"></div></div>
+        <div class="scan-progress-label" id="fixProgressLabel"></div>
+      </div>
+    </div>
+
     <!-- Feltöltés utáni scan: csík + állapotszöveg (a scan-script valós előrehaladása) -->
     <div id="scanStatusMsg" class="scan-status-msg hidden" role="status" aria-live="polite">
       <div class="scan-status-text" id="scanStatusText"></div>
@@ -126,7 +135,7 @@
 
 <script type="module" src="/js/layout-loader.js?v=20261210"></script>
 <script src="/js/actions.js?v=20261029"></script>
-<script src="/js/uploader.js?v=20261213"></script>
+<script src="/js/uploader.js?v=20261213b"></script>
 <script src="/js/uploader-content.js?v=20261201c"></script>
 </body>
 </html>

@@ -212,7 +212,7 @@ function renderQueue() {
     if (finished === total && total > 0 && !isActive) {
       progressFill.style.width  = "100%";
       progressLabel.textContent = "100%";
-      if (error === 0) {
+      if (error === 0 && !fixInProgress) {
         doneMsg.classList.remove("hidden");
       }
       if (!bugfixPromptShown && done > 0 && !uploadQueue.some(i => i.fixToken && !i.fixDone)) {
@@ -560,8 +560,13 @@ async function commitFinishedFixes() {
   uploadBtn.disabled = true;
   clearBtn.disabled  = true;
   const okLines = [], errLines = [];
+  const totalFix = byToken.size;
+  let fixIndex = 0;
+  fixInProgress = true;
   for (const [token, items] of byToken) {
     const label = items[0].fixLabel || "";
+    showFixStatus(`🛠️ Részek cseréje: ${fixIndex + 1}/${totalFix} — ${label}. Ne zárd be a lapot, amíg el nem készül!`, fixIndex, totalFix);
+    fixIndex++;
     const notDone = items.filter(i => i.status !== "done").length;
     if (notDone) {
       errLines.push(`${label}: ${notDone} kép nem ért fel, a csere NEM történt meg — indítsd újra a feltöltést (a hibás képek újra mennek).`);
@@ -595,6 +600,10 @@ async function commitFinishedFixes() {
       errLines.push(`${label}: a csere nem sikerült — ${error || "a szerver nem válaszolt"}. A fent lévő rész változatlan.`);
     }
   }
+  fixInProgress = false;
+  showFixStatus(errLines.length
+    ? `⚠️ A cserék véget értek: ${okLines.length} kész, ${errLines.length} sikertelen. Most már bezárhatod a lapot.`
+    : `✅ Mind a(z) ${okLines.length} rész lecserélve. Most már bezárhatod a lapot.`, totalFix, totalFix, true);
   resetUploadButtons();
   renderQueue();
   alert([
@@ -1119,8 +1128,22 @@ function hideNetBanner() {
 
 // Feltöltés közben a lap bezárása/frissítése elveszítené a sort
 window.addEventListener("beforeunload", e => {
-  if (uploadInProgress) { e.preventDefault(); e.returnValue = ""; }
+  if (uploadInProgress || fixInProgress) { e.preventDefault(); e.returnValue = ""; }
 });
+/* 12-13: a részek cseréje a képek feltöltése UTÁN, részenként a böngészőből megy — eddig nem volt csíkja, könnyű volt bezárni */
+let fixInProgress = false;
+function showFixStatus(text, doneCount, total, finished = false) {
+  const box = document.getElementById("fixStatusMsg"); if (!box) return;
+  box.classList.remove("hidden");
+  box.classList.toggle("ok", finished);
+  box.classList.toggle("running", !finished);
+  // a „Minden fájl feltöltve” felirat félrevezető, amíg a cserék még hátravannak
+  if (!finished) document.getElementById("uploadDoneMsg")?.classList.add("hidden");
+  document.getElementById("fixStatusText").textContent = text;
+  const pct = total ? Math.round(doneCount / total * 100) : 0;
+  document.getElementById("fixProgressFill").style.width = pct + "%";
+  document.getElementById("fixProgressLabel").textContent = `${doneCount}/${total} (${pct}%)`;
+}
 
 async function uploadItem(item) {
   const MAX_ATTEMPTS = 5;      // valódi (nem net-kiesés miatti) hibák száma
