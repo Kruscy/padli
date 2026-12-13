@@ -3,65 +3,95 @@
 
   <url>
     <loc>https://padlizsanfansub.hu/</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/blog/</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/login.html</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/register.html</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/leaderboard.html</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/polls.html</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/partners.html</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/impressum.html</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/privacy.html</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/aszf.html</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
 
+  <url>
+    <loc>https://padlizsanfansub.hu/blog/anime-szezon-2027-tel-manga-manhwa-manhua-adaptaciok.html</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/blog/ingyenes-manga-olvasas-miert-ingyenes.html</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/blog/rakshasa-street-5-manhua-anime-adaptacio.html</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/blog/patreon-tamogatoi-rendszer-bemutatasa.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/blog/szavazasok-kovetkezo-forditas-valasztas.html</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
   <url>
     <loc>https://padlizsanfansub.hu/blog/pontrendszer-ranglista-bemutatasa.html</loc>
     <lastmod>2026-11-23</lastmod>
@@ -442,8 +472,14 @@
   </url>
 
   <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=1st-in-class-hides-regression</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=30-years-have-passed-since-the-prologue</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -485,13 +521,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=a-cadet-becomes-a-prophet</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=a-dragonslayer-s-peerless-regression</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -503,13 +539,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=a-mercenary-s-rebirth-among-nobles</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=a-modern-man-who-got-transmigrated-into-the-murim-world</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -533,19 +569,25 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=a-space-marine-got-a-status-window</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=a-villain-s-will-to-survive</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=a-wicked-tale-of-cinderella-s-stepmom</loc>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=a-wimp-s-strategy-guide-to-conquer-the-tower</loc>
-    <lastmod>2026-11-15</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -556,20 +598,26 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=absolute-domination-at-level-0-using-my-analysis-skill</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=absolute-necromancer</loc>
-    <lastmod>2026-02-01</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=absolute-regression</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=absolute-sword-sense</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -593,31 +641,43 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=after-rebirth-i-used-mirror-reversal-for-vengeance</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=after-the-school-belle-dumped-me-i-became-a-martial-arts-god</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=agent-reborn</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=alice</loc>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=all-my-alter-egos-are-tycoons</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=all-my-summons-have-sss-level-talents</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=an-extra-in-the-family-is-the-first-to-be-abandoned</loc>
-    <lastmod>2026-10-26</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -647,7 +707,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=apocalypse-sword-god</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -659,7 +719,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=archmages-restaurant</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -677,7 +737,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=artisan-s-district</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -712,20 +772,26 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=auto-hunting-with-my-clones</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=baby-lynx-of-the-tiger-family</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=bad-born-blood</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=barbarian-s-adventure-in-a-fantasy-world</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -737,13 +803,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=became-the-owner-of-a-poor-estate</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=becoming-necromancer-god-through-a-skeleton-clone</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -767,19 +833,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=black-haze-2025</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=black-killer-whale-baby</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=blade-of-the-discarded</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -821,13 +887,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=childhood-friend-of-the-zenith</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=children-of-the-rune</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -839,7 +905,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=chronicles-of-the-lazy-sovereign</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -851,7 +917,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=conquering-the-academy-with-just-a-sashimi-knife</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -869,13 +935,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=copying-skills-with-affinity</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=crimson-reset</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-11-27</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -893,13 +959,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=cyberpunk-chivalry</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=damn-reincarnation</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -911,13 +977,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=dao-of-the-bizarre-immortal</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=dark-and-light-martial-emperor</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -935,13 +1001,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=day-walker</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=deadlines-are-raining-in-the-status-window</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=dear-my-flawless-duke</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -965,7 +1037,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=demon-instructor-s-return</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -989,7 +1061,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=demonic-beast-hunter-survival-guide</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1007,7 +1079,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=disastrous-necromancer</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1031,7 +1103,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=do-your-best-and-regret</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1043,7 +1115,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=doom-breaker</loc>
-    <lastmod>2026-02-01</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1109,7 +1181,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=dungeon-odyssey</loc>
-    <lastmod>2026-11-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1133,13 +1205,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=eleceed</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=emperor-of-solo-play</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1151,7 +1223,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=entomologist-in-sichuan-tang-clan</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1211,7 +1283,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=fantasy-induction-corps</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1247,7 +1319,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=from-goblin-to-goblin-god</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1259,13 +1331,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=full-time-awakening</loc>
-    <lastmod>2026-08-27</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=genius-archer-s-streaming</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1277,7 +1349,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=genius-prismatic-mage</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1289,25 +1361,25 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=global-awakening-the-synthesis-master-starts-with-an-undead-army</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=global-class-transition-the-magic-king-s-skills-have-infinite-affixes</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=goblin-inc</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=god-level-assassin-i-m-the-shadow</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1324,14 +1396,32 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=grandson-of-the-holy-emperor-is-a-necromancer</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=gray-ash-the-exiled-imperial-knight-s-rise-in-the-dungeon-kingdom</loc>
     <lastmod>2026-10-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=greet-the-sect-leader</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=guard-pass</loc>
     <lastmod>2026-03-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=haimiya-senpai-wa-kowakute-kawaii-manga-chapter-list-mangafreak</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1355,13 +1445,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=healing-at-the-academy-convenience-store</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=heart-pounding-cute-poem</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1373,19 +1463,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=hell-login</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=helmut-the-forsaken-child</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=hero-killer</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1415,7 +1505,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=house-mayton-s-youngest</loc>
-    <lastmod>2026-11-03</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1427,13 +1517,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=how-to-get-on-the-main-character-s-flower-path</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-am-the-fated-villain</loc>
-    <lastmod>2026-03-28</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1444,8 +1534,20 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=i-approached-a-female-agent-with-no-dating-experience</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-became-a-married-man-in-another-world</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=i-became-a-munchkin-skill-thief</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1475,7 +1577,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-became-the-first-prince-legend-of-sword-s-song</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1505,7 +1607,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-became-the-scoundrel-of-the-cheon-family</loc>
-    <lastmod>2026-11-11</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1529,7 +1631,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-d-rather-be-a-queen</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1547,7 +1649,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-have-a-mansion-in-the-post-apocalyptic-world</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=i-kidnapped-the-youngest-daughter-of-the-sichuan-tang-clan</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1565,25 +1673,31 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-ll-quit-as-the-empress</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=i-ll-spend-my-fortune-to-become-the-strongest-before-the-game-ends</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-m-a-hero-but-the-heroines-are-trying-to-kill-me</loc>
-    <lastmod>2026-11-05</lastmod>
+    <lastmod>2026-12-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-m-being-raised-by-villains</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-m-gonna-annihilate-this-land</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1595,7 +1709,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-m-the-max-level-newbie</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1625,19 +1739,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-shall-master-this-family</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-start-with-mythical-talent-one-sword-slays-kings</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=i-was-actually-a-third-generation-chaebol</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1679,19 +1793,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=infinite-level-up-in-murim</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=infinite-mage</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=is-it-bad-that-the-main-character-s-a-roleplayer</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1726,6 +1840,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=just-read-me-already</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=katainaka-no-ossan-kensei-ni-naru-tada-no-inaka-no-kenjutsu-shihan-datta-noni-taisei-shita-deshi-tachi-ga-ore-wo-hottekurenai-ken</loc>
     <lastmod>2026-10-23</lastmod>
     <changefreq>weekly</changefreq>
@@ -1733,7 +1853,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=kidnapped-dragons</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1751,7 +1871,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=koujo-tensei-densetsu-no-dai-madoushi-hime-kishi-to-narite-densetsu-no-reijou-kishidan-o-tsukuri-musou-suru</loc>
-    <lastmod>2026-10-02</lastmod>
+    <lastmod>2026-11-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1763,13 +1883,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=kumo-desu-ga-nani-ka</loc>
-    <lastmod>2026-10-08</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=latna-saga-survival-story-of-a-sword-king</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1781,7 +1901,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=legendary-youngest-son-of-the-marquis-house</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=let-me-kidnap-the-male-lead</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1817,31 +1943,31 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=logging-10000-years-into-the-future</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=lookism</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=lord-of-goblins</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=lord-of-summoning-when-anomalies-descend-upon-the-human-world</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=lout-of-count-s-family</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1859,13 +1985,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=magic-academy-s-genius-blinker</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=magic-emperor</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1882,14 +2008,20 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=male-lead-is-obsessed-with-my-health</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=maou-ni-natta-node-dungeon-tsukutte-jingai-musume-to-honobono-suru</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=martial-god-regressed-to-level-2</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1919,13 +2051,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=maxed-strength-necromancer</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=mechanic-slayer</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1949,7 +2081,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=mimi</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1967,7 +2099,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=mount-hua-sect-s-genius-phantom-swordsman</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1979,7 +2111,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=mr-kim-is-living-the-good-life-with-auto-hunting</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1991,25 +2123,37 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=murim-login</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=murim-psychopath</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=murim-s-debt-king</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=my-avatar-is-becoming-the-final-boss</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=my-bias-gets-on-the-last-train</loc>
     <lastmod>2026-11-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=my-brother-is-a-mad-dog</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2021,19 +2165,25 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=my-exclusive-tower-guide</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=my-girlfriend-returned-as-a-dragon</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=my-little-groom-even-after-i-m-gone</loc>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=my-possession-became-a-ghost-story</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2045,7 +2195,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=my-slain-dragon-bride</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2069,7 +2219,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=my-wife-waited-in-the-wheat-fields</loc>
-    <lastmod>2026-11-11</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2081,19 +2231,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=nano-machine</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=necromancer-academy-and-the-genius-summoner</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=noble-lady-reformation-guide</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2105,7 +2255,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=ode-of-the-brave</loc>
-    <lastmod>2026-11-15</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2117,7 +2267,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=oh-be-patient-my-lady</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2129,13 +2279,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=omniscient-reader-s-viewpoint</loc>
-    <lastmod>2026-11-07</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=only-i-have-an-ex-grade-summon</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2147,7 +2297,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=ore-wa-akutou-de-wa-arimasen</loc>
-    <lastmod>2026-10-14</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2159,19 +2309,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=ougon-no-keikenchi</loc>
-    <lastmod>2026-10-22</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=overbearing-tyrant</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=overgeared</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2189,25 +2339,25 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=past-life-returner</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=pawprints-on-her-heart</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=perfect-surgeon</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=pick-me-up-infinite-gacha</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2219,7 +2369,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=player-who-can-t-level-up</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-11-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2237,13 +2387,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=plaything</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=please-bully-me-miss-villainess</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2255,13 +2405,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=pregnant-and-gone-in-five-months</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=private-debtors</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2279,13 +2429,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=raising-villains-the-right-way</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=ranker-s-return</loc>
-    <lastmod>2026-11-05</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2321,19 +2471,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=rebirth-monarch-of-the-dead</loc>
-    <lastmod>2026-11-11</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=reborn-as-a-hatchling</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=reborn-as-the-enemy-prince</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2351,25 +2501,31 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=reformation-of-the-deadbeat-noble</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=regina-rena-to-the-unforgiven</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=regressed-blood-demon</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=regressing-as-the-reincarnated-bastard-of-the-sword-clan</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=regressing-with-the-king-s-power</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2381,7 +2537,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=regressor-of-the-fallen-family</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2394,12 +2550,6 @@
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=reincarnated-escort-warrior</loc>
     <lastmod>2026-05-27</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://padlizsanfansub.hu/chapters.html?slug=reincarnatin-of-the-fist-king</loc>
-    <lastmod>2026-07-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2417,25 +2567,25 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=reincarnator</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=reincarnator-s-stream</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=release-that-witch</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=resurrection-boy</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2453,43 +2603,43 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=return-of-the-apocalypse-class-death-knight</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=return-of-the-disaster-class-hero</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=return-of-the-first-patriarch-the-strongest-reincarnates-into-his-descendant-1000-years-later</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=return-of-the-frozen-player</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=return-of-the-king-of-hell</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=return-of-the-legend</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=return-of-the-mount-hua-sect</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2531,19 +2681,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=rise-of-the-limitless-necromancer</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=rise-of-the-low-class-swordsman</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=rooster-fighter</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2555,7 +2705,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=s-class-hunter-heals-with-monsters</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2585,7 +2735,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=second-life-ranker</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2597,7 +2747,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=seoul-station-druid</loc>
-    <lastmod>2026-04-09</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2609,19 +2759,25 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=shadow-slave</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=shangri-la-frontier</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=shibou-yuugi-de-meshi-wo-kuu</loc>
     <lastmod>2026-03-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=shut-up-evil-dragon-i-don-t-want-to-raise-a-child-with-you-anymore</loc>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2633,7 +2789,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=snake-immortal-the-tale-of-a-snake-s-cultivation-to-immortality</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2645,13 +2801,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=solo-bug-player</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=solo-farming-in-the-tower</loc>
-    <lastmod>2026-11-07</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2663,7 +2819,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=solo-leveling-ragnarok</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2675,13 +2831,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=solo-swordmaster</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=sovereign-of-a-hundred-blades-heir-to-the-ultimate-style</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2693,7 +2849,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=spare-me-great-lord</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2711,7 +2867,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=sss-grade-saint-knight</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2723,13 +2879,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=star-embracing-swordmaster</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=starting-with-13-hidden-traits</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2747,13 +2903,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=superhuman-s-gaming-stream</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=supreme-curse-master</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2765,13 +2921,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=survival-supremacy</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=surviving-as-a-genius-on-borrowed-time</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2783,31 +2939,37 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=surviving-the-game-as-barbarian</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=surviving-the-northern-front-with-gukbap</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=sword-devouring-swordmaster</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=sword-god-s-livestream</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=sword-of-the-undying</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=swordmaster-s-youngest-son</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2819,7 +2981,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=talent-swallowing-magician</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=talker</loc>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2837,7 +3005,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=that-time-i-got-reincarnated-as-a-slime</loc>
-    <lastmod>2026-11-01</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2849,25 +3017,37 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-academy-s-genius-swordsman</loc>
-    <lastmod>2026-11-15</lastmod>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-assassin-clan-s-youngest-returns-with-five-demon-kings-powers</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-baby-dragon-only-wants-to-live-alone-with-the-princess</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-baby-fairy-is-a-villain</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-back-alley-mage-s-second-life</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-barbarian-from-the-middle-ages</loc>
-    <lastmod>2026-10-31</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2885,13 +3065,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-berserker-s-second-playthrough</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-black-haired-us-army-general</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2909,13 +3089,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-bully-in-charge</loc>
-    <lastmod>2026-11-01</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-chick-class-hunter-is-filial</loc>
     <lastmod>2026-11-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-clan-s-failure-is-a-former-continental-champion</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2927,19 +3113,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-constellation-that-returned-from-hell</loc>
-    <lastmod>2026-11-03</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-constellations-are-my-disciples</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-count-s-youngest-son-is-a-player</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2951,13 +3137,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-crown-prince-that-sells-medicine</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-cursed-beauty</loc>
-    <lastmod>2026-10-28</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2975,19 +3161,25 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-dark-swordsman-returns</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-dawn-that-twists-your-neck</loc>
-    <lastmod>2026-11-03</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-demon-king-overrun-by-heroes</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-demon-king-s-friend</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -2999,7 +3191,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-demon-slayer-s-restaurant</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3022,6 +3214,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-eldest-daughter-of-the-sichuan-tang-family-protects-the-family-name-m-solata</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-eldest-son-of-the-marquis-house-is-a-martial-artist</loc>
     <lastmod>2026-11-03</lastmod>
     <changefreq>weekly</changefreq>
@@ -3035,13 +3233,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-exiled-reincarnated-heavy-knight-is-unrivaled-in-game-knowledge</loc>
-    <lastmod>2026-10-27</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-extra-s-academy-survival-guide</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3059,13 +3257,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-flower-with-a-sword</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-forgotten-field</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3083,7 +3281,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-frontier-count-s-10th-class-outcast</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3095,7 +3293,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-genius-knight-of-a-fallen-race</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-genius-professor-wants-to-take-it-easy</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3113,13 +3317,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-grand-duke-s-new-daughter-in-law-is-a-little-fierce</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-great-mage-returns-after-4000-years</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3131,13 +3335,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-heavenly-demon-can-t-live-a-normal-life</loc>
-    <lastmod>2026-07-22</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-heavenly-demon-s-otherworld-livestream</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3155,31 +3359,37 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-hero-cannot-rest</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-hero-returns</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-human-table</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-illegitimate-son-became-a-monster-summoner</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-immortal-genius-spearman-png</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-indomitable-martial-king</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3191,7 +3401,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-knight-king-who-returned-with-a-god</loc>
-    <lastmod>2026-10-15</lastmod>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-lady-with-superhuman-strength-wants-to-be-delicate</loc>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3221,7 +3437,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-legendary-hero-is-an-academy-honors-student</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3233,13 +3449,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-legendary-mechanic</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-level-1-hunter-with-infinite-titles</loc>
-    <lastmod>2026-11-07</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3263,31 +3479,31 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-lord-who-levels-up-by-devouring</loc>
-    <lastmod>2026-11-18</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-mad-dog-of-the-duke-s-estate</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-magic-tower-s-problem-child</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-maid-with-a-child</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-max-level-hero-strikes-back</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3317,13 +3533,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-necromancer-family-s-young-heir</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-newbie-civil-servant-hunts-villains-before-going-home</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3347,13 +3563,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-northern-grand-duke-s-mad-son-in-law</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-novel-s-extra</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3377,7 +3593,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-perks-of-being-a-villainess</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3395,7 +3611,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-player-of-the-fallen-family</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3413,37 +3629,37 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-rankers-guide-to-live-an-ordinary-life</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-11-27</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-reason-for-the-twin-lady-s-disguise</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-11-26</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-rebel-of-the-apocalypse-academy</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-rebel-of-the-tyrant-noble-house-aster</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-rebellious-apostle-of-the-harvest-goddess</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-reborn-young-lord-is-an-assassin</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3454,26 +3670,32 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-regressed-extra-becomes-a-genius</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-regressed-genius-player-s-mythical-rank-weapon-creation</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-regressed-sword-saint-s-magic-theory</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-regressionist-and-the-blind-saintess</loc>
-    <lastmod>2026-11-06</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-reincarnated-assassin-is-a-genius-swordsman</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3485,7 +3707,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-return-of-namgung-s-granddaughter</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3497,13 +3719,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-return-of-the-scorned-genius</loc>
-    <lastmod>2026-10-12</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-returned-c-rank-tank-won-t-die</loc>
     <lastmod>2026-02-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-rise-of-a-legendary-doctor</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3515,7 +3743,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-ruined-world-was-mistaken-for-a-game</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3539,25 +3767,25 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-second-eunuch-regains-his-manhood</loc>
-    <lastmod>2026-10-14</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-sergeant-s-dragon</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-11-27</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-shepherd-wizard</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-skeleton-soldier-failed-to-defend-the-dungeon</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3569,7 +3797,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-son-of-the-first-emperor-kills-enemies-and-becomes-a-god</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3581,13 +3809,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-squirrel-will-raise-the-baby-tiger</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-ss-class-freshman-of-the-magic-academy</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3611,7 +3839,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-subcontractor-s-blueprint</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3623,7 +3851,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-sword-emperor-reincarnated-into-a-swordmaster-clan</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3635,13 +3863,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-sword-of-dawn</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-sword-saint-reincarnated-into-a-noble-mage-family</loc>
-    <lastmod>2026-11-11</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3659,19 +3887,25 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-tale-of-cultivation-and-demon-extermination</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-tale-of-the-skeleton-messenger</loc>
-    <lastmod>2026-09-03</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-third-prince-of-the-fallen-kingdom-has-regressed</loc>
-    <lastmod>2026-09-29</lastmod>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-top-assassin-in-another-world</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3689,7 +3923,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-tutorial-is-too-hard</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3701,25 +3935,25 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-tyrant-girl-nero-s-rebellion</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-tyrant-s-overprotective-contract-mother</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-ultimate-shut-in</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-veteran-healer-is-overpowered</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3737,25 +3971,31 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-wandering-knight-s-survival-manual</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=the-world-after-the-end</loc>
-    <lastmod>2026-11-01</lastmod>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=the-world-s-best-jegal-academy</loc>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=third-rate-martial-family-becomes-the-best-under-heaven</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=this-assassin-is-upright</loc>
-    <lastmod>2026-11-15</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3791,7 +4031,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=tomb-raider-king-end-line</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3815,7 +4055,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=underboxer</loc>
-    <lastmod>2026-06-22</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3833,13 +4073,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=versatile-sword-cultivator</loc>
-    <lastmod>2026-11-21</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=villain-to-kill</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3851,13 +4091,19 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=wail-of-a-dragon-s-rage</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=wandering-warrior-of-wudang</loc>
     <lastmod>2026-08-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://padlizsanfansub.hu/chapters.html?slug=warrior-high-school</loc>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3869,7 +4115,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=what-a-bountiful-harvest-demon-lord</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3935,7 +4181,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=world-saving-is-a-skill</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3953,13 +4199,13 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=you-re-a-cat-but-you-ve-been-adopted-by-a-wolf-family</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=you-re-the-only-one-i-can-see</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -3995,7 +4241,7 @@
   </url>
   <url>
     <loc>https://padlizsanfansub.hu/chapters.html?slug=zombie-revelation-82-08</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
