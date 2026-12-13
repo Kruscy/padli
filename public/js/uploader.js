@@ -443,16 +443,30 @@ async function askFixChapters(pending) {
   }
   if (!groups.size) return true;
 
+  /* 12-13: adagokban (a szerver kérésenként legfeljebb 300 részt néz meg — egy 500+ részes feltöltésnél a többi
+     ellenőrzés nélkül, ÚJ részként ment fel, duplikálva a régit). Ha az ellenőrzés nem sikerül, a feltöltés megáll:
+     ellenőrzés nélkül duplikált részek keletkeznének. */
   let existing = [];
-  try {
-    const r = await fetch("/api/uploader/fix-candidates", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pairs: [...groups.values()].map(g => ({ mangaFolder: g.mangaFolder, chapterFolder: g.chapterFolder })) }),
-    });
-    if (r.ok) existing = (await r.json()).existing || [];
-  } catch (err) {
-    console.warn("Javítás-ellenőrzés hiba:", err);
+  const all = [...groups.values()].map(g => ({ mangaFolder: g.mangaFolder, chapterFolder: g.chapterFolder }));
+  for (let k = 0; k < all.length; k += 200) {
+    let ok = false;
+    for (let t = 0; t < 3 && !ok; t++) {
+      try {
+        const r = await fetch("/api/uploader/fix-candidates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pairs: all.slice(k, k + 200) }),
+        });
+        if (r.ok) { existing.push(...((await r.json()).existing || [])); ok = true; }
+      } catch (err) {
+        console.warn("Javítás-ellenőrzés hiba:", err);
+      }
+      if (!ok) await new Promise(res => setTimeout(res, 2000 * (t + 1)));
+    }
+    if (!ok) {
+      alert("Nem sikerült ellenőrizni, hogy a részek közül melyik javítás (már fent lévő rész cseréje). A feltöltés most nem indul el, hogy ne kerüljenek fel duplikált részek — próbáld újra pár perc múlva.");
+      return false;
+    }
   }
   if (!existing.length) return true;
 
