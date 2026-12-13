@@ -18,6 +18,7 @@ import { notifyNtfy } from "../lib/ntfy.js";
 import { logAdminAction } from "../lib/admin-log.js";
 import { manageScope } from "../lib/manga-manage.js";
 import { resolveChapterTarget, createFixToken, loadFixToken, stagedFilePath, commitFix, cleanupStaging } from "../lib/chapter-fix.js";
+import { closeTicketsAfterReplace } from "../lib/fix-tickets.js";
 import { deleteChapter, deleteManga, deletePath, moveChapter, restoreTrash, listOwnManga, listOwnChapters, listTrash, startJob, getJob, registerIdleCheck, inside } from "../lib/content-trash.js";
 
 const r2 = new S3Client({
@@ -713,7 +714,14 @@ router.post("/fix-commit", requireUploader, express.json(), async (req, res) => 
       details: { mode: result.mode, library: result.library, pages: result.pages, oldPages: result.oldPages, replaced: result.replaced,
                  added: result.added, removed: result.removed, backup: result.backup },
     });
-    res.json({ ok: true, ...result });
+    /* 12-13: a csere után a fejezet (pages módban csak a cserélt oldalak) hibajegyei lezárulnak, a bejelentők értesítést kapnak */
+    let tickets = null;
+    try {
+      tickets = await closeTicketsAfterReplace({ chapterId: result.chapterId, mode: result.mode, pageNums: result.pageNums,
+        actorId: req.session.user.id, actorName: req.session.user.username });
+      if (tickets.images || tickets.chapters) console.log(`[javítás] lezárt hibajegyek: ${tickets.images} kép, ${tickets.chapters} fejezet, értesítve ${tickets.notified}`);
+    } catch (e) { console.error("[javítás] hibajegy-lezárás hiba:", e.message); }
+    res.json({ ok: true, ...result, closedTickets: tickets ? tickets.images + tickets.chapters : 0 });
   } catch (err) {
     console.error("[javítás] csere hiba:", err);
     res.status(err.status || 500).json({ error: err.message || "Hiba a csere közben" });

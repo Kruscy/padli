@@ -303,6 +303,7 @@ async function doCommit(fix, target, staged) {
     chapterId: target.chapter_id,
     pages: staged.length,
     oldPages: target.currentPages.length,
+    pageNums: [...new Set(staged.map(extractPageNumber).filter(n => n !== null))],
     replaced: staged.filter(f => oldSet.has(f)).length,
     added: staged.filter(f => !oldSet.has(f)).length,
     removed: [...new Set([...removedLocal, ...removedR2])].length,

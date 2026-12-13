@@ -589,7 +589,8 @@ async function commitFinishedFixes() {
     if (result) {
       items.forEach(i => { i.fixDone = true; });
       okLines.push(`${label}: ${result.mode === "pages" ? `${result.pages} oldal cserélve` : "a rész lecserélve"} ` +
-        `(${result.oldPages} → ${result.pagesAfter} kép${result.removed ? `, ${result.removed} régi törölve` : ""})`);
+        `(${result.oldPages} → ${result.pagesAfter} kép${result.removed ? `, ${result.removed} régi törölve` : ""})` +
+        (result.closedTickets ? ` — ${result.closedTickets} hibajegy lezárva, a bejelentők értesítést kaptak` : ""));
     } else {
       errLines.push(`${label}: a csere nem sikerült — ${error || "a szerver nem válaszolt"}. A fent lévő rész változatlan.`);
     }
