@@ -26,7 +26,7 @@ const ticketPage = r => {
  * @param {object} [o.db]          pool vagy tranzakciós kliens
  * @param {boolean} [o.notify]     értesítés a bejelentőknek (alapból igen)
  */
-export async function closeTicketsAfterReplace({ chapterId, mode, pageNums = [], actorId = null, actorName = "", before = null, db = pool, notify = true }) {
+export async function closeTicketsAfterReplace({ chapterId, mode, pageNums = [], actorId = null, actorName = "", before = null, db = pool, notify = true, reason = REUPLOAD_REASON, what = "A rész újra fel lett töltve" }) {
   const { rows: [ch] } = await db.query(
     `SELECT c.folder, m.slug, m.title FROM chapter c JOIN manga m ON m.id = c.manga_id WHERE c.id = $1`, [chapterId]);
   if (!ch) return { images: 0, chapters: 0, notified: 0 };
@@ -40,7 +40,7 @@ export async function closeTicketsAfterReplace({ chapterId, mode, pageNums = [],
   if (imgIds.length) {
     await db.query(
       `UPDATE bug_reports SET is_closed = true, closed_at = NOW(), closed_by = $2, close_reason = $3, closed_without_fix = false
-       WHERE id = ANY($1::int[]) AND NOT is_closed`, [imgIds, actorId, REUPLOAD_REASON]);
+       WHERE id = ANY($1::int[]) AND NOT is_closed`, [imgIds, actorId, reason]);
   }
 
   let chIds = [];
@@ -57,7 +57,7 @@ export async function closeTicketsAfterReplace({ chapterId, mode, pageNums = [],
     const users = new Set([...open.filter(r => imgIds.includes(r.id)).map(r => r.user_id), ...chIds.map(r => r.reported_by)]
       .filter(u => u && u !== actorId));
     const link = `/reader.html?slug=${encodeURIComponent(ch.slug)}&chapter=${encodeURIComponent(ch.folder)}`;
-    const msg = `✅ Javítva: ${ch.title} – ${ch.folder}. A rész újra fel lett töltve${actorName ? ` (${actorName})` : ""}, ezért lezártuk a rá bejelentett hibádat. Ha a hiba megmaradt, kérjük, jelentsd be újra.`;
+    const msg = `✅ Javítva: ${ch.title} – ${ch.folder}. ${what}${actorName ? ` (${actorName})` : ""}, ezért lezártuk a rá bejelentett hibádat. Ha a hiba megmaradt, kérjük, jelentsd be újra.`;
     for (const u of users) {
       await db.query(`INSERT INTO notifications (user_id, type, message, link) VALUES ($1, 'bug_closed', $2, $3)`, [u, msg, link]);
       notified++;

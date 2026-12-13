@@ -12,11 +12,15 @@
      lista.json: [{ "slug": "...", "keep": "CH127", "remove": "Chapter 127", "kind": "identical" }, ...] */
 import fs from "fs";
 import path from "path";
-import { ListObjectsV2Command, DeleteObjectsCommand } from "@aws-sdk/client-s3";
+import { ListObjectsV2Command, DeleteObjectsCommand, CopyObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { pool } from "../db.js";
 import { r2, BUCKET, r2Fetch, localPathToR2Key } from "../r2.js";
 
 const apply = process.argv.includes("--apply");
+/* 12-13: --r2-backup — a régi R2-fájlok mentése az R2-n belül (másolás a backups/ előtag alá), helyi lemez nélkül
+   (a 2026-12-13-i 291 rész ~10 GB volt, a lemezen 3,7 GB szabad) */
+const r2Backup = process.argv.includes("--r2-backup");
+const R2_BACKUP_PREFIX = `backups/dup-chapters/${new Date().toISOString().slice(0, 10)}/`;
 const listFile = process.argv.slice(2).find(a => !a.startsWith("--"));
 if (!listFile) { console.error("Használat: merge-duplicate-chapters.js <lista.json> [--apply]"); process.exit(1); }
 const items = JSON.parse(fs.readFileSync(listFile, "utf8"));
@@ -102,6 +106,13 @@ for (const it of items) {
       fs.mkdirSync(path.join(bdir, "r2"), { recursive: true });
       fs.mkdirSync(path.join(bdir, "local"), { recursive: true });
       for (const [f, size] of rem.r2) {
+        if (r2Backup) {
+          const dst = R2_BACKUP_PREFIX + rem.r2Prefix + f;
+          await r2.send(new CopyObjectCommand({ Bucket: BUCKET, CopySource: encodeURI(`${BUCKET}/${rem.r2Prefix + f}`), Key: dst }));
+          const h = await r2.send(new HeadObjectCommand({ Bucket: BUCKET, Key: dst }));
+          if (h.ContentLength !== size) throw new Error(`R2-mentés: méret-eltérés ${f}`);
+          continue;
+        }
         const res = await r2Fetch(rem.r2Prefix + f);
         if (!res.ok) throw new Error(`mentés: R2 ${res.status} ${f}`);
         const buf = Buffer.from(await res.arrayBuffer());
@@ -109,7 +120,7 @@ for (const it of items) {
         fs.writeFileSync(path.join(bdir, "r2", f), buf);
       }
       for (const [f] of rem.local) fs.copyFileSync(path.join(rem.localDir, f), path.join(bdir, "local", f));
-      fs.writeFileSync(path.join(bdir, "manifest.json"), JSON.stringify({ ...it, r2Prefix: rem.r2Prefix, localDir: rem.localDir, r2: [...rem.r2], local: [...rem.local] }, null, 1));
+      fs.writeFileSync(path.join(bdir, "manifest.json"), JSON.stringify({ ...it, r2BackupPrefix: r2Backup ? R2_BACKUP_PREFIX + rem.r2Prefix : null, r2Prefix: rem.r2Prefix, localDir: rem.localDir, r2: [...rem.r2], local: [...rem.local] }, null, 1));
     }
 
     // DB egy tranzakcióban
