@@ -802,7 +802,9 @@ async function startUpload() {
   const worker = async id => {
     while (nextIndex < toUpload.length && !uploadStopped) {
       if (id >= concurrencyLimit) { await sleep(1000); continue; }
-      await uploadItem(toUpload[nextIndex++]);
+      const it = toUpload[nextIndex++];
+      await uploadItem(it);
+      queueFixIfComplete(it);
     }
   };
   try {
@@ -819,7 +821,14 @@ async function startUpload() {
 
   reportUploadErrors(toUpload, roundStartedAt);
 
-  await commitFinishedFixes();
+  if (fixSends.length) {   // az utolsó rész leadása még folyamatban lehet
+    fixInProgress = true;
+    await Promise.allSettled(fixSends);
+    fixSends = [];
+    fixInProgress = false;
+  }
+  await commitFinishedFixes();   // ami nem ment le a háttér-sorba (pl. hiba), az itt, a régi módon
+  if (uploadQueue.some(i => i.fixQueued)) watchFixQueue();
 
   // Ha a sorban minden hibátlanul felment (és volt is mit feltölteni),
   // automatikusan indul egy scan, hogy az új fejezetek megjelenjenek.
@@ -1130,6 +1139,39 @@ function hideNetBanner() {
 window.addEventListener("beforeunload", e => {
   if (uploadInProgress || fixInProgress) { e.preventDefault(); e.returnValue = ""; }
 });
+/* 12-13 (b): a rész cseréjét a szerver végzi a háttérben — amint egy rész minden képe felért, leadjuk
+   (background: true → 202). Így a feltöltés végén a lap bezárható; a szerver értesítést küld, ha kész.
+   A régi szerver (újraindítás előtt) a kérést azonnal elvégzi és 200-at ad — az is jó. */
+let fixSends = [];
+function queueFixIfComplete(item) {
+  if (!item.fixToken || item.status !== "done") return;
+  const items = uploadQueue.filter(i => i.fixToken === item.fixToken);
+  if (items.some(i => i.status !== "done" || i.fixSent || i.fixDone)) return;
+  items.forEach(i => { i.fixSent = true; });
+  fixSends.push((async () => {
+    try {
+      const r = await fetch("/api/uploader/fix-commit", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: item.fixToken, background: true }) });
+      if (r.status === 202) items.forEach(i => { i.fixDone = true; i.fixQueued = true; });
+      else if (r.ok) items.forEach(i => { i.fixDone = true; });
+      else items.forEach(i => { i.fixSent = false; });   // a végén a régi módon újrapróbáljuk
+    } catch { items.forEach(i => { i.fixSent = false; }); }
+  })());
+}
+let fixWatchTimer = null;
+function watchFixQueue() {
+  clearInterval(fixWatchTimer);
+  const tick = async () => {
+    try {
+      const q = await (await fetch("/api/uploader/fix-queue")).json();
+      const total = q.done + q.failed + q.pending;
+      if (q.pending > 0) showFixStatus(`🛠️ A részek cseréjét a szerver végzi a háttérben: ${q.done + q.failed}/${total} kész. A lapot már bezárhatod — értesítést kapsz, ha végzett.`, q.done + q.failed, total);
+      else { clearInterval(fixWatchTimer); showFixStatus("✅ A szerver végzett a cserékkel — az eredményt az értesítéseid között találod.", 1, 1, true); }
+    } catch {}
+  };
+  tick(); fixWatchTimer = setInterval(tick, 5000);
+}
+
 /* 12-13: a részek cseréje a képek feltöltése UTÁN, részenként a böngészőből megy — eddig nem volt csíkja, könnyű volt bezárni */
 let fixInProgress = false;
 function showFixStatus(text, doneCount, total, finished = false) {

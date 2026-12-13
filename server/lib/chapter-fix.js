@@ -169,6 +169,28 @@ export function cleanupStaging() {
   }
 }
 
+/* ── 12-13: szerveroldali csere-sor — a feltöltő leadja a cserét, és bezárhatja a lapot.
+   A sorban állás a staging-mappában egy .queued.json fájl (újraindítás után is folytatódik). ── */
+export function markQueued(fix, actor) {
+  fs.writeFileSync(path.join(fix.dir, ".queued.json"), JSON.stringify({ actor, queuedAt: Date.now() }));
+  fs.utimesSync(fix.dir, new Date(), new Date());   // a 24 órás takarítás ne vigye el
+}
+export function unmarkQueued(fix) {
+  try { fs.rmSync(path.join(fix.dir, ".queued.json"), { force: true }); } catch {}
+}
+export function listQueued() {
+  if (!fs.existsSync(STAGING_DIR)) return [];
+  const out = [];
+  for (const e of fs.readdirSync(STAGING_DIR, { withFileTypes: true })) {
+    if (!e.isDirectory() || !/^[a-f0-9]{32}$/.test(e.name)) continue;
+    try {
+      const q = JSON.parse(fs.readFileSync(path.join(STAGING_DIR, e.name, ".queued.json"), "utf8"));
+      out.push({ token: e.name, ...q });
+    } catch {}
+  }
+  return out.sort((a, b) => a.queuedAt - b.queuedAt);
+}
+
 /* ── A csere ─────────────────────────────────────────────────────── */
 const committing = new Set();
 

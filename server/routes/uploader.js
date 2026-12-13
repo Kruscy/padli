@@ -17,7 +17,7 @@ import { processUploadedCover } from "../lib/cover-image.js";
 import { notifyNtfy } from "../lib/ntfy.js";
 import { logAdminAction } from "../lib/admin-log.js";
 import { manageScope } from "../lib/manga-manage.js";
-import { resolveChapterTarget, createFixToken, loadFixToken, stagedFilePath, commitFix, cleanupStaging } from "../lib/chapter-fix.js";
+import { resolveChapterTarget, createFixToken, loadFixToken, stagedFilePath, commitFix, cleanupStaging, markQueued, unmarkQueued, listQueued } from "../lib/chapter-fix.js";
 import { closeTicketsAfterReplace } from "../lib/fix-tickets.js";
 import { deleteChapter, deleteManga, deletePath, moveChapter, restoreTrash, listOwnManga, listOwnChapters, listTrash, startJob, getJob, registerIdleCheck, inside } from "../lib/content-trash.js";
 
@@ -701,32 +701,91 @@ async function handleFixUpload(req, res, relativePath) {
 router.post("/fix-commit", requireUploader, express.json(), async (req, res) => {
   const fix = loadFixToken(req.body?.token, req.session.user.id);
   if (!fix) return res.status(400).json({ error: "A javítás lejárt vagy érvénytelen — indítsd újra a feltöltést" });
-  // Az R2-migráció közben ne cseréljünk (az helyben töröl és R2-re ír)
+  // Az R2-migráció közben ne cseréljünk (az helyben töröl és R2-re ír) — a háttér-sor ilyenkor magától vár
+  // 12-13: background — a szerver sorba teszi és maga végzi el; a feltöltő bezárhatja a lapot
+  if (req.body?.background) {
+    const actor = { user: { id: req.session.user.id, username: req.session.user.username, role: req.session.user.role }, uploaderRoot: req.uploaderRoot };
+    markQueued(fix, actor);
+    enqueueFix(req.body.token, actor);
+    return res.status(202).json({ queued: true, ahead: fixQueue.length - 1 });
+  }
   if (fs.existsSync(R2_MIGRATE_LOCK)) {
     return res.status(423).json({ error: "Éppen fut az R2-áthelyezés, a csere pár perc múlva megy", retry: true });
   }
   try {
-    const result = await commitFix(fix, { checkAccess: t => canFixChapter(req, t) });
-    console.log(`[javítás] ${req.session.user.username}: ${result.title} / ${result.chapter} — ${result.pages} kép (régi: ${result.oldPages}, törölve: ${result.removed}), mentés: ${result.backup}`);
-    logAdminAction(req, {
-      action: "chapter_fix_replace", targetType: "chapter", targetId: result.chapterId,
-      targetTitle: `${result.title} / ${result.chapter}`,
-      details: { mode: result.mode, library: result.library, pages: result.pages, oldPages: result.oldPages, replaced: result.replaced,
-                 added: result.added, removed: result.removed, backup: result.backup },
-    });
-    /* 12-13: a csere után a fejezet (pages módban csak a cserélt oldalak) hibajegyei lezárulnak, a bejelentők értesítést kapnak */
-    let tickets = null;
-    try {
-      tickets = await closeTicketsAfterReplace({ chapterId: result.chapterId, mode: result.mode, pageNums: result.pageNums,
-        actorId: req.session.user.id, actorName: req.session.user.username });
-      if (tickets.images || tickets.chapters) console.log(`[javítás] lezárt hibajegyek: ${tickets.images} kép, ${tickets.chapters} fejezet, értesítve ${tickets.notified}`);
-    } catch (e) { console.error("[javítás] hibajegy-lezárás hiba:", e.message); }
-    res.json({ ok: true, ...result, closedTickets: tickets ? tickets.images + tickets.chapters : 0 });
+    const out = await runFixCommit(fix, { session: { user: req.session.user }, uploaderRoot: req.uploaderRoot });
+    res.json(out);
   } catch (err) {
     console.error("[javítás] csere hiba:", err);
     res.status(err.status || 500).json({ error: err.message || "Hiba a csere közben" });
   }
 });
+
+/* A csere maga — a kérésből (azonnali) és a háttér-sorból is ezt hívjuk. `areq`: { session: { user }, uploaderRoot } */
+async function runFixCommit(fix, areq) {
+  const result = await commitFix(fix, { checkAccess: t => canFixChapter(areq, t) });
+  console.log(`[javítás] ${areq.session.user.username}: ${result.title} / ${result.chapter} — ${result.pages} kép (régi: ${result.oldPages}, törölve: ${result.removed}), mentés: ${result.backup}`);
+  logAdminAction(areq, {
+    action: "chapter_fix_replace", targetType: "chapter", targetId: result.chapterId,
+    targetTitle: `${result.title} / ${result.chapter}`,
+    details: { mode: result.mode, library: result.library, pages: result.pages, oldPages: result.oldPages, replaced: result.replaced,
+               added: result.added, removed: result.removed, backup: result.backup },
+  });
+  let tickets = null;
+  try {
+    tickets = await closeTicketsAfterReplace({ chapterId: result.chapterId, mode: result.mode, pageNums: result.pageNums,
+      actorId: areq.session.user.id, actorName: areq.session.user.username });
+    if (tickets.images || tickets.chapters) console.log(`[javítás] lezárt hibajegyek: ${tickets.images} kép, ${tickets.chapters} fejezet, értesítve ${tickets.notified}`);
+  } catch (e) { console.error("[javítás] hibajegy-lezárás hiba:", e.message); }
+  return { ok: true, ...result, closedTickets: tickets ? tickets.images + tickets.chapters : 0 };
+}
+
+/* ── 12-13: háttér-sor — egyszerre egy csere, sorban; R2-áthelyezés alatt vár. Felhasználónként összesít,
+   és amikor az ő cseréi elfogytak a sorból, egy értesítést kap (hány rész kész, melyik nem sikerült). ── */
+const fixQueue = [];             // [{ token, actor }]
+const fixTally = new Map();      // userId → { ok, closed, failed: [] }
+let fixWorking = false;
+function enqueueFix(token, actor) {
+  if (fixQueue.some(j => j.token === token)) return;
+  fixQueue.push({ token, actor });
+  if (!fixWorking) runFixQueue();
+}
+export function fixQueueStatus(userId) {
+  const mine = fixQueue.filter(j => j.actor.user.id === userId).length, t = fixTally.get(userId);
+  return { pending: mine, done: t?.ok || 0, failed: t?.failed.length || 0, working: fixWorking };
+}
+async function runFixQueue() {
+  fixWorking = true;
+  try {
+    while (fixQueue.length) {
+      if (fs.existsSync(R2_MIGRATE_LOCK)) { await new Promise(r => setTimeout(r, 30e3)); continue; }
+      const job = fixQueue[0], uid = job.actor.user.id;
+      const t = fixTally.get(uid) || { ok: 0, closed: 0, failed: [] }; fixTally.set(uid, t);
+      const fix = loadFixToken(job.token, uid);
+      try {
+        if (!fix) throw new Error("a feltöltött képek lejártak (24 óra) vagy hiányoznak");
+        const out = await runFixCommit(fix, { session: { user: job.actor.user }, uploaderRoot: job.actor.uploaderRoot });
+        t.ok++; t.closed += out.closedTickets || 0;
+      } catch (err) {
+        console.error(`[javítás] háttér-csere hiba (${job.actor.user.username}):`, err.message);
+        t.failed.push(`${fix ? `${fix.mangaFolder} / ${fix.chapterFolder}` : job.token.slice(0, 8)}: ${err.message}`);
+        if (fix) unmarkQueued(fix);
+      }
+      fixQueue.shift();
+      if (!fixQueue.some(j => j.actor.user.id === uid)) {   // ennek a feltöltőnek elfogytak a cserék → értesítés
+        fixTally.delete(uid);
+        const msg = `🛠️ A részek cseréje kész: ${t.ok} rész lecserélve${t.closed ? `, ${t.closed} hibajegy lezárva` : ""}.` +
+          (t.failed.length ? ` ❌ ${t.failed.length} nem sikerült: ${t.failed.slice(0, 5).join("; ")}${t.failed.length > 5 ? " …" : ""}` : "");
+        pool.query(`INSERT INTO notifications (user_id, type, message, link) VALUES ($1, 'upload', $2, '/uploader.html')`, [uid, msg.slice(0, 1000)])
+          .catch(e => console.error("[javítás] értesítés hiba:", e.message));
+        console.log(`[javítás] háttér-sor kész (${job.actor.user.username}): ${t.ok} ok, ${t.failed.length} hiba`);
+      }
+    }
+  } finally { fixWorking = false; }
+}
+router.get("/fix-queue", requireUploader, (req, res) => res.json(fixQueueStatus(req.session.user.id)));
+// újraindítás után a félbemaradt sor folytatódik
+setTimeout(() => { for (const q of listQueued()) if (q.actor?.user?.id) enqueueFix(q.token, q.actor); }, 15e3).unref();
 
 cleanupStaging();
 setInterval(cleanupStaging, 3600e3).unref();
