@@ -25,6 +25,13 @@
     return;
   }
 
+  // 2026-12-18: aki szavazást indíthat (admin / feltöltő), az egy korábbit újraindíthat — a létrehozó oldal kitöltve nyílik meg
+  let canCreate = false;
+  try {
+    const me = await fetch("/api/auth/me");
+    if (me.ok) { const u = await me.json(); canCreate = u.role === "admin" || u.tier === "Admin" || u.tier === "Uploader" || !!u.can_upload; }
+  } catch { /* vendég */ }
+
   // A backend már a legutóbb lezárttal kezdve küldi, de itt is biztosítjuk
   polls.sort((a, b) => new Date(b.ends_at) - new Date(a.ends_at) || b.id - a.id);
 
@@ -65,6 +72,7 @@
           <span>📅 ${fmtDate(poll.created_at)} – ${fmtDate(poll.ends_at)}</span>
           <span>🗳️ <strong>${poll.voters}</strong> szavazó</span>
         </div>
+        ${canCreate ? `<a class="closed-poll-restart" href="/create-poll.html?from=${encodeURIComponent(poll.id)}">🔁 Újraindítás (szerkeszthető)</a>` : ""}
       </header>
       ${optionsHtml}
     `;

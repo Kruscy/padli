@@ -30,6 +30,20 @@
   overflow-wrap: anywhere;
 }
 
+/* 2026-12-18: korábbi szavazás újraindítása (admin / feltöltő) */
+.closed-poll-restart {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #7c3aed;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.closed-poll-restart:hover { background: #6d28d9; }
+
 .closed-poll-info {
   display: flex;
   flex-wrap: wrap;

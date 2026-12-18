@@ -32,9 +32,12 @@ function addOption(title = "", image = "") {
 
   div.innerHTML = `
     <button type="button" class="remove-option">✖</button>
-    <input class="option-title" placeholder="Opció neve" value="${title}" required>
-    <input class="option-image" placeholder="Kép URL (opcionális)" value="${image}">
+    <input class="option-title" placeholder="Opció neve" required>
+    <input class="option-image" placeholder="Kép URL (opcionális)">
   `;
+  // 2026-12-18: értékadás a DOM-on át (az idézőjeles cím eddig eltörte volna a mezőt)
+  div.querySelector(".option-title").value = title || "";
+  div.querySelector(".option-image").value = image || "";
 
   div.querySelector(".remove-option").onclick = () => {
     div.remove();
@@ -44,9 +47,32 @@ function addOption(title = "", image = "") {
   optionsContainer.appendChild(div);
 }
 
-/* Kezdő 2 opció */
-addOption();
-addOption();
+/* Kezdő 2 opció — vagy (2026-12-18) egy korábbi szavazás újraindítása: ?from=<id> → a címe és az opciói kitöltve, szerkeszthetően */
+const fromId = new URLSearchParams(location.search).get("from");
+if (fromId && /^\d+$/.test(fromId)) {
+  (async () => {
+    try {
+      const res = await fetch(`/api/polls/${fromId}`);
+      if (!res.ok) throw new Error(res.status);
+      const { poll, options } = await res.json();
+      document.getElementById("pollTitle").value = poll.title || "";
+      optionsContainer.innerHTML = ""; optionCount = 0;
+      for (const o of (options || []).slice(0, 10)) addOption(o.title, o.image_url || "");
+      while (optionCount < 2) addOption();
+      const note = document.createElement("p");
+      note.className = "restart-note";
+      note.style.cssText = "margin:0 0 14px;padding:10px 12px;border-radius:8px;background:#312e81;color:#e0e7ff;font-size:14px";
+      note.textContent = `🔁 A(z) „${poll.title}” szavazás újraindítása: a cím és az opciók ki vannak töltve — szerkeszd, ami kell (törölhetsz, hozzáadhatsz), válassz időtartamot, és indítsd. A régi szavazatok nem jönnek át.`;
+      form.prepend(note);
+    } catch {
+      alert("Nem sikerült betölteni a korábbi szavazást — üres űrlappal folytathatod.");
+      if (!optionCount) { addOption(); addOption(); }
+    }
+  })();
+} else {
+  addOption();
+  addOption();
+}
 
 addBtn.onclick = () => addOption();
 
