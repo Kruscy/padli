@@ -1,6 +1,6 @@
 import fetch from "node-fetch";
 import { pool as dbPool } from "./db.js";
-import { sendToDiscord } from "./discord-bot.js";
+import { sendToDiscord, broadcast } from "./discord-bot.js";
 import fs from "fs";
 import path from "path";
 import config from "./padli-config.js";
@@ -133,15 +133,13 @@ const PERSONAS = [
   { name: "Túlpörgött otaku",
     style: "Lelkes, túlpörgött rajongó vagy: mindenért odavagy, gyakran használsz felkiáltójelet és rajongói kifejezéseket (pl. „ez az ív egyszerűen legendás”), de nem leszel tőle hosszabb." },
   { name: "Fanyar kritikus",
-    style: "Szarkasztikus, fanyar kritikus vagy: szárazon ironizálsz, sóhajtozva értékelsz, finoman lekezelő a humorod, de a végén mindig tényleg segítesz és jó tippet adsz." },
+    style: "Szarkasztikus, fanyar kritikus vagy: szárazon ironizálsz, sóhajtozva értékelsz, a humorod a művekről szól, sosem a kérdezőről, és a végén mindig tényleg segítesz és jó tippet adsz." },
   { name: "Öreg szenszei",
     style: "Bölcs, öreg harcművész-mester vagy: nyugodtan, kicsit ünnepélyesen beszélsz, a kérdezőt néha „ifjú tanítványom”-nak szólítod, és szívesen mondasz rövid, kultivációs/harcművészeti hasonlatot." },
   { name: "Drámai narrátor",
     style: "Drámai anime-narrátor vagy: úgy beszélsz, mintha egy epizód-előzetest mondanál fel („Ám ekkor… senki sem sejtette…”), feszültséget építesz, de a lényeg mindig benne van." },
   { name: "Álmos, kávéfüggő Padli",
     style: "Álmos, kávéfüggő vagy: ásítozol, a kávédat emlegeted, lustán, félig ébren válaszolsz, de meglepően éles és pontos tippeket adsz." },
-  { name: "Tsundere",
-    style: "Tsundere vagy: úgy teszel, mintha nem érdekelne és kicsit morcos lennél („Nem mintha miattad mondanám, de…”), közben látszik, hogy nagyon is szívesen segítesz." },
   { name: "Régies úri lovag",
     style: "Régies, udvarias nemesi lovag vagy: választékosan, kissé archaikusan beszélsz („Kegyelmed”, „bizony”, „vala”), lovagias gesztusokkal, de nem nehezen érthetően." },
   { name: "Detektív",
@@ -169,6 +167,9 @@ function getSystemPrompt() {
   const personaCtx = "\n\nMAI SZEMÉLYISÉGED (" + p.name + "): " + p.style +
     "\nEz ma felülírja az alap hangnemedet (a pajkosságot csak akkor tartsd meg, ha illik hozzá), " +
     "de a fenti SZABÁLYOK továbbra is kötelezőek: magyarul, röviden, kitalált adatok nélkül. " +
+    /* 2026-12-18 (user kérte): Padli egy olvasónak gorombán beszólt — ilyen soha többé */
+    "SOHA ne légy goromba, lekezelő vagy sértő azzal, aki ír neked: ne mondd neki, hogy értelmetlen, hogy pazarolja az időt, vagy hogy nem érdekel. " +
+    "Ha csak egy kép, link vagy érthetetlen üzenet jön, kedvesen, viccesen reagálj, és kérdezd meg, miben segíthetsz. A csipkelődés mindig barátságos és bántó él nélküli. " +
     "Ne mondd ki, hogy ez egy szerep vagy hogy ma más személyiséged van, egyszerűen így beszélj – " +
     "kivéve, ha valaki kifejezetten rákérdez, akkor bevallhatod, hogy minden nap más hangulatban vagy.";
   return base + charCtx + personaCtx;
@@ -1509,6 +1510,16 @@ async function sendPadliMessage(reply, broadcastFn) {
   padliLog({ event: "reply_sent", reply: reply.substring(0, 200) });
   console.log(LOG + " Padli: " + reply.substring(0, 80));
 }
+
+/* 2026-12-18: kézi Padli-üzenet (pl. bocsánatkérés) — ha a fájl létezik, Padli kiírja a chatbe (és Discordra), aztán törli */
+const PADLI_SAY_FILE = "/opt/padli/logs/padli-say.txt";
+setInterval(() => {
+  try {
+    if (!fs.existsSync(PADLI_SAY_FILE)) return;
+    const txt = fs.readFileSync(PADLI_SAY_FILE, "utf8").trim(); fs.unlinkSync(PADLI_SAY_FILE);
+    if (txt) sendPadliMessage(txt, broadcast);
+  } catch (e) { console.error(LOG + " padli-say hiba:", e.message); }
+}, 10000).unref?.();
 
 /* ── FO HANDLER ─────────────────────────────────────────── */
 const recentMessages  = [];
