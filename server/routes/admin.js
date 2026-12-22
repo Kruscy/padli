@@ -10,6 +10,7 @@ import { requestScan, SCAN_OWNER_USER_ID } from "../lib/scan-runner.js";
 import { logAdminAction } from "../lib/admin-log.js";
 import { buildUploaderRoots, matchUploaderRoot, assignUploaderIfEmpty } from "../lib/uploader-roots.js";
 import { updateMangaCore, CoverFetchError } from "../lib/manga-meta.js";
+import { snapshotMeta, recordMetaChanges, getLocks, setLocks, getMetaLog, LOCKABLE, FIELD_LABEL } from "../lib/manga-locks.js";
 import fs from "fs";
 import path from "path";
 import { processUploadedCover } from "../lib/cover-image.js";
@@ -84,6 +85,7 @@ router.post("/manga/:slug", async (req, res) => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      const before = await snapshotMeta(client, mangaId);   // mezőzár + napló (2026-12-22)
       ({ cover_url: savedCover } = await updateMangaCore(client, mangaId, { cover_url, description, title, genres, tags }));
       await client.query(
         `UPDATE manga SET
@@ -94,6 +96,9 @@ router.post("/manga/:slug", async (req, res) => {
         [uploaders || [], anilist_id || null,
          statusValue !== undefined, statusValue ?? null, mangaId]
       );
+      // A kézzel megváltoztatott mezők lezárulnak: a szkennelés / AniList-frissítés nem írja felül
+      await recordMetaChanges(client, mangaId, before, await snapshotMeta(client, mangaId),
+        { source: "kézi szerkesztés (admin)", userId: req.session.user?.id, lockChanged: true });
       await client.query("COMMIT");
     } catch (txErr) {
       await client.query("ROLLBACK").catch(() => {});
@@ -279,6 +284,35 @@ router.post("/manga/:slug/cover", coverUpload.single("cover"), async (req, res) 
   }
 });
 
+/* ===== Mezőzár + változásnapló (2026-12-22) ===== */
+async function canonicalMangaId(slug) {
+  const { rows } = await pool.query(
+    `SELECT m.id FROM manga m LEFT JOIN chapter c ON c.manga_id = m.id
+      WHERE m.slug = $1 GROUP BY m.id ORDER BY COUNT(DISTINCT c.id) DESC, m.id ASC LIMIT 1`, [slug]);
+  return rows[0]?.id || null;
+}
+router.get("/manga/:slug/meta-locks", async (req, res) => {
+  try {
+    const id = await canonicalMangaId(req.params.slug);
+    if (!id) return res.status(404).json({ error: "Not found" });
+    res.json({ locked: [...await getLocks(pool, id)], fields: LOCKABLE, labels: FIELD_LABEL, log: await getMetaLog(id, 60) });
+  } catch (err) {
+    console.error("meta-locks get:", err.message);
+    res.status(500).json({ error: "DB error" });
+  }
+});
+router.post("/manga/:slug/meta-locks", async (req, res) => {
+  try {
+    const id = await canonicalMangaId(req.params.slug);
+    if (!id) return res.status(404).json({ error: "Not found" });
+    if (!Array.isArray(req.body?.locked)) return res.status(400).json({ error: "locked: lista kell" });
+    res.json({ ok: true, locked: await setLocks(pool, id, req.body.locked.map(String)) });
+  } catch (err) {
+    console.error("meta-locks set:", err.message);
+    res.status(500).json({ error: "DB error" });
+  }
+});
+
 router.post("/manga/:slug/refresh-metadata", async (req, res) => {
   const { slug } = req.params;
   const { anilist_id } = req.body;
@@ -299,6 +333,10 @@ router.post("/manga/:slug/refresh-metadata", async (req, res) => {
     if (!mangaRes.rows.length) return res.status(404).json({ error: "Not found" });
     const mangaId = mangaRes.rows[0].id;
 
+    // Mezőzár (2026-12-22): a lezárt mezőket nem ürítjük és a frissítés sem írja felül
+    const before = await snapshotMeta(pool, mangaId);
+    const locks = await getLocks(pool, mangaId);
+    const L = f => locks.has(f);
 if (anilist_id) {
       await pool.query(
         `UPDATE manga SET
@@ -306,30 +344,36 @@ if (anilist_id) {
           anilist_related = CASE WHEN anilist_id IS DISTINCT FROM $1 THEN NULL ELSE anilist_related END,
           anilist_id     = $1,
           anilist_failed = FALSE,
-          cover_url      = NULL,
-          description    = NULL,
-          status         = NULL,
+          cover_url      = CASE WHEN $3 THEN cover_url ELSE NULL END,
+          description    = CASE WHEN $4 THEN description ELSE NULL END,
+          status         = CASE WHEN $5 THEN status ELSE NULL END,
           average_score  = NULL,
           total_chapters = NULL
          WHERE id = $2`,
-        [anilist_id, mangaId]
+        [anilist_id, mangaId, L("cover"), L("description"), L("status")]
       );
     } else {
       await pool.query(
         `UPDATE manga SET
           anilist_failed = FALSE,
-          cover_url      = NULL,
-          description    = NULL,
-          status         = NULL,
+          cover_url      = CASE WHEN $2 THEN cover_url ELSE NULL END,
+          description    = CASE WHEN $3 THEN description ELSE NULL END,
+          status         = CASE WHEN $4 THEN status ELSE NULL END,
           average_score  = NULL,
           total_chapters = NULL
-         WHERE id = $1`, [mangaId]
+         WHERE id = $1`, [mangaId, L("cover"), L("description"), L("status")]
       );
     } 
     // Közvetlen függvényhívás – nem spawn, megvárjuk az eredményt
-    const result = await refreshMetadataForManga(mangaId, anilist_id || null);
+    let result;
+    try {
+      result = await refreshMetadataForManga(mangaId, anilist_id || null);
+    } finally {
+      await recordMetaChanges(pool, mangaId, before, await snapshotMeta(pool, mangaId),
+        { source: "metaadat-frissítés", userId: req.session.user?.id }).catch(e => console.error("[mezőzár] napló:", e.message));
+    }
  
-    res.json({ ok: true, anilist_id: result.anilist_id, matched_title: result.title });
+    res.json({ ok: true, anilist_id: result.anilist_id, matched_title: result.title, locked: [...locks] });
   } catch (err) {
     console.error("refresh-metadata error:", err);
     res.status(500).json({ error: err.message || "DB error" });

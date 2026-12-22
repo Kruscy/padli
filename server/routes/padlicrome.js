@@ -27,6 +27,8 @@ import { availablePoints, chargeMilli } from "../lib/llm-meter.js";
 import { TORII_MODELS, TORII_MODEL_ALIASES, DEFAULT_TORII_MODEL, costFtOf, ftToPoints, estPointsPerPage, byokOpenAiFt, toriiPriceList } from "../lib/torii-pricing.js";
 import { getClientIp } from "../lib/client-ip.js";
 import { isAdultVerified, ADULT_GENRE_EXISTS_SQL } from "../lib/age.js";
+import { getGlossary, saveGlossary, normalizeGlossary, mergeIntoPrompt, mergeIntoPairs } from "../lib/glossary.js";
+import { canManageManga } from "../lib/manga-manage.js";
 
 const router = express.Router();
 
@@ -745,7 +747,10 @@ router.post("/translate/:id", requireAuth, async (req, res) => {
   writeProject(userId, project);
 
   try {
-    const pngBuf = await translateViaTorii(fs.readFileSync(origPath), img.filename);
+    // Mű szószedete (2026-12-22): a fejezetből importált képeknél tudjuk a művet
+    const gl = img.bugFix?.mangaSlug ? await getGlossary(img.bugFix.mangaSlug).catch(() => null) : null;
+    const gp = mergeIntoPrompt("", gl);
+    const pngBuf = await translateViaTorii(fs.readFileSync(origPath), img.filename, gp ? { custom_prompt: gp } : {});
     const jpgBuf = await sharp(pngBuf).jpeg({ quality: 92 }).toBuffer();
     fs.writeFileSync(path.join(translatedDir(userId), img.filename), jpgBuf);
 
@@ -844,6 +849,43 @@ Ha nincs szöveg a képen, üres tömböt ([]) adj vissza.`;
   }
 });
 
+/* ── Mű szószedete (2026-12-22) ──
+   GET  /glossary/:slug – bárki, aki be van lépve (vagy API-kulccsal); a fordítók
+        így a Studióban / bővítményben is lekérhetik.
+   PUT  /glossary/:slug – csak aki a művet kezelheti (admin, a mű feltöltője vagy
+        megjelölt fordítója; lib/manga-manage.js). Body: { entries: [{ s, t, n }], notes } */
+router.get("/glossary/:slug", requireAuth, async (req, res) => {
+  const slug = req.params.slug;
+  if (!isSafeName(slug)) return res.status(400).json({ error: "Hibás slug" });
+  try {
+    const g = await getGlossary(slug);
+    const canEdit = await canManageManga({ id: req.authUser.id }, slug).catch(() => false);
+    res.json({ slug, entries: g?.entries || [], notes: g?.notes || "", updatedAt: g?.updated_at || null,
+               updatedBy: g?.updated_by_name || null, canEdit });
+  } catch (err) {
+    console.error("[PADLICROME] glossary get:", err.message);
+    res.status(500).json({ error: "Szerver hiba" });
+  }
+});
+
+router.put("/glossary/:slug", requireAuth, async (req, res) => {
+  const slug = req.params.slug;
+  if (!isSafeName(slug)) return res.status(400).json({ error: "Hibás slug" });
+  try {
+    if (!(await canManageManga({ id: req.authUser.id }, slug)))
+      return res.status(403).json({ error: "Ennek a műnek a szószedetét csak a feltöltője, a fordítója vagy admin módosíthatja" });
+    const { rowCount } = await pool.query("SELECT 1 FROM manga WHERE slug = $1 LIMIT 1", [slug]);
+    if (!rowCount) return res.status(404).json({ error: "Nincs ilyen mű" });
+    const g = normalizeGlossary(req.body);
+    if (typeof g === "string") return res.status(400).json({ error: g });
+    await saveGlossary(slug, g, req.authUser.id);
+    res.json({ ok: true, count: g.entries.length });
+  } catch (err) {
+    console.error("[PADLICROME] glossary put:", err.message);
+    res.status(500).json({ error: "Szerver hiba" });
+  }
+});
+
 /* ── POST /translate-text – buborékszövegek fordítása (2026-11-08) ──
    A külső PadliCrome-ban a Torii olvassa ki és írja vissza a szöveget,
    a fordítást mi adjuk (gpt-5.4-mini). Body:
@@ -863,6 +905,14 @@ router.post("/translate-text", requireAuth, async (req, res) => {
   if (mangaSlug) {
     const { rows } = await pool.query("SELECT title FROM manga WHERE slug = $1 LIMIT 1", [mangaSlug]).catch(() => ({ rows: [] }));
     title = rows[0]?.title || null;
+  }
+
+  if (mangaSlug) {
+    const gl = await getGlossary(mangaSlug).catch(() => null);
+    if (gl) {
+      input.glossary = mergeIntoPairs(input.glossary, gl);
+      if (gl.notes && !input.notes) input.notes = gl.notes.slice(0, 1500);
+    }
   }
 
   const pages = billablePages(input.pages);
@@ -1057,6 +1107,14 @@ router.post("/translate", requireAuth, uploadOne.single("image"), async (req, re
 
   // A választott modell becsült ára legyen fedezve (a tört tartozással együtt)
   const opts = toriiOptions(req.body);
+  // Mű szószedete (2026-12-22): manga_slug (vagy mangaSlug) mezővel a tárolt
+  // szószedet a saját utasítás mögé kerül (legfeljebb 1000 karakter együtt)
+  const glSlug = [req.body?.manga_slug, req.body?.mangaSlug].find(v => typeof v === "string" && isSafeName(v));
+  if (glSlug) {
+    const gl = await getGlossary(glSlug).catch(() => null);
+    const merged = mergeIntoPrompt(opts.custom_prompt, gl);
+    if (merged) opts.custom_prompt = merged;
+  }
   const translator = opts.translator || DEFAULT_TORII_MODEL;
   const est = estPointsPerPage(translator);
   const acc = await availablePoints(userId);

@@ -10,6 +10,27 @@
 <link rel="stylesheet" href="/css/header.css?v=20260928">
 <link rel="stylesheet" href="/css/settings.css?v=20261004">
 <link rel="stylesheet" href="/css/footer.css?v=20261112">
+<style>
+  /* Rejtett műfajok + bejelentkezések (2026-12-22) */
+  .xt-help { color: #a0a0b0; font-size: .88rem; line-height: 1.6; }
+  .xt-picked { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; min-height: 10px; }
+  .xt-search { width: 100%; max-width: 420px; box-sizing: border-box; background: #0d1117; color: #e2e8f0; border: 1px solid #2a2a3e; border-radius: 999px; padding: 8px 14px; font-family: inherit; }
+  .xt-h { margin: 14px 0 6px; color: #cbd5e1; font-size: .9rem; }
+  .xt-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px; overflow-y: auto; }
+  .xt-chip { background: #1e293b; color: #cbd5e1; border: 1px solid #2a2a3e; border-radius: 999px; padding: 4px 11px; font-size: .78rem; cursor: pointer; }
+  .xt-chip small { color: #64748b; margin-left: 4px; }
+  .xt-chip.on { background: #7f1d1d; border-color: #b91c1c; color: #fecaca; }
+  .xt-foot { margin-top: 14px; display: flex; align-items: center; gap: 10px; }
+  .xt-msg { color: #86efac; font-size: .85rem; }
+  .sess-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .sess-item { display: flex; align-items: center; gap: 12px; background: #161b22; border: 1px solid #2a2a3e; border-radius: 10px; padding: 10px 14px; }
+  .sess-item.cur { border-color: #7c3aed; }
+  .sess-ico { font-size: 1.5rem; }
+  .sess-main { flex: 1; min-width: 0; }
+  .sess-dev { font-weight: 600; color: #e2e8f0; }
+  .sess-meta { color: #94a3b8; font-size: .78rem; }
+  .sess-out { background: #3f1d1d; color: #fca5a5; border: none; border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: .78rem; }
+</style>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,6 +51,8 @@
       <button data-tab="discord">🎮 Discord</button>
       <button data-tab="anilist">📚 AniList</button>
       <button data-tab="apikeys">🔑 API-kulcsok</button>
+      <button data-tab="hidden-tags">🚫 Rejtett műfajok</button>
+      <button data-tab="sessions">📱 Bejelentkezések</button>
       <button data-tab="gdpr">🔒 Adataim</button>
     </aside>
 
@@ -246,6 +269,24 @@
   </div>
 </section>
 
+<section id="tab-hidden-tags" class="tab">
+  <h2>🚫 Rejtett műfajok és címkék</h2>
+  <p class="xt-help">Amit itt kiválasztasz, azokat a műveket nem mutatjuk a katalógusban, a keresőben és a kezdőlapon. Közvetlen linkkel a mű oldala továbbra is elérhető.</p>
+  <div class="xt-picked" id="xtPicked"></div>
+  <input id="xtSearch" class="xt-search" type="search" placeholder="🔎 Műfaj vagy címke keresése…">
+  <h4 class="xt-h">Műfajok</h4><div class="xt-list" id="xtGenres"></div>
+  <h4 class="xt-h">Címkék</h4><div class="xt-list" id="xtTags"></div>
+  <div class="xt-foot"><button class="save-btn" id="xtSave" type="button">💾 Mentés</button> <span id="xtMsg" class="xt-msg"></span></div>
+</section>
+
+<section id="tab-sessions" class="tab">
+  <h2>📱 Bejelentkezések</h2>
+  <p class="xt-help">Ezeken az eszközökön vagy most bejelentkezve. Ha valamelyiket nem ismered fel, léptesd ki, és változtasd meg a jelszavad.</p>
+  <div id="sessList" class="sess-list"><div class="xt-help">Betöltés…</div></div>
+  <button class="save-btn" id="sessOthers" type="button" style="margin-top:10px;background:#7f1d1d">🚪 Minden más eszköz kiléptetése</button>
+  <span id="sessMsg" class="xt-msg"></span>
+</section>
+
 <section id="tab-apikeys" class="tab">
   <h2>🔑 API-kulcsok</h2>
   <p style="color:#a0a0b0;font-size:0.9rem;line-height:1.6">
@@ -288,6 +329,7 @@
 <script src="/js/patreon-settings.js?v=20260619"></script>
 <script src="/js/stripe-settings.js?v=20261202c"></script>
 <script src="/js/discord-settings.js?v=20261004"></script>
+<script src="/js/settings-extras.js?v=20261222"></script>
 <script type="module" src="/js/layout-loader.js?v=20261210"></script>
 <script src="/js/sidebar.js?v=20260204"></script>
 <script src="/js/email-verify-modal.js?v=20260808"></script>

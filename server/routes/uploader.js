@@ -11,6 +11,7 @@ import { logSecurityEvent } from "../lib/security-log.js";
 import { isImageBuffer } from "../lib/safe-path.js";
 import { compressPageImage } from "../lib/image-compress.js";
 import { updateMangaCore, CoverFetchError } from "../lib/manga-meta.js";
+import { snapshotMeta, recordMetaChanges } from "../lib/manga-locks.js";
 import { purgeChapterImages } from "../lib/cf-purge.js";
 import { trackUploadRequest, handleClientUploadReport } from "../lib/upload-log.js";
 import { processUploadedCover } from "../lib/cover-image.js";
@@ -990,7 +991,10 @@ router.post("/manga/:slug", requireUploader, loadEditableManga, express.json(), 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    const before = await snapshotMeta(client, req.editableMangaId);   // mezőzár + napló (2026-12-22)
     const saved = await updateMangaCore(client, req.editableMangaId, { cover_url, description, title, genres, tags });
+    await recordMetaChanges(client, req.editableMangaId, before, await snapshotMeta(client, req.editableMangaId),
+      { source: "kézi szerkesztés (feltöltő)", userId: req.session.user?.id, lockChanged: true });
     await client.query("COMMIT");
     res.json({ ok: true, cover_url: saved.cover_url || null });
   } catch (err) {

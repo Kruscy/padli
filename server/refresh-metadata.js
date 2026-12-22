@@ -4,6 +4,7 @@ import { autoClaimWishlistForManga } from "./lib/wishlist-auto-claim.js";
 import { tryTranslateToHungarian } from "./lib/translate.js";
 import { fetchMangaMetadata } from "./lib/metadata-source.js";
 import { mergeAltTitles, anilistNames } from "./lib/manga-duplicates.js";
+import { getLocks } from "./lib/manga-locks.js";
 dotenv.config();
 
 /* ================= FŐ FÜGGVÉNY ================= */
@@ -57,7 +58,9 @@ export async function refreshMetadataForManga(mangaId, anilistId = null) {
      marad — korábban az angol eredeti írta felül a magyart. */
   let description = null;
   let keepOldDescription = false;
-  if (media.description) {
+  const descLocked = (await getLocks(pool, mangaId)).has("description");
+  if (descLocked) keepOldDescription = true;   // lezárt leírás: fordítást sem kérünk
+  else if (media.description) {
     console.log("🌐 Translating description...");
     description = await tryTranslateToHungarian(media.description);
     keepOldDescription = !description;
@@ -73,15 +76,17 @@ export async function refreshMetadataForManga(mangaId, anilistId = null) {
   const hadNoMangadexId = mangaRow.mangadex_id == null;
   const prevUploaders = mangaRow.uploaders;
 
+  // Mezőzár (2026-12-22): a kézzel beállított (lezárt) mezőket nem írja felül
+  const locks = await getLocks(pool, mangaId);
   await pool.query(
     `UPDATE manga
      SET anilist_id     = COALESCE($1, anilist_id),
          mal_id         = COALESCE($2, mal_id),
          mangadex_id    = COALESCE($3, mangadex_id),
          metadata_source = $4,
-         cover_url      = $5,
-         description    = CASE WHEN $11 THEN description ELSE $6 END,
-         status         = $7,
+         cover_url      = CASE WHEN $12 THEN cover_url ELSE $5 END,
+         description    = CASE WHEN $11 OR $13 THEN description ELSE $6 END,
+         status         = CASE WHEN $14 THEN status ELSE $7 END,
          average_score  = $8,
          total_chapters = $9,
          anilist_failed = FALSE
@@ -97,7 +102,8 @@ export async function refreshMetadataForManga(mangaId, anilistId = null) {
       media.averageScore || null,
       media.chapters || null,
       mangaId,
-      keepOldDescription
+      keepOldDescription,
+      locks.has("cover"), locks.has("description"), locks.has("status"),
     ]
   );
 
@@ -116,9 +122,9 @@ export async function refreshMetadataForManga(mangaId, anilistId = null) {
     }
   }
 
-  /* ── 4. Genres: töröl és újraír ── */
-  await pool.query(`DELETE FROM manga_genre WHERE manga_id = $1`, [mangaId]);
-  for (const genreName of media.genres || []) {
+  /* ── 4. Genres: töröl és újraír (lezárt műfajoknál nem) ── */
+  if (!locks.has("genres")) await pool.query(`DELETE FROM manga_genre WHERE manga_id = $1`, [mangaId]);
+  for (const genreName of locks.has("genres") ? [] : media.genres || []) {
     const gRes = await pool.query(
       `INSERT INTO genre (name) VALUES ($1)
        ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
@@ -130,9 +136,9 @@ export async function refreshMetadataForManga(mangaId, anilistId = null) {
     );
   }
 
-  /* ── 5. Tags: töröl és újraír ── */
-  await pool.query(`DELETE FROM manga_tag WHERE manga_id = $1`, [mangaId]);
-  for (const tag of media.tags || []) {
+  /* ── 5. Tags: töröl és újraír (lezárt címkéknél nem) ── */
+  if (!locks.has("tags")) await pool.query(`DELETE FROM manga_tag WHERE manga_id = $1`, [mangaId]);
+  for (const tag of locks.has("tags") ? [] : media.tags || []) {
     if (tag.isMediaSpoiler) continue;
     const tRes = await pool.query(
       `INSERT INTO tag (name) VALUES ($1)

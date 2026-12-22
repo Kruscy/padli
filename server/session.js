@@ -1,6 +1,7 @@
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db.js";
+import { getClientIp } from "./lib/client-ip.js";
 
 /* ── Session middleware ───────────────────────────────────────
    Külön modulban, mert a webszerver (index.js) mellett a chat
@@ -63,9 +64,16 @@ export function sessionRenewal(req, _res, next) {
   const s = req.session;
   if (s?.user) {
     const now = Date.now();
-    if (!s.renewedAt || now - s.renewedAt > RENEW_EVERY) {
+    const renew = !s.renewedAt || now - s.renewedAt > RENEW_EVERY;
+    if (renew) {
       s.renewedAt = now;
       s.cookie.maxAge = SESSION_MAX_AGE;
+    }
+    /* Eszköz-adat a „Bejelentkezések” listához (2026-12-22): böngésző, IP, utolsó használat.
+       Csak a napi meghosszabbításkor (vagy ha még nincs) frissül → nincs kérésenkénti írás. */
+    if (renew || !s.meta) {
+      s.meta = { ua: String(req.headers["user-agent"] || "").slice(0, 300), ip: getClientIp(req) || null,
+                 seen: now, since: s.meta?.since || now };
     }
   }
   next();

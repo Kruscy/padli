@@ -33,10 +33,10 @@ function getSavedSortOrder() {
   if (!slug) return;
 
   // Az adminok minden résznél látják, mikor oldódik fel (náluk nincs zárolva)
-  let isAdmin = false;
+  let isAdmin = false, loggedIn = false;
   try {
     const r = await fetch("/api/auth/me");
-    if (r.ok) isAdmin = (await r.json())?.role === "admin";
+    if (r.ok) { loggedIn = true; isAdmin = (await r.json())?.role === "admin"; }
   } catch {}
 
   let progress = null;
@@ -54,6 +54,81 @@ function getSavedSortOrder() {
 
     const list = document.getElementById("chapters");
     const toggle = document.getElementById("chapterSortToggle");
+    const quick = document.getElementById("chapterQuick");
+    const searchInput = document.getElementById("chapterSearch");
+    const searchMsg = document.getElementById("chapterSearchMsg");
+
+    const readerUrl = ch => `/reader.html?slug=${encodeURIComponent(slug)}&chapter=${encodeURIComponent(ch.folder)}`;
+    const canOpen = ch => !ageBlocked && !ch.locked;
+    // Olvasottnak számít minden rész a legmesszebb olvasottig (2026-12-22; eddig csak az utolsó megnyitott)
+    const highestNum = () => {
+      const h = progress && (progress.highest_chapter || progress.chapter);
+      return h ? parseChapterNumber(h) : -Infinity;
+    };
+    const isRead = ch => {
+      if (!progress) return false;
+      if (ch.folder === progress.chapter || ch.folder === progress.highest_chapter) return true;
+      const n = parseChapterNumber(ch.folder);
+      return Number.isFinite(n) && n <= highestNum();
+    };
+
+    /* Gyorsugrás (2026-12-22): hosszú listánál ne kelljen kikeresni, hol tartasz.
+       A legmesszebb olvasott rész körül: előző / itt tartasz / következő. */
+    function renderQuick() {
+      if (!quick) return;
+      quick.innerHTML = "";
+      if (!chapters.length) { quick.hidden = true; return; }
+      const ref = progress && (progress.highest_chapter || progress.chapter);
+      let i = ref ? chapters.findIndex(c => c.folder === ref) : -1;
+      if (ref && i < 0) {           // a rész azóta átnevezve: a legközelebbi kisebb sorszámú
+        const n = parseChapterNumber(ref);
+        chapters.forEach((c, k) => { if (parseChapterNumber(c.folder) <= n) i = k; });
+      }
+      const mk = (label, ch, cls) => {
+        const a = document.createElement("a");
+        a.className = `cq-item ${cls}`;
+        const l = document.createElement("small"); l.textContent = label;
+        const t = document.createElement("span"); t.textContent = ch.folder + (ch.locked && !ageBlocked ? " 🔒" : "");
+        a.append(l, t);
+        if (canOpen(ch)) a.href = readerUrl(ch);
+        else { a.href = "#"; a.addEventListener("click", e => { e.preventDefault(); ageBlocked ? showAgeRestrictedModal() : showLockedModal(); }); }
+        return a;
+      };
+      if (i < 0) {
+        quick.append(mk("Kezdd az elején", chapters[0], "cq-next"));
+      } else {
+        if (i > 0) quick.append(mk("⬅ Előző", chapters[i - 1], "cq-prev"));
+        quick.append(mk("📍 Itt tartasz", chapters[i], "cq-cur"));
+        if (i < chapters.length - 1) quick.append(mk("Következő ➡", chapters[i + 1], "cq-next"));
+        else {
+          const done = document.createElement("div");
+          done.className = "cq-item cq-done";
+          done.textContent = "🎉 Az utolsó megjelent részig eljutottál";
+          quick.append(done);
+        }
+      }
+      quick.hidden = false;
+    }
+
+    /* Olvasottnak jelölöm idáig: a rész előtti jelölőre kattintva */
+    async function markReadUntil(ch) {
+      if (!confirm(`Olvasottnak jelölöd a „${ch.folder}” részig?\nA folytatás innen indul.`)) return;
+      try {
+        const r = await fetch("/api/progress/mark", {
+          method: "POST", credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slug, chapter: ch.folder }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { alert(d.error || "Nem sikerült menteni"); return; }
+        progress = { ...(progress || {}), chapter: ch.folder, highest_chapter: ch.folder, page: 1 };
+        renderQuick();
+        renderChapters(currentOrder);
+        if (searchInput?.value.trim()) applySearch();
+        const badge = document.querySelector(".badge-progress");
+        if (badge) badge.textContent = `📖 Eddig olvasva: ${ch.folder}`;
+      } catch { alert("Nem sikerült menteni"); }
+    }
 
     function renderChapters(order) {
       const ordered = order === "desc" ? [...chapters].reverse() : chapters;
@@ -71,12 +146,20 @@ function getSavedSortOrder() {
           row.classList.add("locked");
           row.addEventListener("click", (e) => { e.preventDefault(); showLockedModal(); });
         } else {
-          row.href = `/reader.html?slug=${encodeURIComponent(slug)}&chapter=${encodeURIComponent(ch.folder)}`;
+          row.href = readerUrl(ch);
         }
-        const read = progress && progress.chapter === ch.folder;
+        row.dataset.folder = ch.folder;
+        const read = isRead(ch);
+        if (progress && ch.folder === (progress.highest_chapter || progress.chapter)) row.classList.add("current");
         const status = document.createElement("span");
         status.className = `read ${read ? "yes" : "no"}`;
         status.textContent = ageBlocked ? "🔞" : (ch.locked ? "🔒" : (read ? "✅" : "⬜"));
+        if (loggedIn && !ageBlocked && !ch.locked) {
+          status.classList.add("markable");
+          status.title = "Olvasottnak jelölöm idáig";
+          status.setAttribute("role", "button");
+          status.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); markReadUntil(ch); });
+        }
         const title = document.createElement("span");
         title.className = "chapter-title";
         title.textContent = ch.folder;
@@ -115,7 +198,43 @@ function getSavedSortOrder() {
 
     let currentOrder = getSavedSortOrder();
     setActiveToggleBtn(currentOrder);
+    renderQuick();
     renderChapters(currentOrder);
+
+    /* Részkereső (2026-12-22): számra vagy címre szűr; Enterre megnyitja az első találatot */
+    const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    function matches(ch, q) {
+      if (!q) return true;
+      if (/^\d+(\.\d+)?$/.test(q)) {
+        const n = parseFloat(q);
+        if (parseChapterNumber(ch.folder) === n) return true;
+        return (ch.folder.match(/\d+(\.\d+)?/g) || []).some(x => parseFloat(x) === n);
+      }
+      return norm(ch.folder).includes(norm(q));
+    }
+    function applySearch() {
+      const q = searchInput.value.trim();
+      let shown = 0;
+      list.querySelectorAll(".chapter-row").forEach(row => {
+        const ch = chapters.find(c => c.folder === row.dataset.folder);
+        const ok = ch && matches(ch, q);
+        row.style.display = ok ? "" : "none";
+        if (ok) shown++;
+      });
+      searchMsg.textContent = q && !shown ? "Nincs ilyen rész." : (q ? `${shown} találat` : "");
+    }
+    if (searchInput) {
+      searchInput.addEventListener("input", applySearch);
+      searchInput.addEventListener("keydown", e => {
+        if (e.key !== "Enter") return;
+        const q = searchInput.value.trim();
+        const hit = chapters.find(c => matches(c, q));
+        if (!hit) return;
+        if (canOpen(hit)) location.href = readerUrl(hit);
+        else ageBlocked ? showAgeRestrictedModal() : showLockedModal();
+      });
+      if (chapters.length < 15) searchInput.closest(".chapter-search")?.setAttribute("hidden", "");
+    }
 
     toggle.querySelectorAll(".chapter-sort-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -123,6 +242,7 @@ function getSavedSortOrder() {
         localStorage.setItem(CHAPTER_SORT_KEY, currentOrder);
         setActiveToggleBtn(currentOrder);
         renderChapters(currentOrder);
+        if (searchInput?.value.trim()) applySearch();
       });
     });
   } catch (e) {

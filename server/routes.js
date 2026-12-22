@@ -45,6 +45,9 @@ import ocrRoutes from "./routes/ocr.js";
 import geminiProxyRoutes from "./routes/gemini-proxy.js";
 import pointsRoutes from "./routes/points.js";
 import padlicromeRoutes from "./routes/padlicrome.js";
+import attentionRoutes from "./routes/attention.js";
+import crypto from "crypto";
+import { filterExcluded, getExcludePrefs, saveExcludePrefs } from "./lib/tag-exclude.js";
 import studioRoutes from "./routes/studio.js";
 import { sessionFromAppToken } from "./lib/flex-auth.js";
 import appApiRoutes from "./routes/app-api.js";
@@ -617,7 +620,7 @@ router.get("/new-manga", async (req, res) => {
       ORDER BY m.id DESC
       LIMIT 30
     `);
-    return res.json(rows);
+    return res.json(await filterExcluded(req, rows));
   }
   const data = getNewMangaCache();
   if (!Array.isArray(data) || !data.length) return res.json([]);
@@ -632,7 +635,7 @@ router.get("/new-manga", async (req, res) => {
       ORDER BY slug, id DESC
     `, [data.map(m => m.slug)]);
     const covers = new Map(rows.map(r => [r.slug, r.cover_url]));
-    return res.json(data.map(m => covers.has(m.slug) ? { ...m, cover_url: covers.get(m.slug) } : m));
+    return res.json(await filterExcluded(req, data.map(m => covers.has(m.slug) ? { ...m, cover_url: covers.get(m.slug) } : m)));
   } catch (err) {
     console.error("[new-manga] borító-frissítés:", err.message);
     return res.json(data);
@@ -669,6 +672,60 @@ router.use("/translate", requireLogin, aiLimiter("translate", 200), translateRou
 router.use("/ocr", requireLogin, aiLimiter("ocr", 200), ocrRoutes);
 router.use("/gemini-proxy", geminiProxyRoutes);
 router.use("/points", pointsRoutes);
+router.use("/attention", attentionRoutes);
+/* Bejelentkezések (2026-12-22): a saját munkamenetek listája, egyenkénti / tömeges kiléptetés.
+   A munkamenet-azonosítót (sid) nem adjuk ki: helyette annak rövid kivonata az azonosító. */
+const sidKey = sid => crypto.createHash("sha256").update(String(sid)).digest("hex").slice(0, 16);
+router.get("/sessions", async (req, res) => {
+  const uid = req.session?.user?.id;
+  if (!uid) return res.status(401).json({ error: "Bejelentkezés szükséges" });
+  try {
+    const { rows } = await pool.query(
+      `SELECT sid, sess->'meta' AS meta, (sess->>'renewedAt')::bigint AS renewed, expire
+         FROM session WHERE (sess->'user'->>'id') = $1::text AND expire > now()`, [String(uid)]);
+    const list = rows.map(r => ({
+      id: sidKey(r.sid), current: r.sid === req.sessionID,
+      ua: r.meta?.ua || null, ip: r.meta?.ip || null,
+      seen: r.meta?.seen || r.renewed || null, since: r.meta?.since || null, expire: r.expire,
+    })).sort((a, b) => (b.current - a.current) || ((b.seen || 0) - (a.seen || 0)));
+    res.json(list);
+  } catch (err) { console.error("[bejelentkezések] lista:", err.message); res.status(500).json({ error: "Szerver hiba" }); }
+});
+router.delete("/sessions/:id", async (req, res) => {
+  const uid = req.session?.user?.id;
+  if (!uid) return res.status(401).json({ error: "Bejelentkezés szükséges" });
+  try {
+    const { rows } = await pool.query(`SELECT sid FROM session WHERE (sess->'user'->>'id') = $1::text`, [String(uid)]);
+    const hit = rows.find(r => sidKey(r.sid) === req.params.id);
+    if (!hit) return res.status(404).json({ error: "Nincs ilyen bejelentkezés" });
+    if (hit.sid === req.sessionID) return res.status(400).json({ error: "Ezt az eszközt a Kijelentkezés gombbal tudod kiléptetni" });
+    await pool.query(`DELETE FROM session WHERE sid = $1 AND (sess->'user'->>'id') = $2::text`, [hit.sid, String(uid)]);
+    res.json({ ok: true });
+  } catch (err) { console.error("[bejelentkezések] törlés:", err.message); res.status(500).json({ error: "Szerver hiba" }); }
+});
+router.post("/sessions/others", async (req, res) => {
+  const uid = req.session?.user?.id;
+  if (!uid) return res.status(401).json({ error: "Bejelentkezés szükséges" });
+  try { res.json({ ok: true, removed: await destroyUserSessions(uid, req.sessionID) }); }
+  catch (err) { console.error("[bejelentkezések] többi:", err.message); res.status(500).json({ error: "Szerver hiba" }); }
+});
+/* Kizárt műfajok / címkék (2026-12-22): a felhasználó beállítása; a listákból szűrünk (lib/tag-exclude.js) */
+router.get("/prefs/excluded-tags", async (req, res) => {
+  if (!req.session?.user?.id) return res.status(401).json({ error: "Bejelentkezés szükséges" });
+  try {
+    const [prefs, g, t] = await Promise.all([
+      getExcludePrefs(req.session.user.id),
+      pool.query(`SELECT g.name, COUNT(*)::int n FROM genre g JOIN manga_genre mg ON mg.genre_id = g.id GROUP BY g.name ORDER BY n DESC`),
+      pool.query(`SELECT t.name, COUNT(*)::int n FROM tag t JOIN manga_tag mt ON mt.tag_id = t.id GROUP BY t.name HAVING COUNT(*) >= 3 ORDER BY n DESC`),
+    ]);
+    res.json({ ...prefs, allGenres: g.rows, allTags: t.rows });
+  } catch (err) { console.error("[kizárás] get:", err.message); res.status(500).json({ error: "Szerver hiba" }); }
+});
+router.put("/prefs/excluded-tags", async (req, res) => {
+  if (!req.session?.user?.id) return res.status(401).json({ error: "Bejelentkezés szükséges" });
+  try { res.json({ ok: true, ...(await saveExcludePrefs(req.session.user.id, req.body || {})) }); }
+  catch (err) { console.error("[kizárás] put:", err.message); res.status(500).json({ error: "Szerver hiba" }); }
+});   // „Figyelmet igényel” lista (2026-12-22)
 router.use("/padlicrome", padlicromeRoutes);
 // Külső PadliCrome: ugyanaz a router, de itt CSAK API-kulccsal (lásd requireAuth)
 router.use("/pc/v1", padlicromeRoutes);

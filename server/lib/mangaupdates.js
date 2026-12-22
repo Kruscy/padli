@@ -117,3 +117,29 @@ export async function searchSeriesByTitle(title) {
   if (!hit) return null;
   return getSeriesById(hit.record.series_id);
 }
+
+/* Forrásfigyelés (2026-12-22, scripts/source-watch.mjs): a sorozat legutolsó
+   megjelent (angol scanlation) részszáma. Csak az API-t hívja, képet nem tölt le.
+   → { latest: number|null, title, completed, lastUpdated } vagy null (nincs ilyen) */
+export async function getSeriesLatest(id) {
+  const s = await muFetch(`/series/${id}`);
+  if (!s) return null;
+  const latest = Number(s.latest_chapter) || null;
+  return { latest, title: decodeEntities(s.title), completed: !!s.completed,
+           lastUpdated: s.last_updated?.as_rfc3339 || null };
+}
+
+/* A sorozat MangaUpdates-azonosítója a címek (fő cím + alternatívak) pontos egyezése alapján, vagy null */
+export async function findSeriesId(titles) {
+  for (const title of titles) {
+    const target = normalizeTitle(title || "");
+    if (target.length < 3) continue;
+    const json = await muFetch(`/series/search`, { search: title, perpage: 10 });
+    const hit = (json?.results || []).find(r =>
+      !SKIP_TYPES.has(r.record?.type) &&
+      [r.record?.title, r.hit_title].some(n => normalizeTitle(decodeEntities(n)) === target));
+    if (hit) return hit.record.series_id;
+    await sleep(1100);
+  }
+  return null;
+}

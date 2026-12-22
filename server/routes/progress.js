@@ -83,6 +83,36 @@ router.post("/", async (req, res) => {
   res.json({ ok: true });
 });
 
+/* ===== OLVASOTTNAK JELÖLÖM IDÁIG (2026-12-22) =====
+   A mű oldalán a rész előtti jelölőre kattintva: aki máshol kezdte a művet,
+   egy kattintással beállíthatja, meddig jutott. Kifejezett kérés, ezért a
+   legmagasabb olvasott részt is erre állítja (akár visszafelé is), az
+   olvasásnaplóba (chapter_reads) viszont NEM ír — a statisztikát nem torzítja. */
+router.post("/mark", async (req, res) => {
+  const userId = req.session.user?.id;
+  if (!userId) return res.status(401).json({ error: "Be kell jelentkezned" });
+  const { slug, chapter } = req.body || {};
+  if (typeof slug !== "string" || !slug || typeof chapter !== "string" || !chapter || chapter.length > 300)
+    return res.status(400).json({ error: "Hibás adatok" });
+  try {
+    const { rows } = await pool.query(
+      `SELECT m.id FROM manga m
+        WHERE m.slug = $1 AND EXISTS (SELECT 1 FROM chapter c WHERE c.manga_id = m.id AND c.folder = $2)
+        ORDER BY m.id LIMIT 1`, [slug, chapter]);
+    if (!rows.length) return res.status(404).json({ error: "Nincs ilyen rész" });
+    await pool.query(
+      `INSERT INTO reading_progress (user_id, manga_id, chapter, page, highest_chapter)
+       VALUES ($1, $2, $3, 1, $3)
+       ON CONFLICT (user_id, manga_id)
+       DO UPDATE SET chapter = EXCLUDED.chapter, page = 1, highest_chapter = EXCLUDED.highest_chapter, updated_at = now()`,
+      [userId, rows[0].id, chapter]);
+    res.json({ ok: true, chapter, highest_chapter: chapter });
+  } catch (err) {
+    console.error("[progress] mark:", err.message);
+    res.status(500).json({ error: "Szerver hiba" });
+  }
+});
+
 /* ===== now reading ===== */
 router.get("/recent-reading", async (req, res) => {
   try {

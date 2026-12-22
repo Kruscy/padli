@@ -90,6 +90,24 @@
     .chapter-sort-btn:hover { background: #2a3344; color: #cbd5e1; }
     .chapter-sort-btn.active { background: #7c3aed; color: #fff; }
     .badge-progress { background: #1e1b4b; color: #a5b4fc; }
+    /* Gyorsugrás + részkereső + olvasott-jelölés (2026-12-22) */
+    .chapter-quick { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+    .cq-item { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 10px; background: #161b22; color: #e2e8f0; text-decoration: none; border: 1px solid #2a2a3e; transition: background .15s; }
+    .cq-item:hover { background: #1f2630; }
+    .cq-item small { color: #94a3b8; font-size: .72rem; font-weight: 600; }
+    .cq-item span { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cq-cur { border-color: #7c3aed; }
+    .cq-next { background: #2d1b69; border-color: #7c3aed; }
+    .cq-next:hover { background: #3d2b89; }
+    .cq-done { color: #86efac; justify-content: center; font-weight: 600; font-size: .85rem; }
+    .chapter-search { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .chapter-search[hidden] { display: none; }
+    .chapter-search input { flex: 1 1 240px; min-width: 0; background: #0d1117; color: #e2e8f0; border: 1px solid #2a2a3e; border-radius: 999px; padding: 8px 14px; font-family: inherit; font-size: .88rem; }
+    .chapter-search input:focus { outline: none; border-color: #7c3aed; }
+    .chapter-search-msg { color: #94a3b8; font-size: .8rem; }
+    .chapter-row.current { box-shadow: inset 3px 0 0 #7c3aed; }
+    .read.markable { cursor: pointer; border-radius: 6px; }
+    .read.markable:hover { filter: brightness(1.4); transform: scale(1.15); }
   </style>
 </head>
 <body>
@@ -125,6 +143,11 @@
     <button class="chapters-tab-btn" data-tab="tab-comments">💬 Hozzászólások</button>
   </div>
   <div id="tab-chapters" class="chapters-tab-panel active">
+    <div id="chapterQuick" class="chapter-quick" hidden></div>
+    <div class="chapter-search">
+      <input id="chapterSearch" type="search" inputmode="search" placeholder="🔎 Ugrás részre (szám vagy cím), Enter = megnyitás" autocomplete="off">
+      <span id="chapterSearchMsg" class="chapter-search-msg"></span>
+    </div>
     <div class="chapter-sort-toggle" id="chapterSortToggle">
       <button type="button" class="chapter-sort-btn" data-order="asc">1 → Utolsó</button>
       <button type="button" class="chapter-sort-btn" data-order="desc">Utolsó → 1</button>
@@ -146,13 +169,14 @@
   </div>
 </div>
 
-<script src="/js/chapters-init.js?v=20261201"></script>
+<script src="/js/chapters-init.js?v=20261222"></script>
 
 <script src="/js/chapters-manga-init.js?v=20261022"></script>
 
 <script src="/js/chapters-want-init.js?v=20260807"></script>
 
 <script src="/js/chapters-admin-init.js?v=20260619"></script>
+<script src="/js/glossary-editor.js?v=20261222"></script>
 
 <script src="/js/chapters-rating-init.js?v=20260619"></script>
 
@@ -167,6 +191,7 @@
 <script src="/js/email-verify-modal.js?v=20260808"></script>
 <script src="/js/auth-check.js?v=20261213"></script>
 <script src="/js/manga-edit.js?v=20261112"></script>
+<script src="/js/manga-locks.js?v=20261222"></script>
 <div id="footer"></div>
 <script src="/js/footer.js?v=20260619"></script>
 <script src="/js/matomo.js?v=20260619"></script>

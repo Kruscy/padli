@@ -3,6 +3,7 @@ import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
 import { resolveAdultMode, ADULT_GENRE_EXISTS_SQL } from "../lib/age.js";
 import { createTtlCache } from "../lib/ttl-cache.js";
+import { filterExcluded } from "../lib/tag-exclude.js";
 
 // Minden kezdőlap-betöltésnél lefutott; 2 percig cache-eljük (az új
 // fejezetek ennyi késéssel jelennek meg a listában)
@@ -30,7 +31,7 @@ router.get("/new-releases", requireLogin, async (req, res) => {
     LIMIT 50
   `, [adultMode])).rows);
 
-  res.json(rows);
+  res.json(await filterExcluded(req, rows));   // kizárt műfajok/címkék (2026-12-22)
 });
 
 export default router;

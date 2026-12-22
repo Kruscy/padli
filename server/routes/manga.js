@@ -9,6 +9,8 @@ import { isAdultVerified, resolveAdultMode, ADULT_GENRE_EXISTS_SQL } from "../li
 import { denyReason, flagsFromRows, getChapterFlags } from "../lib/chapter-access.js";
 import { createTtlCache } from "../lib/ttl-cache.js";
 import { fillMissingAnilistRelated } from "../lib/manga-duplicates.js";
+import { noteEmptyChapter } from "../lib/content-issues.js";
+import { filterExcluded } from "../lib/tag-exclude.js";
 
 const router = express.Router();
 
@@ -55,7 +57,7 @@ router.get("/manga", requireLogin, async (req, res) => {
       GROUP BY m.id
       ORDER BY m.title
     `, [adultMode])).rows);
-    res.json(rows);
+    res.json(await filterExcluded(req, rows));   // kizárt műfajok/címkék (2026-12-22)
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "DB error" });
@@ -334,6 +336,7 @@ router.get("/pages/:slug/:chapter", requireLogin, async (req, res) => {
       .map(p => p.f);
 
     if (!pages.length) {
+      noteEmptyChapter(slug, chapter);   // „Figyelmet igényel” lista (2026-12-22)
       return res.status(404).json({ error: "Pages not found" });
     }
 
@@ -512,8 +515,9 @@ router.get("/featured", requireLogin, async (req, res) => {
 
   // A napi kiválasztás egy napon belül ugyanaz → nem kell minden
   // kezdőlap-betöltésnél az összes leírást lekérni és újrakeverni
+  // A napi keverés teljes listáját tároljuk, és a felhasználó kizárásai (2026-12-22) után vesszük az első 5-öt
   const cached = listCache.get(`featured|${today}|${adultMode}`);
-  if (cached) return res.json(cached);
+  if (cached) return res.json((await filterExcluded(req, cached)).slice(0, 5));
 
   const { rows } = await pool.query(`
     SELECT title, slug, cover_url, description
@@ -539,9 +543,8 @@ router.get("/featured", requireLogin, async (req, res) => {
 
   const shuffled = [...rows].sort(() => rand() - 0.5);
 
-  const featured = shuffled.slice(0, 5);
-  listCache.set(`featured|${today}|${adultMode}`, featured);
-  res.json(featured);
+  listCache.set(`featured|${today}|${adultMode}`, shuffled);
+  res.json((await filterExcluded(req, shuffled)).slice(0, 5));
 });
 
 export default router;
