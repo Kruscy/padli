@@ -201,7 +201,14 @@ async function scanMetadata() {
       }
 
       /* ===== SAVE GENRES ===== */
-      for (const genreName of media.genres || []) {
+      /* 2026-12-22 (user: „hiába veszem ki a 18+ műfajt, mindig visszakerül”): az automatikus keresés minden
+         szkenneléskor újra lefut az azonosító nélküli (pl. MangaUpdates-ből kitöltött) vagy hiányos adatú művekre,
+         és eddig a műfajokat/címkéket HOZZÁADTA a meglévőkhöz — így a kézzel kivett műfaj visszajött.
+         Mostantól csak akkor ír műfajt/címkét, ha a műnek még egyáltalán nincs (az első kitöltésnél);
+         a kézi „Metaadat frissítése” (refreshMangaMetadata) továbbra is felülírhatja. */
+      const hasGenres = (await pool.query(`SELECT 1 FROM manga_genre WHERE manga_id = $1 LIMIT 1`, [manga.id])).rowCount > 0;
+      const hasTags = (await pool.query(`SELECT 1 FROM manga_tag WHERE manga_id = $1 LIMIT 1`, [manga.id])).rowCount > 0;
+      for (const genreName of hasGenres ? [] : media.genres || []) {
         const gRes = await pool.query(
           `INSERT INTO genre (name) VALUES ($1)
            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
@@ -216,7 +223,7 @@ async function scanMetadata() {
       }
 
       /* ===== SAVE TAGS ===== */
-      for (const tag of media.tags || []) {
+      for (const tag of hasTags ? [] : media.tags || []) {
         if (tag.isMediaSpoiler) continue;
         const tRes = await pool.query(
           `INSERT INTO tag (name) VALUES ($1)
