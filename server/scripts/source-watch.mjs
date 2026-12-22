@@ -10,13 +10,15 @@
      --dry-run     semmit nem ír az adatbázisba, csak kiírja, mit csinálna
      --limit N     legfeljebb N művet néz meg (teszteléshez)
      --slug S      csak ezt a művet
-     --no-notify   a forrásállást menti, de értesítést nem küld */
+     --no-notify   a forrásállást menti, de értesítést nem küld
+     --from-cache  nem kérdez le semmit, a már tárolt forrásállásból értesít (2026-12-22) */
 import { pool } from "../db.js";
 import { findSeriesId, getSeriesLatest } from "../lib/mangaupdates.js";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
 const NO_NOTIFY = args.includes("--no-notify");
+const FROM_CACHE = args.includes("--from-cache");
 const LIMIT = (() => { const i = args.indexOf("--limit"); return i >= 0 ? parseInt(args[i + 1], 10) || 0 : 0; })();
 const ONLY = (() => { const i = args.indexOf("--slug"); return i >= 0 ? args[i + 1] : null; })();
 
@@ -75,6 +77,19 @@ async function main() {
 
     let muId = w.mu_id || null;
     try {
+      if (FROM_CACHE) {
+        const src = Number(w.source_latest);
+        if (!(src > 0)) continue;
+        checked++; found++;
+        if (src < Math.floor(ours) + 1) continue;
+        ahead++;
+        if (!active || (w.notified_number && src <= Number(w.notified_number))) continue;
+        for (const uid of await translatorsOf(m.uploaders)) {
+          if (!perUser.has(uid)) perUser.set(uid, []);
+          perUser.get(uid).push({ id: m.id, title: m.title, slug: m.slug, src, ours });
+        }
+        continue;
+      }
       if (!muId) {
         const recently = w.mu_searched_at && (Date.now() - new Date(w.mu_searched_at)) < RESEARCH_DAYS * 86400_000;
         if (recently) continue;
@@ -114,9 +129,9 @@ async function main() {
   for (const [uid, items] of perUser) {
     const msg = items.length === 1
       ? `📢 ${items[0].title}: a forrásban már ${az(items[0].src)} ${fmt(items[0].src)}. rész is kint van, nálunk ${az(items[0].ours)} ${fmt(items[0].ours)}. a legutolsó.`
-      : `📢 ${items.length} fordításodnál a forrás előrébb jár: ` +
-        items.slice(0, 4).map(i => `${i.title} (${fmt(i.src)} / nálunk ${fmt(i.ours)})`).join(", ") + (items.length > 4 ? " …" : "");
-    const link = items.length === 1 ? `/chapters.html?slug=${encodeURIComponent(items[0].slug)}` : "/figyelem.html?kind=source_ahead";
+      : `📢 ${items.length} fordításodnál új rész jelent meg a forrásban (összesen ${items.reduce((a, i) => a + Math.floor(i.src) - Math.floor(i.ours), 0)}): ` +
+        items.slice(0, 3).map(i => `${i.title} +${Math.floor(i.src) - Math.floor(i.ours)}`).join(", ") + (items.length > 3 ? " …" : "") + " — kattints az összesítőért!";
+    const link = "/uj-reszek-forras.html";   // 12-22: összesítő oldal a fordító műveiről
     if (DRY || NO_NOTIFY) console.log(`  → értesítés #${uid}: ${msg}`);
     else {
       await pool.query(`INSERT INTO notifications (user_id, type, message, link) VALUES ($1, 'source_ahead', $2, $3)`, [uid, msg.slice(0, 900), link]);
@@ -126,7 +141,7 @@ async function main() {
   }
   if (!DRY && !NO_NOTIFY)
     for (const id of notifiedManga) {
-      const w = await pool.query(`SELECT source_latest FROM manga_source_watch WHERE manga_id = $1`, [id]);
+      const w = await pool.query(`SELECT source_latest FROM manga_source_watch WHERE manga_id = $1`, [id]);   // (a --from-cache is a tárolt állást jelöli)
       await pool.query(`UPDATE manga_source_watch SET notified_number = $2, notified_at = now() WHERE manga_id = $1`, [id, w.rows[0]?.source_latest]);
     }
   console.log(`[forrásfigyelés] ${new Date().toISOString()} megnézve: ${checked}, forrásállás: ${found}, előrébb jár: ${ahead}, értesítés: ${sent}${DRY ? " (próbafutás)" : ""}`);
