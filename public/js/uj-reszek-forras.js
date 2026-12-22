@@ -1,3 +1,4 @@
+/* 12-22: a MangaUpdates csak információs oldal — nem kattintható */
 /* Fordítói összesítő: művek, amelyeknél a forrás előrébb jár (2026-12-22) – /api/source-ahead */
 (() => {
   const list = document.getElementById("saList"), sum = document.getElementById("saSum"), all = document.getElementById("saAll");
@@ -17,9 +18,9 @@
       const ch = `/chapters.html?slug=${encodeURIComponent(i.slug)}`;
       // 12-22: hol van kint az új rész (oldalanként, linkkel)
       const where = el("div", { className: "sa-where" }, el("span", { className: "sa-det", textContent: "Kint van:" }),
-        ...i.sources.map(x => x.url
+        ...i.sources.map(x => x.url && x.name !== "MangaUpdates"
           ? el("a", { className: "sa-site", href: x.url, target: "_blank", rel: "noopener noreferrer", className: "sa-site" + (x.pref ? " pref" : ""), textContent: `${x.pref ? "⭐ " : ""}${x.name} · ${fmt(x.latest)}. rész ↗` })
-          : el("span", { className: "sa-site", textContent: `${x.name} · ${fmt(x.latest)}. rész` })));
+          : el("span", { className: "sa-site", title: x.name === "MangaUpdates" ? "Csak információs oldal, onnan nem tölthető le" : "", textContent: `${x.name}${x.name === "MangaUpdates" ? " (info)" : ""} · ${fmt(x.latest)}. rész` })));
       list.append(el("div", { className: "sa-item" },
         el("a", { href: ch }, el("img", { className: "sa-cover", src: i.cover_url || "/assets/no-cover.png", alt: "", loading: "lazy" })),
         el("div", { className: "sa-info" },
@@ -53,7 +54,7 @@
         ...p.issues.map(t => el("li", { textContent: t })),
         ...p.att.slice(0, 6).map(a => el("li", {}, el("b", { textContent: a.label + ": " }), a.detail)),
         ...(p.att.length > 6 ? [el("li", { textContent: `… és még ${p.att.length - 6}` })] : []));
-      const srcs = el("div", { className: "sa-where" }, ...(p.sources || []).map(x => x.url
+      const srcs = el("div", { className: "sa-where" }, ...(p.sources || []).map(x => x.url && x.name !== "MangaUpdates"
         ? el("a", { className: "sa-site", href: x.url, target: "_blank", rel: "noopener noreferrer", textContent: `${x.name} · ${fmt(x.latest)}. ↗` })
         : el("span", { className: "sa-site", textContent: `${x.name} · ${fmt(x.latest)}.` })));
       probBox.append(el("div", { className: "sa-prob" },
