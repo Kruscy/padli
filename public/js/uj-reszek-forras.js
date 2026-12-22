@@ -6,10 +6,11 @@
   const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
   async function load() {
     list.innerHTML = ""; sum.textContent = "Betöltés…";
-    const r = await fetch(`/api/source-ahead${all.checked ? "?all=1" : ""}`, { credentials: "include" });
+    const pAll = document.getElementById("saPAll");
+    const r = await fetch(`/api/source-ahead?all=${all.checked ? 1 : 0}&pall=${pAll?.checked ? 1 : 0}`, { credentials: "include" });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { sum.textContent = d.error || "Hiba"; return; }
-    if (d.isAdmin) document.getElementById("saAllWrap").hidden = false;
+    if (d.isAdmin && document.getElementById("saPAllWrap")) document.getElementById("saPAllWrap").hidden = false;   // a problémás műveknél mindenkiét csak admin
     const total = d.items.reduce((a, i) => a + i.diff, 0);
     sum.textContent = d.items.length ? `${d.items.length} mű · összesen ${total} új rész` : "Nincs új rész";
     renderProblems(d);
@@ -60,7 +61,7 @@
       probBox.append(el("div", { className: "sa-prob" },
         el("div", { className: "sa-prob-head" }, el("a", { className: "sa-title", href: ch, textContent: p.title }),
           p.ours != null ? el("span", { className: "sa-det", textContent: ` · nálunk ${fmt(p.ours)}. rész` }) : "",
-          d.all && p.uploaders ? el("span", { className: "sa-det", textContent: ` · ${p.uploaders.join(", ")}` }) : "",
+          d.pall && p.uploaders ? el("span", { className: "sa-det", textContent: ` · ${p.uploaders.join(", ")}` }) : "",
           p.att.length ? el("a", { className: "sa-det sa-fix", href: `/figyelem.html`, textContent: " · Figyelmet igényel →" }) : ""),
         ul, p.sources?.length ? srcs : ""));
     }
@@ -88,5 +89,6 @@
   });
   loadPref();
   all.addEventListener("change", load);
+  document.getElementById("saPAll")?.addEventListener("change", load);
   load();
 })();

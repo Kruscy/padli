@@ -4,7 +4,8 @@ import { SITE_NAMES } from "../lib/source-sites.js";
 
 /* Fordítói összesítő (2026-12-22): a bejelentkezett fordító művei közül azok, amelyeknél
    a forrásban (MangaUpdates) több rész van kint, mint nálunk — és hány.
-   GET /api/source-ahead   (admin: ?all=1 → minden fordító műve) */
+   GET /api/source-ahead   ?all=1 → az új részeknél mindenki műve (12-22: bárkinek)
+                           ?pall=1 → a problémás műveknél mindenki műve (csak adminnak; a többiek csak a sajátjukat) */
 const router = express.Router();
 const NUM = `NULLIF(replace(substring(c.folder from '[0-9]+(?:[.,][0-9]+)?'), ',', '.'), '')::numeric`;
 
@@ -14,7 +15,7 @@ router.get("/", async (req, res) => {
   try {
     if (!(await pool.query(`SELECT to_regclass('manga_source_watch') t`)).rows[0].t) return res.json({ items: [], problems: [], slugs: [], isAdmin: false });
     const { rows: [u] } = await pool.query(`SELECT tier FROM patreon_status WHERE user_id = $1`, [uid]);
-    const isAdmin = u?.tier === "Admin", all = isAdmin && req.query.all === "1";
+    const isAdmin = u?.tier === "Admin", all = req.query.all === "1", pall = isAdmin && req.query.pall === "1";
     const hasSites = !!(await pool.query(`SELECT to_regclass('manga_source_sites') t`)).rows[0].t;
     const sitesSql = hasSites ? `(SELECT json_agg(json_build_object('site', s.site, 'url', s.url, 'latest', s.latest::float8, 'checked_at', s.checked_at)) FROM manga_source_sites s WHERE s.manga_id = m.id AND s.latest IS NOT NULL)` : `NULL::json`;
     const { rows } = await pool.query(`
@@ -23,13 +24,13 @@ router.get("/", async (req, res) => {
           SELECT lower(trim(username)) n FROM users WHERE id = $1
           UNION SELECT lower(trim(display_name)) FROM users WHERE id = $1 AND COALESCE(display_name, '') <> ''
           UNION SELECT lower(trim(uploader_name)) FROM uploader_user_map WHERE user_id = $1) x)
-      SELECT m.id, m.slug, m.title, m.cover_url, m.uploaders, m.status,
+      SELECT m.id, EXISTS (SELECT 1 FROM unnest(m.uploaders) up WHERE lower(trim(up)) = ANY(me.names)) AS mine, m.slug, m.title, m.cover_url, m.uploaders, m.status,
              w.source_latest::float8 AS mu_latest, w.mu_id::text AS mu_id, w.checked_at, ${sitesSql} AS sites,
              (SELECT MAX(${NUM})::float8 FROM chapter c WHERE c.manga_id = m.id) AS ours,
              (SELECT MAX(c.scanned_at) FROM chapter c WHERE c.manga_id = m.id) AS last_upload
         FROM manga m LEFT JOIN manga_source_watch w ON w.manga_id = m.id, me
        WHERE m.uploaders <> '{}'
-         AND ($2 OR EXISTS (SELECT 1 FROM unnest(m.uploaders) up WHERE lower(trim(up)) = ANY(me.names)))`, [uid, all]);
+         AND ($2 OR EXISTS (SELECT 1 FROM unnest(m.uploaders) up WHERE lower(trim(up)) = ANY(me.names)))`, [uid, all || pall]);
     const all_ = rows.map(r => {
       const ours = r.ours || 0, sources = [];
       if (r.mu_latest) sources.push({ name: "MangaUpdates", latest: r.mu_latest, url: r.mu_id ? `https://www.mangaupdates.com/series/${BigInt(r.mu_id).toString(36)}` : null, checked_at: r.checked_at });
@@ -56,10 +57,11 @@ router.get("/", async (req, res) => {
       list.sort((a, b) => (b.pref - a.pref) || (b.latest - a.latest));
     }
     const byUpload = (a, b) => new Date(b.last_upload || 0) - new Date(a.last_upload || 0);
-    const items = all_.filter(r => r.diff >= 1).sort(byUpload).map(({ allSources, issues, ...x }) => x);
-    const problems = all_.filter(r => r.issues.length).sort(byUpload)
+    const items = all_.filter(r => r.diff >= 1 && (all || r.mine)).sort(byUpload).map(({ allSources, issues, ...x }) => x);
+    const pOk = r => pall || r.mine;
+    const problems = all_.filter(r => r.issues.length && pOk(r)).sort(byUpload)
       .map(r => ({ slug: r.slug, title: r.title, cover_url: r.cover_url, uploaders: r.uploaders, ours: r.ours, issues: r.issues, sources: r.allSources }));
-    res.json({ items, problems, slugs: all_.map(r => r.slug), isAdmin, all });
+    res.json({ items, problems, slugs: all_.filter(pOk).map(r => r.slug), isAdmin, all, pall });
   } catch (err) {
     console.error("[source-ahead]", err.message);
     res.status(500).json({ error: "Nem sikerült betölteni" });

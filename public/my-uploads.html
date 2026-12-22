@@ -61,6 +61,7 @@
   <div class="mu-tabs" role="tablist">
     <button class="mu-tab on" type="button" data-tab="muvek">🗂️ Feltöltött műveim</button>
     <button class="mu-tab" type="button" data-tab="uj-reszek">📢 Új részek a forrásban</button>
+    <button class="mu-tab" type="button" data-tab="problemak">⚠️ Problémás művek</button>
   </div>
   <section class="mu-pane" id="pane-muvek">
   <p class="subtitle">Rossz helyre került egy rész? Itt törölheted vagy áthelyezheted. Amit törölsz, 14 napig visszaállítható. &nbsp;<a href="/uploader.html" style="color:#a78bfa">📤 Feltöltő</a></p>
@@ -83,17 +84,20 @@
     <div class="sa-det" id="saPrefMsg"></div>
     <div id="saPrefAll" hidden><div class="sa-det" style="margin-top:8px;font-weight:600">Fordítók forrásai (csak admin látja):</div><div id="saPrefList"></div></div>
   </div>
-  <div class="sa-bar"><span class="sa-sum" id="saSum">Betöltés…</span><label class="sa-tools" id="saAllWrap" hidden><input type="checkbox" id="saAll"> minden fordító műve</label></div>
+  <div class="sa-bar"><span class="sa-sum" id="saSum">Betöltés…</span><label class="sa-tools" id="saAllWrap"><input type="checkbox" id="saAll"> mindenki műve</label></div>
   <div class="sa-list" id="saList"></div>
-  <h2 class="sa-h2">⚠️ Problémás művek <span class="sa-sum" id="saProbSum"></span></h2>
+
+  </section>
+  <section class="mu-pane" id="pane-problemak" hidden>
+
+  <div class="sa-bar"><span class="sa-sum" id="saProbSum"></span><label class="sa-tools" id="saPAllWrap" hidden><input type="checkbox" id="saPAll"> mindenki műve</label></div>
   <p class="sa-sub">Gyanús forrás-párosítás (nagyon eltérő források, túl sok vagy kevesebb rész, mint nálunk), és a „Figyelmet igényel” lista tételei a műveidnél (üres rész, kimaradt vagy dupla részszám, hiányos adatlap…).</p>
   <div id="saProblems"></div>
-
   </section>
 </main>
 
 <script type="module" src="/js/layout-loader.js?v=20261210"></script>
 <script src="/js/uploader-content.js?v=20261201c"></script>
-<script src="/js/my-uploads-tabs.js?v=20261222"></script>
+<script src="/js/my-uploads-tabs.js?v=20261222b"></script>
 </body>
 </html>
