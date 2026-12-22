@@ -14,6 +14,13 @@
   }
 
   grid.innerHTML = "";
+  /* 12-22: darabszám + üres állapot */
+  const cnt = document.getElementById("shelfCount");
+  if (cnt) cnt.textContent = mangas.length ? `${mangas.length} mű` : "";
+  if (!mangas.length) {
+    grid.innerHTML = '<div class="shelf-empty">Még üres a polcod. Egy mű adatlapján a ⭐ gombbal teheted fel.</div>';
+    return;
+  }
 
   /* ===== PROGRESS MAP ===== */
   // Az összes olvasási állás egy kérésben (korábban mangánként külön kérés)
@@ -76,6 +83,15 @@
 
     card.appendChild(cover);
     card.appendChild(title);
+    // 12-22: hol tartasz
+    const pr = progressMap[m.slug];
+    if (pr) {
+      const n = String(pr.chapter).match(/\d+(?:[.,]\d+)?/);
+      const line = document.createElement("div");
+      line.className = "shelf-prog";
+      line.textContent = n ? `📖 ${String(parseFloat(n[0].replace(",", "."))).replace(".", ",")}. résznél` : "📖 Elkezdve";
+      card.appendChild(line);
+    }
     grid.appendChild(card);
   });
 })();

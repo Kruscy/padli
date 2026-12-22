@@ -186,3 +186,10 @@
     padding: 3px 6px;
   }
 }
+
+/* Telefon (2026-12-22): a kinyitott („Összes”) rács 3 oszlopban */
+@media (max-width: 480px) {
+  .carousel-grid { grid-auto-columns: minmax(118px, 130px); gap: 10px; }
+  .carousel-grid .card { min-width: 0; }
+  .carousel-grid.expanded { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+}

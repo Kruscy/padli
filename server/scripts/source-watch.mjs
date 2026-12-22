@@ -11,14 +11,18 @@
      --limit N     legfeljebb N művet néz meg (teszteléshez)
      --slug S      csak ezt a művet
      --no-notify   a forrásállást menti, de értesítést nem küld
-     --from-cache  nem kérdez le semmit, a már tárolt forrásállásból értesít (2026-12-22) */
+     --from-cache  a MangaUpdates-et nem kérdezi le, a tárolt állásból értesít (2026-12-22)
+     --no-sites    a fordítói oldalakat (Asura Scans) nem nézi meg
+   12-22: a MangaUpdates mellett az Asura Scans nyilvános listáját is megnézi (sokszor előrébb jár). */
 import { pool } from "../db.js";
 import { findSeriesId, getSeriesLatest } from "../lib/mangaupdates.js";
+import { BULK_SITES, FLAME, MANGADEX, normTitle, ensureSitesTable, sleep as wait } from "../lib/source-sites.js";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
 const NO_NOTIFY = args.includes("--no-notify");
 const FROM_CACHE = args.includes("--from-cache");
+const NO_SITES = args.includes("--no-sites");
 const LIMIT = (() => { const i = args.indexOf("--limit"); return i >= 0 ? parseInt(args[i + 1], 10) || 0 : 0; })();
 const ONLY = (() => { const i = args.indexOf("--slug"); return i >= 0 ? args[i + 1] : null; })();
 
@@ -68,6 +72,57 @@ async function main() {
   const watch = new Map();
   if (hasTable) for (const r of (await pool.query(`SELECT * FROM manga_source_watch`)).rows) watch.set(r.manga_id, r);
 
+  // Fordítói oldalak (Asura, Hive, Vortex, Drake, Flame, MangaDex) — cím / alternatív cím szerint párosítva
+  const siteBest = new Map();   // manga_id → a legmagasabb ingyenes rész bármelyik oldalon
+  if (!NO_SITES) {
+    if (!DRY) await ensureSitesTable(pool);
+    const prev = new Map();
+    if (!DRY) for (const r of (await pool.query(`SELECT manga_id, site, ext_id, searched_at FROM manga_source_sites`)).rows) prev.set(`${r.manga_id}:${r.site}`, r);
+    const save = (m, site, v) => DRY ? null : pool.query(
+      `INSERT INTO manga_source_sites (manga_id, site, url, site_title, latest, checked_at, ext_id, searched_at) VALUES ($1, $2, $3, $4, $5, now(), $6, now())
+       ON CONFLICT (manga_id, site) DO UPDATE SET url = EXCLUDED.url, site_title = EXCLUDED.site_title, latest = EXCLUDED.latest, checked_at = now(),
+         ext_id = COALESCE(EXCLUDED.ext_id, manga_source_sites.ext_id), searched_at = now()`,
+      [m.id, site, v.url || null, v.title || null, v.latest ?? null, v.ext_id || null]);
+    const note = (m, l) => { if (l > 0) siteBest.set(m.id, Math.max(siteBest.get(m.id) || 0, l)); };
+    const hitOf = (list, m) => [m.title, ...(m.alt_titles || [])].map(t => list.get(normTitle(t))).find(Boolean);
+    for (const site of [...BULK_SITES, FLAME]) {
+      try {
+        const list = await site.list();
+        let n = 0;
+        for (const m of mangas) {
+          const hit = hitOf(list, m);
+          if (!hit) continue;
+          n++;
+          if (site === FLAME) { try { hit.latest = await site.latest(hit.id); } catch (e) { console.error(`[forrásfigyelés] Flame ${m.slug}:`, e.message); continue; } await wait(1500); }
+          note(m, hit.latest);
+          await save(m, site.key, { ...hit, ext_id: hit.id ? String(hit.id) : null });
+        }
+        console.log(`[forrásfigyelés] ${site.name}: ${list.size} sorozat, ${n} egyezés`);
+      } catch (err) { console.error(`[forrásfigyelés] ${site.name} kimarad:`, err.message); }
+    }
+    // MangaDex: műveként keres (csak az aktívan fordítottaknál; a nem találtat 14 naponta keresi újra)
+    let mdN = 0;
+    try {
+      for (const m of mangas) {
+        const active = m.last_upload && (Date.now() - new Date(m.last_upload)) < ACTIVE_DAYS * 86400_000;
+        if (!active) continue;
+        const p = prev.get(`${m.id}:mangadex`);
+        let id = p?.ext_id || null;
+        if (!id) {
+          if (p?.searched_at && Date.now() - new Date(p.searched_at) < RESEARCH_DAYS * 86400_000) continue;
+          id = await MANGADEX.find([m.title, ...(m.alt_titles || [])]);
+          await wait(400);
+          if (!id) { await save(m, "mangadex", {}); continue; }
+        }
+        const latest = await MANGADEX.latest(id);
+        await wait(300);
+        mdN++; note(m, latest);
+        await save(m, "mangadex", { url: MANGADEX.url(id), latest, ext_id: id });
+      }
+      console.log(`[forrásfigyelés] MangaDex: ${mdN} mű`);
+    } catch (err) { console.error("[forrásfigyelés] MangaDex kimarad:", err.message); }
+  }
+
   const perUser = new Map();   // user_id → [{ title, slug, src, ours }]
   let checked = 0, found = 0, ahead = 0;
   for (const m of LIMIT ? mangas.slice(0, LIMIT) : mangas) {
@@ -77,8 +132,8 @@ async function main() {
 
     let muId = w.mu_id || null;
     try {
-      if (FROM_CACHE) {
-        const src = Number(w.source_latest);
+      if (FROM_CACHE || (!muId && siteBest.has(m.id))) {
+        const src = Math.max(Number(w.source_latest) || 0, siteBest.get(m.id) || 0);
         if (!(src > 0)) continue;
         checked++; found++;
         if (src < Math.floor(ours) + 1) continue;
@@ -103,13 +158,13 @@ async function main() {
       const s = await getSeriesLatest(muId);
       await sleep(DELAY_MS);
       checked++;
-      if (!s?.latest) continue;
+      if (!s?.latest && !siteBest.has(m.id)) continue;
       found++;
-      const src = s.latest;
+      const src = Math.max(s?.latest || 0, siteBest.get(m.id) || 0);
       const isAhead = src >= Math.floor(ours) + 1;
       if (!DRY) await pool.query(
         `UPDATE manga_source_watch SET source_title = $2, source_latest = $3, our_latest = $4, checked_at = now() WHERE manga_id = $1`,
-        [m.id, s.title, src, ours]);
+        [m.id, s?.title || null, s?.latest || null, ours]);   // a source_latest csak a MangaUpdates-állás (az oldalaké a manga_source_sites-ban)
       if (DRY) console.log(`  ${isAhead ? "⚠️" : "✓"} ${m.title}: forrás ${fmt(src)}, nálunk ${fmt(ours)}${active ? "" : " (nem aktív)"}`);
       if (!isAhead) continue;
       ahead++;
@@ -125,7 +180,7 @@ async function main() {
 
   // Értesítések: felhasználónként egy (több műnél összesítve)
   let sent = 0;
-  const notifiedManga = new Set();
+  const notifiedManga = new Map();
   for (const [uid, items] of perUser) {
     const msg = items.length === 1
       ? `📢 ${items[0].title}: a forrásban már ${az(items[0].src)} ${fmt(items[0].src)}. rész is kint van, nálunk ${az(items[0].ours)} ${fmt(items[0].ours)}. a legutolsó.`
@@ -137,13 +192,13 @@ async function main() {
       await pool.query(`INSERT INTO notifications (user_id, type, message, link) VALUES ($1, 'source_ahead', $2, $3)`, [uid, msg.slice(0, 900), link]);
       sent++;
     }
-    items.forEach(i => notifiedManga.add(i.id));
+    items.forEach(i => notifiedManga.set(i.id, Math.max(notifiedManga.get(i.id) || 0, i.src)));
   }
   if (!DRY && !NO_NOTIFY)
-    for (const id of notifiedManga) {
-      const w = await pool.query(`SELECT source_latest FROM manga_source_watch WHERE manga_id = $1`, [id]);   // (a --from-cache is a tárolt állást jelöli)
-      await pool.query(`UPDATE manga_source_watch SET notified_number = $2, notified_at = now() WHERE manga_id = $1`, [id, w.rows[0]?.source_latest]);
-    }
+    for (const [id, src] of notifiedManga)   // 12-22: a ténylegesen jelzett (MangaUpdates vagy oldal) részszám
+      await pool.query(
+        `INSERT INTO manga_source_watch (manga_id, notified_number, notified_at) VALUES ($1, $2, now())
+         ON CONFLICT (manga_id) DO UPDATE SET notified_number = $2, notified_at = now()`, [id, src]);
   console.log(`[forrásfigyelés] ${new Date().toISOString()} megnézve: ${checked}, forrásállás: ${found}, előrébb jár: ${ahead}, értesítés: ${sent}${DRY ? " (próbafutás)" : ""}`);
 }
 

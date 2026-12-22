@@ -462,3 +462,9 @@ body {
   .hero-card-body  { padding: 16px; }
   .hero-card-body h2 { font-size: 14px; }
 }
+
+/* ===== Telefon (2026-12-22): a rácsos listák 3 oszlopban (eddig a 180 px-es minimum miatt 1 oszlop volt) ===== */
+@media (max-width: 600px) {
+  #grid, #newGrid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; padding: 12px; }
+  #grid .title, #newGrid .title { font-size: 12px; padding: 6px; }
+}
