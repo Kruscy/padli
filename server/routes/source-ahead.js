@@ -42,13 +42,10 @@ router.get("/", async (req, res) => {
       /* 12-22: gyanús esetek (valószínű rossz párosítás vagy hiányos feltöltés) a „Problémás művek” részhez */
       const issues = [], fmt = n => String(n).replace(".", ",");
       const active = r.last_upload && Date.now() - new Date(r.last_upload) < 60 * 86400_000;
-      if (sources.length >= 2) {
-        const lo = sources[sources.length - 1];
-        if (src - lo.latest > Math.max(20, src * 0.3)) issues.push(`A források nagyon eltérnek: ${sources[0].name} ${fmt(src)}, ${lo.name} ${fmt(lo.latest)} — lehet, hogy az egyiknél rossz műhöz párosítottuk.`);
-      }
-      if (src && Math.floor(src) - Math.floor(ours) > 50) issues.push(`Gyanúsan sok új rész (+${Math.floor(src) - Math.floor(ours)}) — ellenőrizd, jó műhöz párosítottuk-e.`);
+      /* 12-22 (user): csak az a gyanús, ha nálunk TÖBB rész van, mint a forrásban („átléptük”) — a sok új rész
+         vagy az eltérő források önmagukban nem (pl. TENSEI SHITARA DAI NANA OUJI: kint csak 20 rész van, a MangaUpdates 156-ot ír) */
       // (csak ha fordítói oldal is látja: a MangaUpdates „legutolsó” értéke gyakran elavult, az önmagában nem gyanús)
-      if (src && ours > src + 5 && sources.some(x => x.name !== "MangaUpdates")) issues.push(`Nálunk több rész van (${fmt(ours)}), mint a forrásban (${fmt(src)}) — rossz párosítás, vagy más számozás.`);
+      if (src && Math.floor(ours) > Math.floor(src) && sources.some(x => x.name !== "MangaUpdates")) issues.push(`Nálunk több rész van (${fmt(ours)}), mint a forrásban (${fmt(src)}) — rossz párosítás, vagy más számozás.`);
       if (!sources.length && active && r.checked_at) issues.push("Egyik figyelt oldalon sem találtuk (más címen fut a forrásban?).");
       return { ...rest, ours, src, diff: Math.floor(src) - Math.floor(ours), sources: ahead, allSources: sources, issues };
     });

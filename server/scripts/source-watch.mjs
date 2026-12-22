@@ -186,7 +186,7 @@ async function main() {
       ? `📢 ${items[0].title}: a forrásban már ${az(items[0].src)} ${fmt(items[0].src)}. rész is kint van, nálunk ${az(items[0].ours)} ${fmt(items[0].ours)}. a legutolsó.`
       : `📢 ${items.length} fordításodnál új rész jelent meg a forrásban (összesen ${items.reduce((a, i) => a + Math.floor(i.src) - Math.floor(i.ours), 0)}): ` +
         items.slice(0, 3).map(i => `${i.title} +${Math.floor(i.src) - Math.floor(i.ours)}`).join(", ") + (items.length > 3 ? " …" : "") + " — kattints az összesítőért!";
-    const link = "/uj-reszek-forras.html";   // 12-22: összesítő oldal a fordító műveiről
+    const link = "/my-uploads.html#uj-reszek";   // 12-22: összesítő (a Feltöltéseim oldal „Új részek” füle)
     if (DRY || NO_NOTIFY) console.log(`  → értesítés #${uid}: ${msg}`);
     else {
       await pool.query(`INSERT INTO notifications (user_id, type, message, link) VALUES ($1, 'source_ahead', $2, $3)`, [uid, msg.slice(0, 900), link]);
