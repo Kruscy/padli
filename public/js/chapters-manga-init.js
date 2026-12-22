@@ -146,7 +146,15 @@ function renderAltTitles(title, altTitles) {
         const card = document.createElement("a");
         card.className = "rec-card";
         card.href = r.local_slug ? `/chapters.html?slug=${encodeURIComponent(r.local_slug)}` : "#";
-        if (!r.local_slug) { card.classList.add("rec-card-no-link"); card.title = "Nincs meg nálunk"; }
+        if (!r.local_slug) {
+          card.classList.add("rec-card-no-link"); card.title = "Nincs meg nálunk";
+          // Adatlap magyar leírással + kívánságlista (2026-12-22, rec-info.js)
+          if (r.anilist_id) {
+            card.classList.add("rec-card-info"); card.dataset.anilist = r.anilist_id; card.title = "Nincs meg nálunk — kattints az adatlapért";
+            const badge = document.createElement("span"); badge.className = "rec-badge"; badge.textContent = "Nincs nálunk";
+            card.append(badge);
+          }
+        }
         const img = document.createElement("img");
         img.src = r.cover_url || "/assets/no-cover.png";
         img.loading = "lazy";

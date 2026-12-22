@@ -46,6 +46,7 @@ import geminiProxyRoutes from "./routes/gemini-proxy.js";
 import pointsRoutes from "./routes/points.js";
 import padlicromeRoutes from "./routes/padlicrome.js";
 import attentionRoutes from "./routes/attention.js";
+import recInfoRoutes from "./routes/rec-info.js";
 import crypto from "crypto";
 import { filterExcluded, getExcludePrefs, saveExcludePrefs } from "./lib/tag-exclude.js";
 import studioRoutes from "./routes/studio.js";
@@ -673,6 +674,7 @@ router.use("/ocr", requireLogin, aiLimiter("ocr", 200), ocrRoutes);
 router.use("/gemini-proxy", geminiProxyRoutes);
 router.use("/points", pointsRoutes);
 router.use("/attention", attentionRoutes);
+router.use("/rec-info", recInfoRoutes);   // hasonló művek adatlapja (2026-12-22)
 /* Bejelentkezések (2026-12-22): a saját munkamenetek listája, egyenkénti / tömeges kiléptetés.
    A munkamenet-azonosítót (sid) nem adjuk ki: helyette annak rövid kivonata az azonosító. */
 const sidKey = sid => crypto.createHash("sha256").update(String(sid)).digest("hex").slice(0, 16);
