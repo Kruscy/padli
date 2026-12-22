@@ -19,8 +19,12 @@ router.get("/completion", requireLogin, async (req, res) => {
             SELECT c.folder
             FROM chapter c
             WHERE c.manga_id = m.id
+            /* 2026-12-22: a névben szereplő ELSŐ szám (mint a mangalapon, routes/manga.js) — a régi minden számjegyet
+               összefűzött („Chapter 29.2” → 292 > „Chapter 49”), így 821 műből 91-nél rossz részt tartott utolsónak */
             ORDER BY
-              CAST(COALESCE(NULLIF(regexp_replace(c.folder, '[^0-9]', '', 'g'), ''), '0') AS INT) DESC
+              CAST(SPLIT_PART(SUBSTRING(c.folder FROM '[0-9]+(?:[.][0-9]+)?'), '.', 1) AS NUMERIC) DESC NULLS LAST,
+              CAST(COALESCE(NULLIF(SPLIT_PART(SUBSTRING(c.folder FROM '[0-9]+(?:[.][0-9]+)?'), '.', 2), ''), '0') AS NUMERIC) DESC,
+              c.folder DESC
             LIMIT 1
           ) AS last_folder
         FROM manga m
@@ -33,7 +37,7 @@ router.get("/completion", requireLogin, async (req, res) => {
 
         COUNT(
           DISTINCT CASE
-            WHEN rp.chapter = lc.last_folder THEN rp.user_id
+            WHEN rp.chapter = lc.last_folder OR rp.highest_chapter = lc.last_folder THEN rp.user_id   /* 12-22: a legmesszebb olvasott rész is (ha utána visszalapozott) */
           END
         ) AS completed
 
@@ -41,7 +45,7 @@ router.get("/completion", requireLogin, async (req, res) => {
       LEFT JOIN reading_progress rp
         ON rp.manga_id = lc.manga_id
 
-      GROUP BY lc.title
+      GROUP BY lc.manga_id, lc.title   /* 12-22: azonos című művek (más könyvtárban) ne olvadjanak össze */
       ORDER BY started DESC;
     `);
 
