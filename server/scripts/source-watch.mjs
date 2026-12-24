@@ -16,7 +16,7 @@
    12-22: a MangaUpdates mellett az Asura Scans nyilvános listáját is megnézi (sokszor előrébb jár). */
 import { pool } from "../db.js";
 import { findSeriesId, getSeriesLatest } from "../lib/mangaupdates.js";
-import { BULK_SITES, FLAME, MANGADEX, normTitle, ensureSitesTable, sleep as wait } from "../lib/source-sites.js";
+import { BULK_SITES, PAGE_SITES, SEARCH_SITES, PREF_ONLY, prefKeys, Blocked, normTitle, ensureSitesTable, sleep as wait } from "../lib/source-sites.js";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
@@ -72,7 +72,7 @@ async function main() {
   const watch = new Map();
   if (hasTable) for (const r of (await pool.query(`SELECT * FROM manga_source_watch`)).rows) watch.set(r.manga_id, r);
 
-  // Fordítói oldalak (Asura, Hive, Vortex, Drake, Flame, MangaDex) — cím / alternatív cím szerint párosítva
+  // Fordítói oldalak (Asura, Hive, Vortex, Drake, Elf Toon, Flame, Thunderscans; keresve: MangaDex, Manhua Top, Manhuaplus, Mgeko) — cím / alternatív cím szerint párosítva
   const siteBest = new Map();   // manga_id → a legmagasabb ingyenes rész bármelyik oldalon
   if (!NO_SITES) {
     if (!DRY) await ensureSitesTable(pool);
@@ -85,7 +85,7 @@ async function main() {
       [m.id, site, v.url || null, v.title || null, v.latest ?? null, v.ext_id || null]);
     const note = (m, l) => { if (l > 0) siteBest.set(m.id, Math.max(siteBest.get(m.id) || 0, l)); };
     const hitOf = (list, m) => [m.title, ...(m.alt_titles || [])].map(t => list.get(normTitle(t))).find(Boolean);
-    for (const site of [...BULK_SITES, FLAME]) {
+    for (const site of [...BULK_SITES, ...PAGE_SITES]) {
       try {
         const list = await site.list();
         let n = 0;
@@ -93,34 +93,45 @@ async function main() {
           const hit = hitOf(list, m);
           if (!hit) continue;
           n++;
-          if (site === FLAME) { try { hit.latest = await site.latest(hit.id); } catch (e) { console.error(`[forrásfigyelés] Flame ${m.slug}:`, e.message); continue; } await wait(1500); }
+          if (site.latest) { try { hit.latest = await site.latest(hit.id); } catch (e) { console.error(`[forrásfigyelés] ${site.name} ${m.slug}:`, e.message); if (e instanceof Blocked) break; continue; } await wait(1500); }   /* 12-24: Flame, Thunderscans — sorozatlapból */
           note(m, hit.latest);
           await save(m, site.key, { ...hit, ext_id: hit.id ? String(hit.id) : null });
         }
         console.log(`[forrásfigyelés] ${site.name}: ${list.size} sorozat, ${n} egyezés`);
       } catch (err) { console.error(`[forrásfigyelés] ${site.name} kimarad:`, err.message); }
     }
-    // MangaDex: műveként keres (csak az aktívan fordítottaknál; a nem találtat 14 naponta keresi újra)
-    let mdN = 0;
-    try {
-      for (const m of mangas) {
-        const active = m.last_upload && (Date.now() - new Date(m.last_upload)) < ACTIVE_DAYS * 86400_000;
-        if (!active) continue;
-        const p = prev.get(`${m.id}:mangadex`);
-        let id = p?.ext_id || null;
-        if (!id) {
-          if (p?.searched_at && Date.now() - new Date(p.searched_at) < RESEARCH_DAYS * 86400_000) continue;
-          id = await MANGADEX.find([m.title, ...(m.alt_titles || [])]);
-          await wait(400);
-          if (!id) { await save(m, "mangadex", {}); continue; }
+    // Kereséssel figyelt oldalak (MangaDex; 12-24: Manhua Top, Manhuaplus, Mgeko): műveként keres
+    // (csak az aktívan fordítottaknál; a nem találtat 14 naponta keresi újra). A PREF_ONLY oldalakat csak azoknál a műveknél,
+    // amelyek fordítója a „Honnan töltesz” mezőbe beírta az oldalt.
+    const prefNames = new Map();   // oldal → a fordítók nevei (kisbetűvel: felhasználónév, megjelenő név, feltöltői név)
+    for (const r of (await pool.query(`SELECT p.sites, array_remove(ARRAY[lower(trim(u.username)), lower(trim(NULLIF(u.display_name, '')))] || COALESCE((SELECT array_agg(lower(trim(uploader_name))) FROM uploader_user_map WHERE user_id = u.id), '{}'), NULL) AS names
+                                        FROM translator_source_prefs p JOIN users u ON u.id = p.user_id WHERE p.sites <> ''`).catch(() => ({ rows: [] }))).rows)
+      for (const k of prefKeys(r.sites)) { if (!prefNames.has(k)) prefNames.set(k, new Set()); r.names.forEach(n => prefNames.get(k).add(n)); }
+    const wants = (S, m) => !PREF_ONLY.has(S.key) || (m.uploaders || []).some(u => prefNames.get(S.key)?.has(String(u).trim().toLowerCase()));
+    for (const S of SEARCH_SITES) {
+      let sN = 0, sFail = 0;
+      try {
+        for (const m of mangas) {
+          const active = m.last_upload && (Date.now() - new Date(m.last_upload)) < ACTIVE_DAYS * 86400_000;
+          if (!active || !wants(S, m)) continue;
+          const p = prev.get(`${m.id}:${S.key}`);
+          let id = p?.ext_id || null;
+          try {
+            if (!id) {
+              if (p?.searched_at && Date.now() - new Date(p.searched_at) < RESEARCH_DAYS * 86400_000) continue;
+              id = await S.find([m.title, ...(m.alt_titles || [])]);
+              await wait(S === SEARCH_SITES[0] ? 400 : 900);
+              if (!id) { await save(m, S.key, {}); continue; }
+            }
+            const latest = await S.latest(id);
+            await wait(S === SEARCH_SITES[0] ? 300 : 900);
+            sN++; note(m, latest);
+            await save(m, S.key, { url: S.url(id), latest, ext_id: id });
+          } catch (e) { if (e instanceof Blocked) throw e; if (++sFail <= 3) console.error(`[forrásfigyelés] ${S.name} ${m.slug}:`, e.message); }
         }
-        const latest = await MANGADEX.latest(id);
-        await wait(300);
-        mdN++; note(m, latest);
-        await save(m, "mangadex", { url: MANGADEX.url(id), latest, ext_id: id });
-      }
-      console.log(`[forrásfigyelés] MangaDex: ${mdN} mű`);
-    } catch (err) { console.error("[forrásfigyelés] MangaDex kimarad:", err.message); }
+        console.log(`[forrásfigyelés] ${S.name}: ${sN} mű${sFail ? `, ${sFail} hiba` : ""}`);
+      } catch (err) { console.error(`[forrásfigyelés] ${S.name} kimarad:`, err.message); }
+    }
   }
 
   const perUser = new Map();   // user_id → [{ title, slug, src, ours }]

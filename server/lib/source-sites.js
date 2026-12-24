@@ -58,9 +58,9 @@ const vtheme = (key, name, base) => ({
   },
 });
 
-/* Drake Scans: a /series lap beágyazott adataiból (initialSeries) */
-const DRAKE = {
-  key: "drake", name: "Drake Scans", base: "https://drakecomic.net",
+/* Drake Scans, Elf Toon (12-24): közös motor — a /series lap beágyazott adataiból (initialSeries) */
+const dtheme = (key, name, base) => ({
+  key, name, base,
   async list() {
     const out = new Map();
     for (let p = 1; p <= 30; p++) {
@@ -82,9 +82,10 @@ const DRAKE = {
     }
     return out;
   },
-};
+});
 
-export const BULK_SITES = [ASURA, vtheme("hive", "Hive Toons", "https://hivetoons.org"), vtheme("vortex", "Vortex Scans", "https://vortexscans.org"), DRAKE];
+export const BULK_SITES = [ASURA, vtheme("hive", "Hive Toons", "https://hivetoons.org"), vtheme("vortex", "Vortex Scans", "https://vortexscans.org"),
+  dtheme("drake", "Drake Scans", "https://drakecomic.net"), dtheme("elf", "Elf Toon", "https://elftoon.net")];
 
 /* ── Flame Comics: a lista nem tartalmaz részszámot → csak a nálunk is meglévő műveknél kér sorozatlapot ── */
 const nextData = html => { const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/); return m ? JSON.parse(m[1]) : null; };
@@ -126,7 +127,109 @@ export const MANGADEX = {
   },
 };
 
-export const SITE_NAMES = Object.fromEntries([...BULK_SITES, FLAME, MANGADEX].map(s => [s.key, s.name]));
+/* ── 12-24 (Stukker „Honnan töltesz” listája alapján): további oldalak ──
+   (a MangaFire nem: az oldala csak böngészőben, Cloudflare-ellenőrzés után töltődik be — azt nem kerüljük meg) */
+const ent = s => String(s || "").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+  .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
+const stripTag = s => String(s || "").replace(/\s*\((?:reupload(?:ed)?|official|remake|webtoon|manhwa|manhua)\)\s*$/i, "");
+
+/* Thunderscans (WordPress MangaReader-téma): a lista a zárolt (érmés) részt is mutatja → mint a Flame-nél, sorozatlapból (zárolt nélkül) */
+export const THUNDER = {
+  key: "thunder", name: "Thunderscans", base: "https://en-thunderscans.com",
+  async list() {
+    const out = new Map();
+    for (let p = 1; p <= 80; p++) {
+      const html = await req(`${this.base}/comics/?page=${p}&order=update`);
+      const items = [...html.matchAll(/<div class="bsx">\s*<a href="([^"]+)" title="([^"]*)"/g)];
+      if (!items.length) break;
+      for (const [, url, t] of items) if (!/\/novel/i.test(url)) add(out, ent(t), { id: url, title: ent(t), url });
+      if (!/next page-numbers/.test(html)) break;
+      await sleep(1500);
+    }
+    return out;
+  },
+  async latest(url) {
+    const html = await req(url);
+    let max = null;
+    for (const m of html.matchAll(/<li data-num="([^"]*)"([\s\S]*?)<\/li>/g)) {
+      if (/lock|coin/i.test(m[2])) continue;   // érmés / zárolt rész
+      const n = parseFloat(m[1]); if (n > 0 && (max === null || n > max)) max = n;
+    }
+    return max;
+  },
+};
+
+/* Kereséssel (műveként) figyelt oldalak — mint a MangaDex: find(címek) → azonosító, latest(azonosító) */
+const exactHit = (titles, cands) => { const want = new Set(titles.map(normTitle).filter(Boolean)); return cands.find(c => want.has(normTitle(c.title)) || want.has(normTitle(stripTag(c.title)))) || null; };
+export const MANHUATOP = {
+  key: "manhuatop", name: "Manhua Top", base: "https://manhuatop.org",
+  async find(titles) {
+    for (const t of titles.slice(0, 2)) {
+      const j = await req(`${this.base}/api/search/suggest?q=${encodeURIComponent(t)}`, { json: true });
+      const hit = exactHit(titles, (j.items || []).map(x => ({ title: x.title, id: x.path })));
+      if (hit) return hit.id;
+      await sleep(700);
+    }
+    return null;
+  },
+  url(id) { return this.base + id; },
+  async latest(id) {
+    const html = (await req(this.base + id)).replace(/\\"/g, '"');
+    const m = html.match(/"latest":\{[^}]*?"title":"Chapter ([0-9.]+)"/);
+    return m ? parseFloat(m[1]) : null;
+  },
+};
+export const MANHUAPLUS = {
+  key: "manhuaplus", name: "Manhuaplus", base: "https://manhuaplus.org",
+  async find(titles) {
+    for (const t of titles.slice(0, 2)) {
+      const html = await req(`${this.base}/search?keyword=${encodeURIComponent(t)}`);
+      const cands = [...html.matchAll(/title="([^"]+)"[^>]*href="https:\/\/manhuaplus\.org\/manga\/([^"\/]+)"/g)].map(([, tt, slug]) => ({ title: ent(tt), id: slug }));
+      const hit = exactHit(titles, cands);
+      if (hit) return hit.id;
+      await sleep(700);
+    }
+    return null;
+  },
+  url(id) { return `${this.base}/manga/${id}`; },
+  async latest(id) {
+    const html = await req(this.url(id)), re = new RegExp(`/manga/${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/chapter-([0-9]+(?:[.-][0-9]+)?)"`, "gi");
+    let max = null;
+    for (const m of html.matchAll(re)) { const n = parseFloat(m[1].replace("-", ".")); if (n > 0 && (max === null || n > max)) max = n; }
+    return max;
+  },
+};
+export const MGEKO = {
+  key: "mgeko", name: "Mgeko", base: "https://www.mgeko.cc",
+  async find(titles) {
+    for (const t of titles.slice(0, 2)) {
+      const html = await req(`${this.base}/search/?search=${encodeURIComponent(t)}`);
+      const cands = [...html.matchAll(/href="\/manga\/([^"\/]+)\/"[^>]*title="([^"]+)"/g)].map(([, slug, tt]) => ({ title: ent(tt), id: slug }));
+      const hit = exactHit(titles, cands);
+      if (hit) return hit.id;
+      await sleep(700);
+    }
+    return null;
+  },
+  url(id) { return `${this.base}/manga/${id}/`; },
+  async latest(id) {
+    const html = await req(this.url(id));
+    let max = null;
+    for (const m of html.matchAll(/href="\/reader\/en\/[^"]*?-chapter-([0-9]+(?:-[0-9]+)?)(?:-[a-z]+)*\/"/g)) { const n = parseFloat(m[1].replace("-", ".")); if (n > 0 && (max === null || n > max)) max = n; }
+    return max;
+  },
+};
+/* a fordítók „Honnan töltesz” szövegéből felismert oldalak */
+const KNOWN = { asura: /asura/i, flame: /flame/i, hive: /hive/i, vortex: /vortex/i, drake: /drake/i, mangadex: /mangadex/i, mangaupdates: /mangaupdates|baka-?updates/i,
+  thunder: /thunder ?scans/i, elf: /elf ?toon/i, manhuatop: /manhua ?top/i, manhuaplus: /manhua ?plus/i, mgeko: /mgeko/i };   /* 12-24: Stukker oldalai (a MangaFire nem figyelhető) */
+export const prefKeys = txt => Object.entries(KNOWN).filter(([, re]) => re.test(txt || "")).map(([k]) => k);
+/* a kereséses oldalak közül ezeket csak annak a fordítónak a műveinél nézzük, aki beírta (kímélet: műveként 2–3 kérés) */
+export const PREF_ONLY = new Set(["manhuatop", "manhuaplus", "mgeko"]);
+/* a sorozatlapos (lista + latest) és a kereséses oldalak */
+export const PAGE_SITES = [FLAME, THUNDER];
+export const SEARCH_SITES = [MANGADEX, MANHUATOP, MANHUAPLUS, MGEKO];
+
+export const SITE_NAMES = Object.fromEntries([...BULK_SITES, ...PAGE_SITES, ...SEARCH_SITES].map(s => [s.key, s.name]));
 
 export async function ensureSitesTable(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS manga_source_sites (

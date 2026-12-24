@@ -1,6 +1,6 @@
 import express from "express";
 import { pool } from "../db.js";
-import { SITE_NAMES } from "../lib/source-sites.js";
+import { SITE_NAMES, prefKeys } from "../lib/source-sites.js";
 
 /* Fordítói összesítő (2026-12-22): a bejelentkezett fordító művei közül azok, amelyeknél
    a forrásban (MangaUpdates) több rész van kint, mint nálunk — és hány.
@@ -71,8 +71,7 @@ router.get("/", async (req, res) => {
 /* 12-22 (user: „be lehessen írni, ki honnan szokott tölteni … és arra beállítani a figyelőt”):
    a fordító saját forrásoldalai (szabad szöveg: oldalnevek / linkek). Az ismert oldalakat felismerjük
    (azok ⭐-gal elöl jelennek meg), az ismeretleneket összegyűjtjük, hogy figyelőt írhassunk rájuk. */
-const KNOWN = { asura: /asura/i, flame: /flame/i, hive: /hive/i, vortex: /vortex/i, drake: /drake/i, mangadex: /mangadex/i, mangaupdates: /mangaupdates|baka-?updates/i };
-export const prefKeys = txt => Object.entries(KNOWN).filter(([, re]) => re.test(txt || "")).map(([k]) => k);
+export { prefKeys };   /* 12-24: a felismert oldalak listája a source-sites.js-be került (a figyelő is használja) */
 let prefReady = null;
 const ensurePref = () => (prefReady ??= pool.query(`CREATE TABLE IF NOT EXISTS translator_source_prefs (
   user_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, sites text NOT NULL DEFAULT '', updated_at timestamptz NOT NULL DEFAULT now())`).catch(e => { prefReady = null; throw e; }));
