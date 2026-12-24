@@ -51,6 +51,7 @@ import sourceAheadRoutes from "./routes/source-ahead.js";
 import crypto from "crypto";
 import { filterExcluded, getExcludePrefs, saveExcludePrefs } from "./lib/tag-exclude.js";
 import studioRoutes from "./routes/studio.js";
+import programsRoutes from "./routes/programs.js";   // Feltöltéseim → Programjaink (2026-12-24)
 import { sessionFromAppToken } from "./lib/flex-auth.js";
 import appApiRoutes from "./routes/app-api.js";
 import gdprRoutes from "./routes/gdpr.js";
@@ -735,6 +736,7 @@ router.use("/padlicrome", padlicromeRoutes);
 router.use("/pc/v1", padlicromeRoutes);
 // Padlizsan Studio letöltés (tesztfázis: csak STUDIO_TESTERS)
 router.use("/studio", studioRoutes);
+router.use("/programs", programsRoutes);
 router.use("/app", appApiRoutes);   // Android-app (2026-11-15)
 router.use("/gdpr", gdprRoutes);
 router.use("/patreon-invoice", patreonInvoiceRoutes);

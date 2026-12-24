@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/css/header.css?v=20260928">
 <link rel="stylesheet" href="/css/notification-badge.css?v=20260619">
 <link rel="stylesheet" href="/css/uploader.css?v=20261107">
+<link rel="stylesheet" href="/css/programjaink.css?v=20261224">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   /* 12-22: fülek — Feltöltött műveim | Új részek a forrásban */
@@ -62,6 +63,7 @@
     <button class="mu-tab on" type="button" data-tab="muvek">🗂️ Feltöltött műveim</button>
     <button class="mu-tab" type="button" data-tab="uj-reszek">📢 Új részek a forrásban</button>
     <button class="mu-tab" type="button" data-tab="problemak">⚠️ Problémás művek</button>
+    <button class="mu-tab" type="button" data-tab="programok">🧰 Programjaink</button>
   </div>
   <section class="mu-pane" id="pane-muvek">
   <p class="subtitle">Rossz helyre került egy rész? Itt törölheted vagy áthelyezheted. Amit törölsz, 14 napig visszaállítható. &nbsp;<a href="/uploader.html" style="color:#a78bfa">📤 Feltöltő</a></p>
@@ -94,10 +96,13 @@
   <p class="sa-sub">Gyanús forrás-párosítás (nagyon eltérő források, túl sok vagy kevesebb rész, mint nálunk), és a „Figyelmet igényel” lista tételei a műveidnél (üres rész, kimaradt vagy dupla részszám, hiányos adatlap…).</p>
   <div id="saProblems"></div>
   </section>
+  <section class="mu-pane" id="pane-programok" hidden>
+  <div id="progRoot"><p class="subtitle">Betöltés…</p></div>
+  </section>
 </main>
 
 <script type="module" src="/js/layout-loader.js?v=20261210"></script>
 <script src="/js/uploader-content.js?v=20261201c"></script>
-<script src="/js/my-uploads-tabs.js?v=20261222b"></script>
+<script src="/js/my-uploads-tabs.js?v=20261224"></script>
 </body>
 </html>
