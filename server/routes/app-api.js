@@ -15,6 +15,7 @@ import path from "path";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
 import { getPresignedUrl, listFiles, localPathToR2Key } from "../r2.js";
+import { chapterRateOk, CHAPTER_RATE_MSG } from "../lib/chapter-rate.js";
 import { getChapterFlags, denyReason } from "../lib/chapter-access.js";
 import { ADULT_GENRE_EXISTS_SQL, isAdultVerified } from "../lib/age.js";
 import { getNewMangaCache } from "../cache/new-manga.js";
@@ -336,6 +337,8 @@ router.get("/read/:slug/:chapter", appAuth, async (req, res) => {
   const deny = await denyReason({ id: req.appUser.id, role: req.appUser.role }, flags);
   if (deny === "locked") return res.status(403).json({ error: "Ez a fejezet még csak támogatóknak érhető el.", reason: deny });
   if (deny) return res.status(403).json({ error: "Ehhez a fejezethez nincs hozzáférésed.", reason: deny });
+  if (!chapterRateOk({ id: req.appUser.id, role: req.appUser.role, username: req.appUser.username }, slug, chapter, { req, via: "app" }))
+    return res.status(429).json({ error: CHAPTER_RATE_MSG, reason: "rate_limited" });   // tömeges letöltés elleni korlát (2026-12-24)
   const pages = await chapterPages(slug, chapter);
   if (!pages) return res.status(404).json({ error: "A fejezet képei nem találhatók." });
   // olvasási előrehaladás a weboldallal közösen (Most olvasott; highest_chapter csak felfelé)

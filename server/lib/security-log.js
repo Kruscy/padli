@@ -84,6 +84,8 @@ const RULES = [
   { type: "rate_limited",   key: r => `ip:${r.ip}`,               limit: 5,   windowMs: 10 * 60e3, msg: r => `Ismételten korlátba futó IP: **${r.ip}** (${r.path})` },
   // App-hozzáférés (Android/Studio) sok hálózatról / országból → megosztott fiók gyanúja (2026-11-15)
   { type: "app_token_spread", key: r => `t:${r.details?.token}`, limit: 1, windowMs: 24 * 3600e3, msg: r => `App-hozzáférés gyanúsan sok helyről: **${r.username}** (${r.details?.device || "?"}) — ${r.details?.nets} hálózat, ${r.details?.countries} ország 24 órán belül (megosztott fiók?)` },
+  // tömeges fejezet-letöltés gyanúja: 15 perc alatt 60+ különböző fejezet (lib/chapter-rate.js, 2026-12-24)
+  { type: "chapter_rate_limited", key: r => `u:${r.user_id}`, limit: 1, windowMs: 30 * 60e3, msg: r => `Tömeges fejezet-letöltés gyanúja: **${r.username ?? r.user_id}** — ${r.details?.count} különböző fejezet 15 perc alatt (${r.details?.via === "app" ? "app" : "weboldal"}), IP: ${r.ip ?? "?"}; a további fejezeteket a korlát átmenetileg megtagadja` },
   { type: "discord_raid",   key: r => `u:${r.details?.discordUser}`, limit: 1, windowMs: 30 * 60e3, msg: r => `Discord: gyanús tömeges tag-elés, kirúgva: ${r.details?.discordUser}` },
 ];
 

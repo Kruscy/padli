@@ -228,6 +228,12 @@ async function loadPages() {
     return false;
   }
 
+  if (res.status === 429) {   // tömeges letöltés elleni korlát (2026-12-24)
+    const errData = await res.clone().json().catch(() => ({}));
+    showErrorPage(errData.message || "Túl sok fejezetet nyitottál meg rövid idő alatt. Várj néhány percet, utána folytathatod.");
+    return false;
+  }
+
   if (res.status === 403) {
     const errData = await res.clone().json().catch(() => ({}));
     if (errData.error === "age_restricted") {

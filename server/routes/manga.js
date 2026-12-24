@@ -4,6 +4,7 @@ import path from "path";
 import { pool } from "../db.js";
 import { requireLogin } from "../middleware/auth.js";
 import { requireUserNoKey } from "../lib/flex-auth.js";
+import { chapterRateOk, CHAPTER_RATE_MSG } from "../lib/chapter-rate.js";
 import { getPresignedUrl, mangaImageToR2Key, objectExists, listFiles, localPathToR2Key, pipeFetchBody, r2Fetch } from "../r2.js";
 import { isAdultVerified, resolveAdultMode, ADULT_GENRE_EXISTS_SQL } from "../lib/age.js";
 import { denyReason, flagsFromRows, getChapterFlags } from "../lib/chapter-access.js";
@@ -273,6 +274,8 @@ router.get("/pages/:slug/:chapter", requireLogin, async (req, res) => {
     console.error("Chapter access check error:", accessErr);
     return res.status(403).json({ error: "locked" });
   }
+  // tömeges letöltés elleni korlát (15 perc alatt legfeljebb 60 különböző fejezet; 2026-12-24)
+  if (!chapterRateOk(req.session.user, slug, chapter, { req, via: "web" })) return res.status(429).json({ error: "rate_limited", message: CHAPTER_RATE_MSG });
 
   // Duplikált slug esetén (két manga-bejegyzés ugyanazzal a slug-gal,
   // pl. két külön scan/uploader) LIMIT 1 nélkül lekérjük az ÖSSZES
