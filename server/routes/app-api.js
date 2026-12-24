@@ -391,12 +391,13 @@ router.get("/manga/:slug", appAuth, async (req, res) => {
   if (!m.rows[0]) return res.status(404).json({ error: "Nincs ilyen mű." });
   const patron = req.appUser.role === "admin" || await isPatron(req.appUser.id);
   const { rows } = await pool.query(
-    `SELECT c.folder, max(c.unlocks_at) AS unlocks_at FROM chapter c JOIN manga m ON m.id = c.manga_id
+    `SELECT c.folder, max(c.unlocks_at) AS unlocks_at, max(c.display_name) AS display_name FROM chapter c JOIN manga m ON m.id = c.manga_id
       WHERE m.slug = $1 GROUP BY c.folder`, [slug]);
   const num = s => parseFloat((String(s).match(/(\d+(?:\.\d+)?)/) || [0, 1e9])[1]);
   const now = Date.now();
   const chapters = rows.sort((a, b) => num(a.folder) - num(b.folder)).map(c => ({
     chapter: c.folder,
+    name: c.display_name || null,   // megjelenő név, pl. „S2 End” (2026-12-24)
     locked: !patron && !!c.unlocks_at && new Date(c.unlocks_at).getTime() > now,
     unlocks_at: c.unlocks_at,
   }));

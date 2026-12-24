@@ -352,3 +352,23 @@ main.content {
   .chapter-row > .chapter-views { grid-area: vw; }
   .chapter-row > .scan-date { grid-area: dt; }
 }
+
+/* ===== FEJEZET MEGJELENŐ NEVE (pl. „S2 End”, 2026-12-24) ===== */
+.chapter-name {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, .18);
+  color: #d8b4fe;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.chapter-name-edit {
+  margin-left: 4px;
+  font-size: 13px;
+  opacity: .45;
+  cursor: pointer;
+}
+.chapter-name-edit:hover { opacity: 1; }

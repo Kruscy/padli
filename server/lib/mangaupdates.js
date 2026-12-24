@@ -143,3 +143,11 @@ export async function findSeriesId(titles) {
   }
   return null;
 }
+
+/* Évadnevek (2026-12-24, scripts/season-names.mjs): a sorozat állapot-szövege (pl. „S1: 47 Chapters (1-47)\nS2: … (48~)”)
+   és a legutolsó részszám → { status, latest } vagy null */
+export async function getSeriesStatus(id) {
+  const s = await muFetch(`/series/${id}`);
+  if (!s) return null;
+  return { status: String(s.status || ""), latest: Number(s.latest_chapter) || null, title: decodeEntities(s.title) };
+}

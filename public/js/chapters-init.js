@@ -50,6 +50,7 @@ function getSavedSortOrder() {
     const data = await res.json();
     const chapters = data.chapters;
     const ageBlocked = !!data.ageBlocked;
+    const canEditNames = !!data.canEditNames;   // a fejezetek megjelenő neve (pl. „S2 End”) — feltöltő/admin (2026-12-24)
     chapters.sort((a, b) => parseChapterNumber(a.folder) - parseChapterNumber(b.folder));
 
     const list = document.getElementById("chapters");
@@ -163,6 +164,21 @@ function getSavedSortOrder() {
         const title = document.createElement("span");
         title.className = "chapter-title";
         title.textContent = ch.folder;
+        if (ch.display_name) {
+          const nm = document.createElement("span");
+          nm.className = "chapter-name";
+          nm.textContent = ch.display_name;
+          title.append(" ", nm);
+        }
+        if (canEditNames) {
+          const ed = document.createElement("span");
+          ed.className = "chapter-name-edit";
+          ed.textContent = "✏️";
+          ed.title = "Megjelenő név (pl. S2 End, S3 Start)";
+          ed.setAttribute("role", "button");
+          ed.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); editChapterName(ch); });
+          title.append(" ", ed);
+        }
         const date = document.createElement("span");
         date.className = "scan-date";
         if (ch.locked && ch.unlocks_at) {
@@ -190,6 +206,20 @@ function getSavedSortOrder() {
       });
     }
 
+    async function editChapterName(ch) {
+      const v = prompt(`A(z) „${ch.folder}” megjelenő neve (pl. S2 End, S3 Start)\nÜresen hagyva törlődik (és az automatika sem írja vissza).`, ch.display_name || "");
+      if (v === null) return;
+      try {
+        const r = await fetch("/api/chapter-name", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slug, folder: ch.folder, name: v }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { alert(j.error || "Nem sikerült menteni."); return; }
+        ch.display_name = j.display_name;
+        renderChapters(currentOrder);
+        if (searchInput?.value.trim()) applySearch();
+      } catch { alert("Hálózati hiba, próbáld újra."); }
+    }
+
     function setActiveToggleBtn(order) {
       toggle.querySelectorAll(".chapter-sort-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.order === order);
@@ -210,7 +240,7 @@ function getSavedSortOrder() {
         if (parseChapterNumber(ch.folder) === n) return true;
         return (ch.folder.match(/\d+(\.\d+)?/g) || []).some(x => parseFloat(x) === n);
       }
-      return norm(ch.folder).includes(norm(q));
+      return norm(ch.folder).includes(norm(q)) || (!!ch.display_name && norm(ch.display_name).includes(norm(q)));
     }
     function applySearch() {
       const q = searchInput.value.trim();

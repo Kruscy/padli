@@ -12,6 +12,7 @@ import { createTtlCache } from "../lib/ttl-cache.js";
 import { fillMissingAnilistRelated } from "../lib/manga-duplicates.js";
 import { noteEmptyChapter } from "../lib/content-issues.js";
 import { filterExcluded } from "../lib/tag-exclude.js";
+import { canManageManga } from "../lib/manga-manage.js";
 
 const router = express.Router();
 
@@ -196,7 +197,7 @@ router.get("/chapters/:slug", requireLogin, async (req, res) => {
     }
 
 const { rows } = await pool.query(
-  `SELECT c.folder, c.title, c.scanned_at, c.unlocks_at
+  `SELECT c.folder, c.title, c.scanned_at, c.unlocks_at, c.display_name
    FROM chapter c
    JOIN manga m ON m.id = c.manga_id
    WHERE m.slug = $1
@@ -253,13 +254,30 @@ if (userRole !== "admin" && await isAdultManga(slug)) {
   ageBlocked = !isAdultVerified(u.rows[0]?.birth_date);
 }
 
-res.json({ chapters: result, lockHours: parseInt(process.env.LOCK_HOURS || "24", 10), ageBlocked });
+// a fejezetek megjelenő nevét (pl. „S2 End”) a mű feltöltői és az adminok írhatják át (2026-12-24)
+const canEditNames = await canManageManga(req.session.user, slug).catch(() => false);
+res.json({ chapters: result, lockHours: parseInt(process.env.LOCK_HOURS || "24", 10), ageBlocked, canEditNames });
 
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "DB error" });
   }
 });
+/* ================= FEJEZET MEGJELENŐ NEVE (2026-12-24) =================
+   pl. „S2 End”, „S3 Start”. Üresre állítva is 'manual' marad → a MangaUpdates-automatika nem írja vissza. */
+router.post("/chapter-name", requireLogin, async (req, res) => {
+  const slug = String(req.body?.slug || ""), folder = String(req.body?.folder || "");
+  const name = String(req.body?.name ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim();
+  if (!slug || !folder) return res.status(400).json({ error: "Hiányzó adat." });
+  if (name.length > 40) return res.status(400).json({ error: "Legfeljebb 40 karakter lehet." });
+  if (!(await canManageManga(req.session.user, slug).catch(() => false))) return res.status(403).json({ error: "Csak a mű feltöltői és az adminok nevezhetik át." });
+  const { rowCount } = await pool.query(
+    `UPDATE chapter c SET display_name = NULLIF($3, ''), display_name_source = 'manual', display_name_by = $4, display_name_at = now()
+       FROM manga m WHERE m.id = c.manga_id AND m.slug = $1 AND c.folder = $2`, [slug, folder, name, req.session.user.id]);
+  if (!rowCount) return res.status(404).json({ error: "Nincs ilyen fejezet." });
+  res.json({ ok: true, display_name: name || null });
+});
+
 /* ================= PAGE LIST ================= */
 router.get("/pages/:slug/:chapter", requireLogin, async (req, res) => {
   const { slug, chapter } = req.params;

@@ -647,7 +647,7 @@ async function loadNav() {
   const index = chapters.findIndex(c => c.folder === chapter);
 
   document.getElementById("mangaTitle").textContent  = meta.title || slug;
-  document.getElementById("chapterNum").textContent  = `${chapter} (${index + 1} / ${chapters.length})`;
+  document.getElementById("chapterNum").textContent  = `${chapter}${chapters[index]?.display_name ? " · " + chapters[index].display_name : ""} (${index + 1} / ${chapters.length})`;   // megjelenő név, pl. „S2 End” (2026-12-24)
   document.getElementById("backBtn").href = `/chapters.html?slug=${slug}`;
 
   // Előző fejezet
