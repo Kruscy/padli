@@ -72,7 +72,7 @@ async function main() {
   const watch = new Map();
   if (hasTable) for (const r of (await pool.query(`SELECT * FROM manga_source_watch`)).rows) watch.set(r.manga_id, r);
 
-  // Fordítói oldalak (Asura, Hive, Vortex, Drake, Elf Toon, Flame, Thunderscans; keresve: MangaDex, Manhua Top, Manhuaplus, Mgeko) — cím / alternatív cím szerint párosítva
+  // Fordítói oldalak (Asura, Hive, Vortex, Drake, Elf Toon, Flame, Thunderscans; keresve: MangaDex, Manhua Top, Manhuaplus, Mgeko, Demonic Scans) — cím / alternatív cím szerint párosítva
   const siteBest = new Map();   // manga_id → a legmagasabb ingyenes rész bármelyik oldalon
   if (!NO_SITES) {
     if (!DRY) await ensureSitesTable(pool);
@@ -100,7 +100,7 @@ async function main() {
         console.log(`[forrásfigyelés] ${site.name}: ${list.size} sorozat, ${n} egyezés`);
       } catch (err) { console.error(`[forrásfigyelés] ${site.name} kimarad:`, err.message); }
     }
-    // Kereséssel figyelt oldalak (MangaDex; 12-24: Manhua Top, Manhuaplus, Mgeko): műveként keres
+    // Kereséssel figyelt oldalak (MangaDex; 12-24: Manhua Top, Manhuaplus, Mgeko, Demonic Scans): műveként keres
     // (csak az aktívan fordítottaknál; a nem találtat 14 naponta keresi újra). A PREF_ONLY oldalakat csak azoknál a műveknél,
     // amelyek fordítója a „Honnan töltesz” mezőbe beírta az oldalt.
     const prefNames = new Map();   // oldal → a fordítók nevei (kisbetűvel: felhasználónév, megjelenő név, feltöltői név)

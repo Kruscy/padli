@@ -219,15 +219,41 @@ export const MGEKO = {
     return max;
   },
 };
+/* Demonic Scans (12-24, Ascyra „Honnan töltesz” listája): search.php?manga= → /manga/<slug>; a mű oldalán chaptered.php?manga=<id>&chapter=N */
+export const DEMONIC = {
+  key: "demonic", name: "Demonic Scans", base: "https://demonicscans.org",
+  async find(titles) {
+    /* a kereső szövegrészletre illeszt („Solo Leveling Ragnarok” ≠ „Solo Leveling: Ragnarok”) → a teljes cím után az első 3, majd 2 szóval is; az egyezés így is a teljes (normalizált) címen */
+    const short = t => { const s = /\s/.test(t) ? t : t.replace(/[._]+/g, " "); return s.split(/[:—–,!?(~]/)[0].trim().split(/\s+/); };
+    const qs = [...new Set(titles.slice(0, 2).flatMap(t => [t, short(t).slice(0, 3).join(" "), short(t).slice(0, 2).join(" ")]).filter(q => q && q.length >= 6))];
+    for (const t of qs.slice(0, 5)) {
+      const html = await req(`${this.base}/search.php?manga=${encodeURIComponent(t)}`);
+      const cands = [...html.matchAll(/<a href="(\/manga\/[^"]+)">[\s\S]*?<div>([^<]+)<\/div>/g)].map(([, path, tt]) => ({ title: ent(tt), id: path }));
+      const hit = exactHit(titles, cands);
+      if (hit) return hit.id;
+      await sleep(700);
+    }
+    return null;
+  },
+  url(id) { return this.base + id; },
+  async latest(id) {
+    const html = await req(this.base + id), cnt = new Map(), nums = [];
+    for (const m of html.matchAll(/chaptered\.php\?manga=(\d+)&(?:amp;)?chapter=([0-9.]+)/g)) { cnt.set(m[1], (cnt.get(m[1]) || 0) + 1); nums.push([m[1], parseFloat(m[2])]); }
+    const own = [...cnt].sort((a, b) => b[1] - a[1])[0]?.[0];   // a mű saját azonosítója (a leggyakoribb), ha más mű linkje is lenne az oldalon
+    let max = null;
+    for (const [mid, n] of nums) if (mid === own && n > 0 && (max === null || n > max)) max = n;
+    return max;
+  },
+};
 /* a fordítók „Honnan töltesz” szövegéből felismert oldalak */
 const KNOWN = { asura: /asura/i, flame: /flame/i, hive: /hive/i, vortex: /vortex/i, drake: /drake/i, mangadex: /mangadex/i, mangaupdates: /mangaupdates|baka-?updates/i,
-  thunder: /thunder ?scans/i, elf: /elf ?toon/i, manhuatop: /manhua ?top/i, manhuaplus: /manhua ?plus/i, mgeko: /mgeko/i };   /* 12-24: Stukker oldalai (a MangaFire nem figyelhető) */
+  thunder: /thunder ?scans/i, elf: /elf ?toon/i, manhuatop: /manhua ?top/i, manhuaplus: /manhua ?plus/i, mgeko: /mgeko/i, demonic: /demonic ?scans/i };   /* 12-24: Stukker oldalai (a MangaFire nem figyelhető) */
 export const prefKeys = txt => Object.entries(KNOWN).filter(([, re]) => re.test(txt || "")).map(([k]) => k);
 /* a kereséses oldalak közül ezeket csak annak a fordítónak a műveinél nézzük, aki beírta (kímélet: műveként 2–3 kérés) */
-export const PREF_ONLY = new Set(["manhuatop", "manhuaplus", "mgeko"]);
+export const PREF_ONLY = new Set(["manhuatop", "manhuaplus", "mgeko", "demonic"]);
 /* a sorozatlapos (lista + latest) és a kereséses oldalak */
 export const PAGE_SITES = [FLAME, THUNDER];
-export const SEARCH_SITES = [MANGADEX, MANHUATOP, MANHUAPLUS, MGEKO];
+export const SEARCH_SITES = [MANGADEX, MANHUATOP, MANHUAPLUS, MGEKO, DEMONIC];
 
 export const SITE_NAMES = Object.fromEntries([...BULK_SITES, ...PAGE_SITES, ...SEARCH_SITES].map(s => [s.key, s.name]));
 
